@@ -1099,3 +1099,33 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .tsopt b{font-size:16px}
 .tsopt small{font-size:13px;color:var(--mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tsnote{font-size:13px;color:var(--mid);margin:8px 2px 0;line-height:1.4}
+
+/* ===== Night mode sweep (Kyle, Dec 19) ===== */
+/* two-tone icons (Compare, swap) and black icons flip light */
+.app.night{--ic-a:#fff;--ic-b:#8F9DA3}
+.app.night .abar button.add .ic{color:#fff}
+.app.night .lbadge.plain[style*="#111B30"],.app.night .lbadge.plain[style*="#0B1A33"]{--lc:#fff}
+.app.night .swatches button{box-shadow:inset 0 0 0 1.5px #ffffff38}
+/* white pills and islands keep dark text */
+.app.night :is(.xround,.card.light,.mini,.vote,.or,.play,.cue,.dbtn.on,.dtoast span,.chipx){--ink:#020B1F;--bg:#fff;--soft:#EBEEEF;--card:#fff;--muted:#6B767A;--line:#D7DCDE;--subtle:#EBEEEF;--thumb:#fff;--ic-a:#111B30;--ic-b:#6B767A;color:var(--ink)}
+/* switches: on track stays light on the navy sheets */
+.app.night .switch.on{background:#EBEEEF}
+/* dialogs and docks go dark */
+.app.night .confirm{background:#15223D;color:#fff;box-shadow:0 20px 50px #000a}
+.app.night .cbtn:not(.danger){background:#ffffff14;color:#4F94E3}
+.app.night .dock{background:#15223D;color:#fff}
+/* Add to list sheet: dark deck */
+.app.night .athero,.app.night .atlists{background:#15223D}
+.app.night .atcard{background:#15223D}
+.app.night .atp:after{background:linear-gradient(#15223D00,#15223D)}
+.app.night .dk{background:color-mix(in srgb,#2A3754 calc(100% - var(--i) * 25%),#03102E)}
+.app.night .atrow{border-color:#ffffff14}
+.app.night .atrow:active{background:#ffffff10}
+.app.night .atnew{background:transparent;border-color:#ffffff40}
+.app.night .atnew:active{background:#ffffff10}
+.app.night .atdots i{background:#ffffff30}
+.app.night .atgrab{background:#ffffff40}
+/* blue text and links lift to light blue on navy */
+.app.night :is(.ibtn.on,.secname,.lrow.addlist b,.dim+.blue,.addrow,.addrow .ic,.pillbtn.on,.srclink,.pullready .pullhint .ic,.pullready .pullhint .ph2,.addphoto,.colhead button.cv.on,.ktadd .tbtn:not(:disabled),.rmode,.rmode .ic,.likehint){color:#4F94E3}
+/* navy sheets get a hairline so their edge shows on the navy page */
+.app.night .sheet.dark{box-shadow:0 -1px 0 #ffffff1f,0 -12px 40px #0008}
