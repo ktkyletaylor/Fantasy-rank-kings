@@ -1134,10 +1134,10 @@ function OneStatSheet({ s, set, groups, onClose }) {
   return html`<${Sheet} title="Photo view stat" onClose=${onClose}>${close => html`
     <div class="shead light"><span></span><b>Photo view stat</b><button class="tbtn" onClick=${close}>Done</button></div>
     <div class="onestat">
+      <div class="orow top"><span><b>In order</b><small>Best first, instead of your rankings</small></span>
+        <button role="switch" aria-checked=${!!s.oneSort} aria-label="In order by this stat" class=${cx('switch', s.oneSort && 'on')} onClick=${() => set(S.update(s, x => { x.oneSort = !s.oneSort; }))}><i></i></button></div>
       ${groups.map(g => html`<h3 class="sect">${g === 'hitters' ? 'Hitters' : 'Pitchers'}</h3>
         <div class="ochips">${SPORTS.baseball.groups[g].stats.map(x => x[1]).map(k => html`<button class=${cx('fp', 'och', keyOf(g) === k && 'on')} aria-pressed=${keyOf(g) === k} onClick=${() => pick(g, k)}>${statLabel(g, k)}</button>`)}</div>`)}
-      <div class="orow"><span><b>In order</b><small>Best first, instead of your rankings</small></span>
-        <button role="switch" aria-checked=${!!s.oneSort} aria-label="In order by this stat" class=${cx('switch', s.oneSort && 'on')} onClick=${() => set(S.update(s, x => { x.oneSort = !s.oneSort; }))}><i></i></button></div>
     </div>`}
   </${Sheet}>`;
 }

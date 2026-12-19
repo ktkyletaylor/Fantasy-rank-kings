@@ -1137,3 +1137,6 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .onev.fl{animation:onefl var(--m-base) var(--e-enter) both}
 @keyframes onefr{from{transform:translateX(64px)}to{transform:none}}
 @keyframes onefl{from{transform:translateX(-64px)}to{transform:none}}
+
+/* Kyle: "In order" sits at the top of the Photo view stat sheet */
+.orow.top{margin:4px 16px 12px;border-top:0;border-bottom:1px solid var(--line)}
