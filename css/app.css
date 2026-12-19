@@ -1140,3 +1140,7 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 
 /* Kyle: "In order" sits at the top of the Photo view stat sheet */
 .orow.top{margin:4px 16px 12px;border-top:0;border-bottom:1px solid var(--line)}
+/* Kyle (Dec 19): sheet titles flush left and a little larger, not centered */
+.shead>span:first-child:empty{display:none}
+.shead{padding:8px 16px 10px 20px}
+.shead b{flex:1;text-align:left;font-size:20px;line-height:26px;font-weight:700}
