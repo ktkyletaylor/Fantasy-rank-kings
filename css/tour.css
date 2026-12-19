@@ -1,0 +1,204 @@
+/* Onboarding (Figma 0.1-0.4) and feature wizards (Figma 4.0, 4.6.1, 5.0, 5.0.1). Loaded after app.css.
+   Motion rule (Kyle): everything slides in and out with the motion tokens; exits mirror entries; no fade-outs. */
+
+/* ---------- onboarding ---------- */
+.onb{position:absolute;inset:0;z-index:85;background:#19579F;color:#fff;display:flex;flex-direction:column;padding-top:var(--sat);
+  touch-action:pan-y}
+.otop{display:flex;align-items:center;justify-content:space-between;padding:4px 26px 0;height:48px;flex:none}
+.tlogo{display:block;border-radius:8px}
+.oskip{background:none;border:0;color:#fff;font:inherit;font-size:14px;font-weight:600;letter-spacing:.02em;padding:10px 0 10px 16px;cursor:pointer}
+.otrack{flex:1;overflow:hidden;position:relative;min-height:0}
+.orail{display:flex;height:100%;transition:transform var(--m-base) var(--e-move);will-change:transform}
+.orail.drag{transition:none}
+.oslide{min-width:100%;display:flex;flex-direction:column;align-items:center;text-align:center;padding:30px 32px 0;box-sizing:border-box}
+.oslide h2{margin:40px 0 0;font-size:22px;font-weight:700;line-height:30px}
+.oslide p{margin:10px 0 0;font-size:16px;font-weight:500;line-height:24px;max-width:310px}
+.obot{flex:none;display:flex;flex-direction:column;align-items:center;gap:22px;padding:12px 16px calc(var(--sab) + 14px)}
+.obtn{width:100%;height:48px;border:0;border-radius:8px;background:#EBEEEF;color:#010713;font:inherit;font-size:16px;font-weight:600;cursor:pointer;transition:transform var(--m-fast) var(--e-move)}
+.obtn:active{transform:scale(.98)}
+.olink{background:none;border:0;color:#fff;font:inherit;font-size:16px;font-weight:600;padding:4px 20px;cursor:pointer}
+.tdots{display:flex;gap:8px;justify-content:center}
+.tdots button{width:8px;height:8px;border-radius:8px;border:0;padding:0;background:#03102E;cursor:pointer;transition:background-color var(--m-base) var(--e-move),width var(--m-base) var(--e-move)}
+.tdots button.on{background:#FABD1B;width:18px}
+
+/* the big circle */
+.ocirc{position:relative;width:min(295px,72vw);aspect-ratio:1;border-radius:50%;background:#03122F;overflow:hidden;flex:none;color:#111B30;
+  -webkit-mask-image:-webkit-radial-gradient(white,black)}
+.oslide .ocirc{transform:scale(.9);transition:transform var(--m-slow) var(--e-enter)}
+.oslide.on .ocirc{transform:none}
+.olist{position:absolute;left:20%;top:6%;right:-4%;bottom:-4%;background:#fff;text-align:left}
+.ohd{font-size:26px;font-weight:700;padding:6px 14px 4px;display:flex;align-items:center;gap:12px}
+.ohd .tri,.opill .tri{display:inline-block;width:0;height:0;border:6px solid transparent;border-bottom:8px solid #8F9DA3;border-top:0}
+.ohd.sm{font-size:20px;flex-direction:column;align-items:flex-start;gap:0;padding-top:16px}
+.ohd small{font-size:11px;color:#8F9DA3;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.ocol{display:flex;gap:14px;align-items:center;background:#EBEEEF;color:#8F9DA3;font-size:11px;font-weight:700;letter-spacing:.06em;height:22px;padding:0 14px}
+.obrow{display:flex;gap:16px;align-items:center;height:56px;padding:0 0 0 18px;background:#fff;position:relative}
+.obrow>b{width:12px;font-size:16px}
+.obrow>div{flex:1;border-bottom:1px solid #EBEEEF;height:100%;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.obrow span{font-size:16px;font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:4px}
+.obrow small,.lrw small{font-size:11px;color:#8F9DA3;font-weight:600;text-transform:uppercase;display:block}
+.oslide.on .obrow.swapdn{animation:oswapdn 4s var(--e-move) 1s infinite}
+.oslide.on .obrow.swapup{animation:oswapup 4s var(--e-move) 1s infinite;z-index:1}
+@keyframes oswapup{0%,20%{transform:none;box-shadow:none}30%{transform:scale(1.03);box-shadow:0 10px 24px #0004}45%,70%{transform:translateY(-56px) scale(1.03);box-shadow:0 10px 24px #0004}78%,100%{transform:translateY(-56px)}}
+@keyframes oswapdn{0%,30%{transform:none}45%,100%{transform:translateY(56px)}}
+.ocmp{display:flex}
+.ocmp .half{flex:1;background:var(--tc);position:relative;display:flex;flex-direction:column;align-items:center;padding-top:34px;gap:22px}
+.ocmp .half b{color:#fff;font-size:28px;font-weight:600;line-height:30px}
+.ocmp .half:first-child b{padding-right:28px}.ocmp .half:nth-child(2) b{padding-left:28px}
+.ocmp img{position:absolute;bottom:0;height:46%;left:50%;transform:translate(-50%,30%);transition:transform var(--m-slow) var(--e-enter) .15s;pointer-events:none}
+.oslide.on .ocmp img{transform:translate(-50%,0)}
+.ocmp .opill{position:absolute;left:50%;top:0;transform:translateX(-50%);width:34px;height:70%;border-radius:0 0 17px 17px;background:#EBEEEF;display:flex;flex-direction:column;align-items:center;padding-top:44px;gap:38px;font-size:11px;font-weight:700;color:#03102E}
+.ocmp .opill .tri{border-bottom:0;border-top:8px solid #8F9DA3}
+.olists .olist,.oleague .olist{left:12%;right:12%;top:12%;bottom:-6%;border-radius:12px 12px 0 0}
+.lrw{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-bottom:1px solid #EBEEEF;font-size:15px;font-weight:600;transform:translateX(110%);transition:transform var(--m-slow) var(--e-enter) calc(var(--i) * 70ms + 80ms)}
+.oslide.on .lrw{transform:none}
+.lrw>span:nth-child(2){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrw em{font-style:normal;color:#8F9DA3;font-size:14px}
+.lrw .li{display:grid;place-items:center}
+.lrw .li.lock{color:#6B767A}
+.ocrown{display:grid;place-items:center;color:#FABD1B}
+.ocrown .cr{transform:translateY(30px) scale(.8);transition:transform var(--m-slow) var(--e-enter) .1s}
+.oslide.on .ocrown .cr{transform:none}
+.ocrown i{position:absolute;width:10px;height:10px;background:#FABD1B;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:spark 2.4s var(--e-move) infinite}
+.ocrown .sp1{left:24%;top:28%}.ocrown .sp2{right:22%;top:22%;animation-delay:.8s;width:14px;height:14px}.ocrown .sp3{right:30%;bottom:24%;animation-delay:1.6s}
+@keyframes spark{0%,100%{transform:scale(.3) rotate(0)}50%{transform:scale(1) rotate(45deg)}}
+
+/* ---------- feature wizard overlay ---------- */
+.wiz{position:absolute;inset:0;z-index:85;color:#fff;overflow:hidden;touch-action:pan-y}
+.wpages{display:flex;height:100%;transition:transform var(--m-base) var(--e-move)}
+.wpage{min-width:100%;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;padding-top:calc(var(--sat) + 66px)}
+.wcopy{width:305px;max-width:calc(100% - 40px);text-align:center}
+.wcopy h2{margin:0;font-size:20px;font-weight:700;line-height:28px}
+.wcopy p{margin:8px 0 0;font-size:16px;font-weight:500;line-height:24px}
+.wvis{width:100%;margin-top:64px;display:flex;flex-direction:column;align-items:center}
+.wband{width:100%;color:#111B30;position:relative}
+.wd{position:absolute;left:0;right:0;bottom:calc(var(--sab) + 114px)}
+.wd button{background:#4F5B7A}
+.wclose{position:absolute;left:50%;bottom:calc(var(--sab) + 30px);width:64px;height:64px;margin-left:-32px;border-radius:50%;border:0;background:#15223D;color:#8F9DA3;display:grid;place-items:center;cursor:pointer;
+  transition:transform var(--m-base) var(--e-move)}
+.wclose.hide{transform:translateY(calc(140px + var(--sab)))}
+
+/* demo rows: white cells with the overlay showing through the gaps, like Figma */
+.wrow{height:56px;position:relative}
+.wmain{display:flex;height:100%;gap:4px}
+.wmain .trk{width:44px;background:#fff;display:grid;place-items:center;font-size:16px;font-weight:700;flex:none}
+.wmain .twho{flex:1;min-width:0;background:#fff;display:flex;flex-direction:column;justify-content:center;margin-left:-4px;padding-right:8px}
+.wmain .twho span,.fdr .twho span{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px}
+.wmain .twho small,.fdr .twho small{font-size:11px;font-weight:600;color:#8F9DA3;text-transform:uppercase}
+.wmain .wc{width:52px;flex:none;background:#fff;display:grid;place-items:center;font-size:15px;font-weight:600}
+.wslide{position:relative;height:56px;overflow:hidden}
+.wdrawer{position:absolute;left:0;top:0;bottom:0;width:156px;background:#15223D;display:flex;align-items:center;justify-content:space-around;color:#D7DCDE}
+.wrow.pull{background:transparent;animation:wpull 3.4s var(--e-move) .7s infinite}
+.wrow.pull .wmain{box-shadow:-8px 0 16px #0005}
+@keyframes wpull{0%,12%{transform:none}38%,70%{transform:translateX(156px)}92%,100%{transform:none}}
+.finger{position:absolute;width:44px;height:44px;border-radius:50%;background:#D7DCDEcc;box-shadow:0 2px 10px #0004;pointer-events:none;top:6px;left:150px;transform:scale(0);animation:wfinger 3.4s var(--e-move) .7s infinite}
+@keyframes wfinger{0%{transform:scale(0)}8%,70%{transform:scale(1)}80%,100%{transform:scale(0)}}
+.wlegend{list-style:none;margin:44px 0 0;padding:0;width:262px;display:flex;flex-direction:column;gap:20px}
+.wlegend li{display:flex;gap:16px;align-items:flex-start}
+.wlegend p{margin:0;font-size:14px;line-height:20px;font-weight:500}
+.wlegend b{font-weight:700}
+.lg{flex:none;color:#D7DCDE;display:grid;place-items:center;margin-top:-2px}
+.lg.green{color:#31A906}.lg.red{color:#D80101}
+
+/* add a tier: two rows pull apart and a blue tier seam opens between them */
+.tierdemo{display:flex;flex-direction:column}
+.tierdemo .tup,.tierdemo .tdn{position:relative;z-index:1}
+.tierdemo .tup{animation:tup 3.4s var(--e-move) .7s infinite}
+.tierdemo .tdn{animation:tdn 3.4s var(--e-move) .7s infinite}
+.tseam{height:0;overflow:hidden;background:linear-gradient(#EBEEEF 0 50%,#2172D1 50%);display:flex;align-items:center;padding-left:16px;animation:tseam 3.4s var(--e-move) .7s infinite}
+.tseam span{color:#fff;font-weight:700;font-size:16px;transform:translateY(12px)}
+@keyframes tseam{0%,15%{height:0}45%,75%{height:48px;background:#2172D1}95%,100%{height:0}}
+@keyframes tup{0%,15%{transform:none}45%,75%{transform:translateY(-6px)}95%,100%{transform:none}}
+@keyframes tdn{0%,15%{transform:none}45%,75%{transform:translateY(6px)}95%,100%{transform:none}}
+.tierdemo .finger.f1{left:140px;top:-14px;animation:wfinger 3.4s var(--e-move) .7s infinite}
+.tierdemo .finger.f2{left:180px;top:26px;animation:wfinger 3.4s var(--e-move) .7s infinite}
+
+/* create custom lists */
+.wlists{background:#fff}
+.wl{display:flex;align-items:center;gap:16px;width:100%;height:56px;border:0;background:#fff;padding:0 16px;font:inherit;color:#111B30;text-align:left;cursor:pointer}
+.wl+.wl{box-shadow:inset 0 1px #EBEEEF}
+.wl b{flex:1;font-size:16px;font-weight:600}
+.wl .li{width:28px;display:grid;place-items:center}
+.wl .pl{color:#6B767A;display:grid;place-items:center;transition:transform var(--m-fast) var(--e-move)}
+.wl.on .pl{color:#03102E;transform:scale(1.08)}
+.wl.got{cursor:default}
+.wl small{color:#31A906;font-weight:700;font-size:13px}
+.wcta{position:absolute;left:0;right:0;bottom:0;background:#fff;padding:14px 16px calc(var(--sab) + 10px);display:flex;flex-direction:column;gap:6px;transform:translateY(105%);transition:transform var(--m-base) var(--e-move);box-shadow:0 -8px 24px #0003}
+.wcta.on{transform:none}
+.wcta button{height:48px;border:0;border-radius:8px;background:#2172D1;color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+.wcta .skip{background:none;color:#6B767A;height:32px;font-size:14px}
+
+/* compare: swipe a side up */
+.cdemo{display:flex;height:220px;overflow:hidden}
+.cside{flex:1;background:var(--tc);position:relative;color:#fff;display:flex;flex-direction:column;align-items:center;padding-top:16px;overflow:hidden}
+.cside b{font-size:16px;font-weight:700}
+.cside small{font-size:11px;font-weight:600;opacity:.8;text-transform:uppercase}
+.cside img,.cside .noimg{position:absolute;bottom:0;height:150px;left:50%;transform:translateX(-50%)}
+.cside .noimg{height:auto;bottom:24px;color:#fff8}
+.cside.go{animation:cgo 3.4s var(--e-move) .7s infinite}
+@keyframes cgo{0%,15%{transform:none}45%{transform:translateY(-70px)}55%{transform:translateY(-70px)}75%,100%{transform:none}}
+.cside .finger{left:50%;margin-left:-22px;top:120px;animation:wfinger 3.4s var(--e-move) .7s infinite}
+.cor{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:#fff;color:#111B30;font-size:11px;font-weight:700;display:grid;place-items:center;text-transform:uppercase}
+.wcap{display:flex;gap:28px;margin-top:18px;font-size:14px;font-weight:600;color:#D7DCDE}
+.wcap span{display:flex;align-items:center;gap:6px}
+
+/* find: type, pick two, add */
+.fdemo{background:#fff;padding:12px 16px 14px}
+.fsearch{display:flex;align-items:center;gap:8px;height:36px;border-radius:10px;background:#EBEEEF;padding:0 10px;color:#6B767A}
+.typed{display:inline-block;overflow:hidden;white-space:nowrap;color:#111B30;font-weight:600;border-right:2px solid #2172D1;max-width:0;animation:ftype 4.2s steps(8,end) .5s infinite}
+@keyframes ftype{0%{max-width:0}25%,90%{max-width:9em}100%{max-width:0}}
+.fdr{display:flex;align-items:center;height:52px;box-shadow:inset 0 -1px #EBEEEF}
+.fdr .twho{flex:1;min-width:0}
+.ring{width:26px;height:26px;border-radius:50%;box-shadow:inset 0 0 0 2px #D7DCDE;display:grid;place-items:center}
+.ring i{width:26px;height:26px;border-radius:50%;background:#2172D1;transform:scale(0)}
+.fdr.r0 .ring i{animation:fpick 4.2s var(--e-move) .5s infinite}
+.fdr.r2 .ring i{animation:fpick2 4.2s var(--e-move) .5s infinite}
+@keyframes fpick{0%,35%{transform:scale(0)}42%,90%{transform:scale(1)}100%{transform:scale(0)}}
+@keyframes fpick2{0%,48%{transform:scale(0)}55%,90%{transform:scale(1)}100%{transform:scale(0)}}
+.fbar{margin-top:12px;height:40px;border-radius:8px;background:#15223D;color:#fff;display:grid;place-items:center;font-weight:600;font-size:15px;transform:translateY(16px) scale(.9);animation:fbar 4.2s var(--e-move) .5s infinite}
+@keyframes fbar{0%,58%{transform:translateY(16px) scale(.9);background:#8F9DA3}66%,90%{transform:none;background:#15223D}100%{transform:translateY(16px) scale(.9);background:#8F9DA3}}
+
+@media (prefers-reduced-motion:reduce){.onb *,.wiz *{animation-iteration-count:1!important}}
+
+/* Kyle (Dec 19): the tips act out the gesture, like his Figma frames: a finger dot with a motion trail
+   drags the row right; two dots with trails pull rows apart; a finger taps two sample lists. */
+.wslide .wrow.pull{margin-left:0}
+.wslide .wrow.pull .wmain{background:#fff;gap:0}
+.wslide .wrow.pull .twho{margin-left:0}
+.wdrawer{width:156px;background:#111B2B;color:#D7DCDE}
+.wdrawer .dplus{color:#D7DCDE;display:grid}
+.finger{width:46px;height:46px;top:5px;left:170px;background:#C9CED6}
+.finger.trail::before{content:"";position:absolute;right:50%;top:0;height:100%;width:90px;border-radius:23px 0 0 23px;background:linear-gradient(to right,#C9CED600,#C9CED6);transform-origin:right center;animation:wtrail 3.4s var(--e-move) .7s infinite}
+@keyframes wtrail{0%,12%{transform:scaleX(0)}25%,38%{transform:scaleX(1)}50%,100%{transform:scaleX(0)}}
+.tierdemo .finger.vt.f1{left:46%;top:-23px}
+.tierdemo .finger.vt.f2{left:56%;top:auto;bottom:-23px}
+.finger.vt::before{content:"";position:absolute;left:0;width:100%;height:56px;animation:vtrail 3.4s var(--e-move) .7s infinite}
+.finger.vt.f1::before{top:50%;background:linear-gradient(#C9CED6,#C9CED600);transform-origin:top center}
+.finger.vt.f2::before{bottom:50%;background:linear-gradient(#C9CED600,#C9CED6);transform-origin:bottom center}
+@keyframes vtrail{0%,15%{transform:scaleY(0)}30%,45%{transform:scaleY(1)}60%,100%{transform:scaleY(0)}}
+@keyframes tup{0%,15%{transform:none}45%,75%{transform:translateY(-14px)}95%,100%{transform:none}}
+@keyframes tdn{0%,15%{transform:none}45%,75%{transform:translateY(14px)}95%,100%{transform:none}}
+.wl .pl{position:relative}
+.wl .plf{position:absolute;inset:0;display:grid;place-items:center;color:#03102E;transform:scale(0)}
+.wl .tap{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#C9CED6b3;transform:scale(0);pointer-events:none}
+.wlists.demo .d1 .plf{animation:lpick 4s var(--e-move) .8s infinite}
+.wlists.demo .d1 .tap{animation:ltap 4s var(--e-move) .8s infinite}
+.wlists.demo .d3 .plf{animation:lpick 4s var(--e-move) 1.6s infinite}
+.wlists.demo .d3 .tap{animation:ltap 4s var(--e-move) 1.6s infinite}
+@keyframes ltap{0%{transform:scale(0)}8%{transform:scale(1)}16%,100%{transform:scale(0)}}
+@keyframes lpick{0%,8%{transform:scale(0)}14%,72%{transform:scale(1)}80%,100%{transform:scale(0)}}
+
+/* Open/close (Kyle, Dec 19: closing was glitchy). Transitions, not keyframes, so a close that starts
+   mid-entry reverses from wherever things are instead of jumping. Each piece leaves the way it came. */
+.onb{transform:translateY(100%);transition:transform var(--m-slow) var(--e-exit)}
+.onb.in{transform:none;transition-timing-function:var(--e-enter)}
+.onb.leaving,.wiz.leaving{pointer-events:none}
+.wiz{background-color:rgba(3,16,46,0);transition:background-color var(--m-slow) var(--e-exit)}
+.wiz.in{background-color:rgba(3,16,46,.94);transition-timing-function:var(--e-enter)}
+.wcopy{transform:translateY(calc(-100% - var(--sat) - 80px));transition:transform var(--m-slow) var(--e-exit)}
+.wvis{transform:translateX(105%);transition:transform var(--m-slow) var(--e-exit)}
+.wclose{translate:0 calc(150px + var(--sab));transition:transform var(--m-base) var(--e-move),translate var(--m-slow) var(--e-exit)}
+.wd{transform:translateY(calc(150px + var(--sab)));transition:transform var(--m-slow) var(--e-exit)}
+.wiz.in .wcopy,.wiz.in .wvis,.wiz.in .wd{transform:none;transition-timing-function:var(--e-enter)}
+.wiz.in .wclose{translate:0 0;transition-timing-function:var(--e-move),var(--e-enter)}
+.wiz:not(.in) .wcta{transform:translateY(105%)}

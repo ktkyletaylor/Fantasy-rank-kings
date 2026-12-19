@@ -7,6 +7,7 @@ const ROW_PHOTOS = false;
 import { TEAM_NAME, SPORTS, PLAYERS, BY_ID, TRENDING, LIST_ICONS, LIST_COLORS, LIST_TEMPLATES, SEASON_LABEL, SOURCES, LEAGUE } from './data.js';
 import * as S from './store.js';
 import * as E from './engine.js';
+import { Onboarding, Wizard, TIPS, tipSeen, markTip, tipsAuto, armTips, setTipsAuto } from './tour.js';
 import { Presence, ms, ease, motion, setMotion, resetMotion, useMotion, MOTION_DEFAULT, MOTION_PRESETS, bezier, cb } from './motion.js';
 
 const IMG = id => `img/p/${id}.webp`;
@@ -300,7 +301,25 @@ function StatCells({ s, p, c }) {
 
 // One player row (Figma "Player List Full"): rank, photo, name, then stats that
 // scroll sideways. Pull the name area to the right for Avoid / Target / Add.
-function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, dragging, style, rowRef, photo, one }) {
+// Kyle (Dec 19): swipe the Photo view stat sideways to step through the stats one by one.
+let ONEDIR = 0, ONET = 0;   // slide direction only right after a swipe, so rows never slide in on first paint
+function OneStat({ one, onSwipe }) {
+  const g = useRef({}), wh = useRef({ sum: 0, t: 0 });
+  const go = dir => { ONEDIR = dir; clearTimeout(ONET); ONET = setTimeout(() => { ONEDIR = 0; }, ms('base') + 80); onSwipe(dir); };
+  const down = e => { if (!onSwipe) return; e.stopPropagation(); g.current = { x: e.clientX, y: e.clientY, id: e.pointerId }; };
+  const move = e => { const st = g.current; if (st.x == null) return; e.stopPropagation();
+    if (!st.on && Math.abs(e.clientX - st.x) > 8 && Math.abs(e.clientX - st.x) > Math.abs(e.clientY - st.y)) { st.on = true; e.currentTarget.setPointerCapture(st.id); } };
+  const up = e => { const st = g.current; g.current = {}; if (!st.on) return; e.stopPropagation();
+    const dx = e.clientX - st.x; if (Math.abs(dx) > 24) { st.swallow = true; go(dx < 0 ? 1 : -1); } };
+  const wheel = e => { if (!onSwipe || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.stopPropagation();
+    const w = wh.current; if (e.timeStamp - w.t > 200) w.sum = 0; w.t = e.timeStamp; w.sum += e.deltaX;
+    if (Math.abs(w.sum) > 40) { go(w.sum > 0 ? 1 : -1); w.sum = w.sum > 0 ? -9999 : 9999; } };
+  return html`<span class=${cx('one', one.lead && 'lead', onSwipe && 'swipe')} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${() => { g.current = {}; }}
+    onClick=${e => { if (e.detail === 0) return; }} onWheel=${wheel}>
+    <span class=${cx('onev', ONEDIR > 0 && 'fr', ONEDIR < 0 && 'fl')} key=${one.key}><em>${one.v ?? '–'}</em>${one.k && html`<small>${one.k}</small>`}</span></span>`;
+}
+
+function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, dragging, style, rowRef, photo, one, onOne }) {
   const p = BY_ID[id];
   const [off, setOff] = useState(0), [held, setHeld] = useState(false);
   const g = useRef({}), swallow = useRef(false), wh = useRef({ sum: 0, t: 0 });
@@ -353,7 +372,7 @@ function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, draggin
         <span class="rk">${rank}</span>
         ${(ROW_PHOTOS || photo) && html`<${Thumb} p=${p} size=${photo ? 64 : 60} />`}
         <span class="who"><b><span class="nmt"><span class="nf">${nm(p)}</span><span class="ns">${p.first[0]}. ${p.last}</span></span><${Marks} s=${s} id=${id} /></b><${Meta} p=${p} /></span>
-        ${!c && one && html`<span class=${cx('one', one.lead && 'lead')}><em>${one.v ?? '–'}</em>${one.k && html`<small>${one.k}</small>`}</span>`}
+        ${!c && one && html`<${OneStat} one=${one} onSwipe=${onOne} />`}
         ${!c && trailing}
       </div>
       ${c && html`<${StatCells} s=${s} p=${p} c=${c} />`}
@@ -817,6 +836,8 @@ function Rankings({ s, set, ui }) {
   const oneKey = g => { if (sort && sort.group === g) return sort.key; const want = (s.oneStat || {})[g], ks = (c.sections.find(x => x.group === g) || {}).keys || [];
     return ks.includes(want) ? want : ks.find(k => k !== 'age') || ks[0]; };
   const oneSort = photo && !!s.oneSort && !sort;
+  const cycleOne = (g, dir) => { const ks = SPORTS.baseball.groups[g].stats.map(x => x[1]), i = ks.indexOf(oneKey(g));
+    const k = ks[(i + dir + ks.length) % ks.length]; setSort(null); set(S.update(s, x => { x.oneStat = { ...(x.oneStat || {}), [g]: k }; })); };
   const ids = sort ? sortByStat(ranked, sort) : oneSort ? sortByPct(ranked, oneKey) : ranked;
   const showLead = s.highlight !== false;                // Kyle: Compare's highlight star, next to the filter, toggles the leaders (one setting for both)
   c.leaders = showLead ? leadersOf(ids, c) : null;
@@ -935,7 +956,8 @@ function Rankings({ s, set, ui }) {
               : html`<span>${it.name}</span>`}
           </div>`
         : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} s=${s} id=${it.id} rank=${boardRankOf(it.id)} c=${edit || photo ? null : c}
-            photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: c.mixed && statLabel(p.group, k) }; })()}
+            photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], key: k, lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: c.mixed && statLabel(p.group, k) }; })()}
+            onOne=${photo && (dir => cycleOne(BY_ID[it.id].group, dir))}
             rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit || filtered) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = it.key; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
             onOpen=${edit ? toggleSel : id => ui.push({ type: 'player', id, seq: sort ? ids : 'board' })}
             actions=${edit ? null : actions}
@@ -1748,6 +1770,11 @@ function Profile({ s, set, ui }) {
       <h3 class="sect">League</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'keepteams', k: 'keepteams' })}>
         <span class="lbadge" style="--lc:#6B767A;--sz:28px"><${Icon} n="lock" s=${17} /></span><b>Keeper teams</b><span class="cnt">${(s.keeperTeams || []).length} ${(s.keeperTeams || []).length === 1 ? 'team' : 'teams'}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
+      <h3 class="sect">Getting started</h3>
+      <div class="card flush"><button class="lrow" onClick=${() => ui.onboard()}>
+        <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="play" s=${17} /></span><b>Replay onboarding</b><span class="cnt">New user tour</span><${Icon} n="chevr" s=${24} cls="mute" /></button>
+        ${TIPS.map(([id, l, d, ic]) => html`<button class="lrow" key=${id} onClick=${() => ui.tip(id)}>
+          <span class="lbadge" style="--lc:#2172D1;--sz:28px"><${Icon} n=${ic} s=${17} /></span><b>${l} tips</b><span class="cnt">${d}</span><${Icon} n="chevr" s=${24} cls="mute" /></button>`)}</div>
       <h3 class="sect">Motion</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'motion', k: 'motion' })}>
         <span class="lbadge" style="--lc:#111B30;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Motion controller</b><span class="cnt">Ease and timing</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
@@ -2180,6 +2207,7 @@ function App({ boot }) {
   const [sheet, setSheet] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [toast, setToast] = useState(null);
+  const [tour, setTour] = useState(null);   // onboarding or a feature wizard: { kind: 'onb' | 'tip', id, leaving }
   const sRef = useRef(s); sRef.current = s;
 
   const set = ns => { setS(ns); S.save(ns); };
@@ -2199,12 +2227,21 @@ function App({ boot }) {
     confirm: v => setConfirm(v),
     tab: t => { setTab(t); setStack([]); try { history.replaceState(null, '', '#' + t); } catch (e) { } },
     toast: (text, tone = '') => { clearTimeout(tt.current); clearTimeout(tt2.current); setToast({ text, tone, k: Date.now() }); tt.current = setTimeout(() => { setToast(x => x && { ...x, out: true }); tt2.current = setTimeout(() => setToast(null), ms('base')); }, 2200); },
+    onboard: () => setTour({ kind: 'onb', k: Date.now() }),
+    tip: id => { markTip(id); setTour({ kind: 'tip', id, k: Date.now() }); },
+    closeTour: () => { setTour(x => x && { ...x, leaving: true }); setTimeout(() => setTour(x => x && x.leaving ? null : x), ms('slow') + 80); },
     startDuel: (group, ids, from) => setStack(st => [...st, { type: 'duel', group, ids, from, k: Date.now() }]),
     goCompare: (group, ids, from) => {
       set(S.update(sRef.current, x => { x.compareGroup = group; const c = S.listById(x, 'compare'); ids.forEach(id => c.players.includes(id) || c.players.push(id)); }));
       setStack(st => [...st, { type: 'duel', group, ids, from, k: Date.now() }]);
     }
   };
+
+  // After an onboarding run, each feature's wizard shows the first time its tab opens (Figma 4.0 / 5.0 / 6.0 / 7.0 wizards).
+  useEffect(() => {
+    if (tour || stack.length || !tipsAuto() || tipSeen(tab) || !TIPS.some(t => t[0] === tab)) return;
+    const t = setTimeout(() => ui.tip(tab), 450); return () => clearTimeout(t);
+  }, [tab, tour, stack.length]);
 
   const live = stack.filter(v => !v.leaving), top = live[live.length - 1];
   const props = { s, set, ui };
@@ -2227,7 +2264,9 @@ function App({ boot }) {
     </div>
     ${!fullscreen && html`<nav class="tabbar" aria-label="Main">${TABS.map(([k, l, i]) => html`
       <a href=${'#' + k} class=${cx(tab === k && !live.length && 'on')} aria-current=${tab === k ? 'page' : null} onClick=${e => { e.preventDefault(); ui.tab(k); }}><${Icon} n=${i} s=${30} /><span>${l}</span></a>`)}</nav>`}
-    <div class=${cx('sbar', (fullscreen || s.theme === 'night') && 'light')} aria-hidden="true">
+    ${tour && tour.kind === 'onb' && html`<${Onboarding} key=${tour.k} s=${s} leaving=${tour.leaving} onDone=${how => { armTips(); ui.closeTour(); ui.tab('rankings'); how !== 'skip' && ui.toast('Accounts come later. Your board saves on this phone.', 'green'); }} />`}
+    ${tour && tour.kind === 'tip' && html`<${Wizard} key=${tour.k} id=${tour.id} s=${s} set=${set} toast=${ui.toast} leaving=${tour.leaving} onClose=${ui.closeTour} />`}
+    <div class=${cx('sbar', (fullscreen || s.theme === 'night' || (tour && !tour.leaving)) && 'light')} aria-hidden="true">
       <span>9:41</span><i class="island"></i>
       <span class="sicons">
         <svg width="19" height="12" viewBox="0 0 19 12" fill="currentColor"><rect x="0" y="7.5" width="3.2" height="4.5" rx="1"/><rect x="5" y="5" width="3.2" height="7" rx="1"/><rect x="10" y="2.5" width="3.2" height="9.5" rx="1"/><rect x="15" y="0" width="3.2" height="12" rx="1"/></svg>

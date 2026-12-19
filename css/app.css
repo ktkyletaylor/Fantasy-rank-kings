@@ -1129,3 +1129,11 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .app.night :is(.ibtn.on,.secname,.lrow.addlist b,.dim+.blue,.addrow,.addrow .ic,.pillbtn.on,.srclink,.pullready .pullhint .ic,.pullready .pullhint .ph2,.addphoto,.colhead button.cv.on,.ktadd .tbtn:not(:disabled),.rmode,.rmode .ic,.likehint){color:#4F94E3}
 /* navy sheets get a hairline so their edge shows on the navy page */
 .app.night .sheet.dark{box-shadow:0 -1px 0 #ffffff1f,0 -12px 40px #0008}
+
+/* Photo view: swipe the stat to step through stats (Kyle, Dec 19). Values slide in from the swipe side. */
+.one.swipe{touch-action:pan-y;overflow:hidden;cursor:ew-resize}
+.onev{display:flex;flex-direction:column;align-items:center;gap:1px}
+.onev.fr{animation:onefr var(--m-base) var(--e-enter) both}
+.onev.fl{animation:onefl var(--m-base) var(--e-enter) both}
+@keyframes onefr{from{transform:translateX(64px)}to{transform:none}}
+@keyframes onefl{from{transform:translateX(-64px)}to{transform:none}}
