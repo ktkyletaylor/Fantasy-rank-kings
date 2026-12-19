@@ -1,0 +1,168 @@
+// Fantasy Rank Kings: sport configuration and demo player data.
+// Every sport shares the same ranking, list and compare mechanics. A sport only
+// supplies its groups (hitters/pitchers, offense/defense...), positions and stats.
+
+export const SEASON_LABEL = '2026 stats via FanGraphs · ranks from early 2027 top 300';
+
+export const SPORTS = {
+  baseball: {
+    id: 'baseball', name: 'Baseball', league: 'MLB', live: true,
+    groups: {
+      hitters: {
+        label: 'Hitters', positions: ['C', '1B', '2B', 'SS', '3B', 'OF', 'DH'],
+        stats: [
+          ['AGE', 'age'], ['G', 'g'], ['PA', 'pa'], ['R', 'r'], ['H', 'h'], ['HR', 'hr'], ['RBI', 'rbi'], ['SB', 'sb'], ['NSB', 'nsb'],
+          ['BB', 'bb'], ['K', 'so'], ['TB', 'tb'], ['XBH', 'xbh'], ['2B', 'b2'], ['3B', 'b3'],
+          ['AVG', 'avg'], ['OBP', 'obp'], ['SLG', 'slg'], ['OPS', 'ops'], ['wRC+', 'wrc']
+        ],
+        defaultCols: ['age', 'avg'],
+        compare: ['age', 'r', 'hr', 'rbi', 'sb', 'avg', 'obp', 'slg', 'ops', 'wrc'],
+        lowerBetter: ['so']
+      },
+      pitchers: {
+        label: 'Pitchers', positions: ['SP', 'RP'],
+        stats: [
+          ['AGE', 'age'], ['G', 'g'], ['GS', 'gs'], ['IP', 'ip'], ['W', 'w'], ['L', 'l'], ['QS', 'qs'], ['K', 'k'], ['SV', 'sv'], ['HLD', 'hld'], ['SV+HLD', 'svh'],
+          ['ERA', 'era'], ['WHIP', 'whip'], ['K/9', 'k9'], ['BB/9', 'bb9'], ['K/BB', 'kbb'], ['BB', 'bb'], ['HR', 'hra']
+        ],
+        defaultCols: ['ip', 'era'],
+        compare: ['age', 'g', 'ip', 'w', 'k', 'era', 'whip', 'k9', 'bb9', 'kbb'],
+        lowerBetter: ['era', 'whip', 'bb9', 'l', 'bb', 'hra']
+      }
+    },
+    filters: { league: ['AL', 'NL'], bats: ['L', 'R', 'S'], throws: ['L', 'R'] }
+  },
+  football: { id: 'football', name: 'Football', league: 'NFL', live: false },
+  basketball: { id: 'basketball', name: 'Basketball', league: 'NBA', live: false },
+  hockey: { id: 'hockey', name: 'Hockey', league: 'NHL', live: false }
+};
+
+// Club colours, darkened where needed so white type reads on them.
+export const TEAMS = {
+  ARI: ['#A71930', 'NL'], ATL: ['#CE1141', 'NL'], BAL: ['#C24A0E', 'AL'], BOS: ['#BD3039', 'AL'],
+  CHC: ['#0E3386', 'NL'], CWS: ['#27251F', 'AL'], CIN: ['#C6011F', 'NL'], CLE: ['#0C2340', 'AL'],
+  COL: ['#33006F', 'NL'], DET: ['#0C2340', 'AL'], HOU: ['#C4501B', 'AL'], KC: ['#004687', 'AL'],
+  LAA: ['#BA0021', 'AL'], LAD: ['#005A9C', 'NL'], MIA: ['#00809E', 'NL'], MIL: ['#12284B', 'NL'],
+  MIN: ['#002B5C', 'AL'], NYM: ['#002D72', 'NL'], NYY: ['#132448', 'AL'], ATH: ['#003831', 'AL'],
+  PHI: ['#BB1828', 'NL'], PIT: ['#27251F', 'NL'], SD: ['#2F241D', 'NL'], SF: ['#A74214', 'NL'],
+  SEA: ['#005C5C', 'AL'], STL: ['#B51D36', 'NL'], TB: ['#1F3B66', 'AL'], TEX: ['#003278', 'AL'],
+  TOR: ['#134A8E', 'AL'], WSH: ['#AB0003', 'NL']
+};
+
+// Full club names for the player card (Kyle, Dec 19).
+export const TEAM_NAME = {
+  ARI: 'Arizona Diamondbacks', ATL: 'Atlanta Braves', BAL: 'Baltimore Orioles', BOS: 'Boston Red Sox', CHC: 'Chicago Cubs',
+  CWS: 'Chicago White Sox', CIN: 'Cincinnati Reds', CLE: 'Cleveland Guardians', COL: 'Colorado Rockies', DET: 'Detroit Tigers',
+  HOU: 'Houston Astros', KC: 'Kansas City Royals', LAA: 'Los Angeles Angels', LAD: 'Los Angeles Dodgers', MIA: 'Miami Marlins',
+  MIL: 'Milwaukee Brewers', MIN: 'Minnesota Twins', NYM: 'New York Mets', NYY: 'New York Yankees', ATH: 'Athletics',
+  PHI: 'Philadelphia Phillies', PIT: 'Pittsburgh Pirates', SD: 'San Diego Padres', SF: 'San Francisco Giants', SEA: 'Seattle Mariners',
+  STL: 'St. Louis Cardinals', TB: 'Tampa Bay Rays', TEX: 'Texas Rangers', TOR: 'Toronto Blue Jays', WSH: 'Washington Nationals'
+};
+
+// ---------- data provider ----------
+// Player records come from a JSON snapshot (data/mlb-2027-preseason.json).
+// Swap that file, or point loadSnapshot at a real API later; the app only
+// sees the normalised PLAYERS shape below.
+const TEAM_ABBR = {
+  'Diamondbacks': 'ARI', 'Braves': 'ATL', 'Orioles': 'BAL', 'Red Sox': 'BOS', 'Cubs': 'CHC', 'White Sox': 'CWS',
+  'Reds': 'CIN', 'Guardians': 'CLE', 'Rockies': 'COL', 'Tigers': 'DET', 'Astros': 'HOU', 'Royals': 'KC',
+  'Angels': 'LAA', 'Dodgers': 'LAD', 'Marlins': 'MIA', 'Brewers': 'MIL', 'Twins': 'MIN', 'Mets': 'NYM',
+  'Yankees': 'NYY', 'Athletics': 'ATH', 'Phillies': 'PHI', 'Pirates': 'PIT', 'Padres': 'SD', 'Giants': 'SF',
+  'Mariners': 'SEA', 'Cardinals': 'STL', 'Rays': 'TB', 'Rangers': 'TEX', 'Blue Jays': 'TOR', 'Nationals': 'WSH'
+};
+// Cutouts carried over from the earlier prototype (rights not yet cleared; private use only).
+const CUTOUTS = new Set(['blake-snell', 'brent-rooker', 'bryan-reynolds', 'bryan-woo', 'cade-cavalli', 'cody-bellinger',
+  'drew-rasmussen', 'eury-perez', 'george-kirby', 'joe-ryan', 'ketel-marte', 'kyle-tucker', 'logan-henderson',
+  'oneil-cruz', 'reid-detmers', 'riley-greene', 'trea-turner', 'wyatt-langford']);
+
+const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+const f3 = n => n.toFixed(3).replace(/^0/, '');
+const innings = ip => Math.floor(ip) + Math.round((ip % 1) * 10) / 3;
+const splitName = n => { const i = n.indexOf(' '); return [n.slice(0, i), n.slice(i + 1)]; };
+
+function normalise(snap) {
+  const seen = new Set();
+  const X = snap.extra || { bat: {}, pit: {} };
+  const TH = snap.hitterThrows || {};
+  return snap.players.map(([rank, name, teamName, rankPos, d]) => {
+    const isP = rankPos === 'SP' || rankPos === 'RP';
+    let id = slug(name); if (seen.has(id)) id += '-p'; seen.add(id);
+    const [first, last] = splitName(name);
+    const team = TEAM_ABBR[teamName] || 'FA';
+    const noLine = d[3] == null || d[4] == null;   // no 2026 MLB line (prospect or missed the season): stats show dashes
+    const base = { id, first, last, team, rank, expert: rank <= 300, prospect: noLine, sport: 'baseball', img: CUTOUTS.has(id) };
+    if (noLine) {
+      const [age, hand, mlbam] = d, D = '–';
+      return isP
+        ? { ...base, mlbam, pos: [rankPos], age, bats: '', throws: hand, group: 'pitchers', s: { age, ...Object.fromEntries(['g', 'gs', 'ip', 'w', 'l', 'qs', 'k', 'sv', 'hld', 'svh', 'era', 'whip', 'k9', 'bb9', 'kbb', 'bb', 'hra'].map(k => [k, D])) } }
+        : { ...base, mlbam, pos: [rankPos], age, bats: hand === 'B' ? 'S' : hand, throws: TH[mlbam] || '', group: 'hitters', s: { age, ...Object.fromEntries(['g', 'pa', 'r', 'h', 'hr', 'rbi', 'sb', 'nsb', 'bb', 'so', 'tb', 'xbh', 'b2', 'b3', 'avg', 'obp', 'slg', 'ops', 'wrc'].map(k => [k, D])) } };
+    }
+    if (isP) {
+      const [age, throws, mlbam, g, gs, ip, w, k, bb, sv, era, whip] = d;
+      const inn = innings(ip);
+      return {
+        id, first, last, team, rank, mlbam, pos: [rankPos], age, bats: '', throws, group: 'pitchers', sport: 'baseball', img: CUTOUTS.has(id),
+        s: { age, g, ip: ip.toFixed(1), w, k, sv, era: era.toFixed(2), whip: whip.toFixed(2), k9: (k * 9 / inn).toFixed(1), bb9: (bb * 9 / inn).toFixed(1), kbb: (k / Math.max(bb, 1)).toFixed(2),
+          ...pitExtra(X.pit[mlbam], gs, sv, bb) }
+      };
+    }
+    const [age, bats, mlbam, fgPos, g, r, hr, rbi, sb, avg, obp, slg, wrc] = d;
+    const pos = [...new Set([rankPos, ...fgPos.split('/')])].filter(x => x !== 'DH' || rankPos === 'DH' || fgPos === 'DH');
+    return {
+      id, first, last, team, rank, mlbam, pos, age, bats: bats === 'B' ? 'S' : bats, throws: TH[mlbam] || '', group: 'hitters', sport: 'baseball', img: CUTOUTS.has(id),
+      s: { age, g, r, hr, rbi, sb, avg: f3(avg), obp: f3(obp), slg: f3(slg), ops: f3(obp + slg), wrc, ...batExtra(X.bat[mlbam], hr, sb) }
+    };
+  });
+}
+
+// Extra counting stats (second FanGraphs pull). A player missing from it shows dashes for these only.
+function batExtra(x, hr, sb) {
+  if (!x) return Object.fromEntries(['pa', 'h', 'nsb', 'bb', 'so', 'tb', 'xbh', 'b2', 'b3'].map(k => [k, '–']));
+  const [pa, ab, h, b2, b3, , bb, so, , cs] = x;
+  return { pa, h, nsb: sb - cs, bb, so, tb: h + b2 + 2 * b3 + 3 * hr, xbh: b2 + b3 + hr, b2, b3 };
+}
+function pitExtra(x, gs, sv, bb) {
+  if (!x) return { gs, l: '–', qs: '–', hld: '–', svh: '–', bb, hra: '–' };
+  const [l, qs, hld, , , hra] = x;
+  return { gs, l, qs, hld, svh: sv + hld, bb, hra };
+}
+
+async function loadSnapshot() {
+  const res = await fetch(new URL('../data/mlb-2027-preseason.json', import.meta.url));
+  return res.json();
+}
+const SNAP = await loadSnapshot();
+export const SOURCES = SNAP.sources;
+export const PLAYERS = normalise(SNAP);
+export const BY_ID = Object.fromEntries(PLAYERS.map(p => [p.id, p]));
+export const SEED_ORDER = PLAYERS.slice().sort((a, b) => a.rank - b.rank).map(p => p.id);
+export const SEED_TIERS = { overall: [[0, 'The Unmatched'], [3, 'The Elite'], [12, 'The Near Elite'], [30, 'Every Day Starters'], [75, 'Upside Plays']] };
+export const TRENDING = ['konnor-griffin', 'kevin-mcgonigle', 'cam-schlittler', 'nick-kurtz', 'payton-tolle', 'sal-stewart', 'zack-gelof'];
+
+export const LIST_ICONS = ['crown', 'flame', 'zzz', 'swap', 'trophy', 'star', 'bolt', 'gem', 'rocket', 'shield', 'heart', 'flag'];
+export const LIST_COLORS = ['#2172D1', '#E2532C', '#7A4FD6', '#16A06B', '#D9A400', '#D6336C', '#0B1A33', '#00809E'];
+export const LIST_TEMPLATES = [
+  ['Breakouts', 'flame', '#E2532C'], ['Sleepers', 'zzz', '#7A4FD6'], ['Players to Trade For', 'swap', '#00809E'],
+  ['AL MVP Predictions', 'trophy', '#D6336C'], ['NL MVP Predictions', 'trophy', '#2172D1']
+];
+
+export const SYSTEM_LISTS = [
+  { id: 'keepers', name: 'Keepers', icon: 'lock', color: '#6B767A', system: true, players: ['pete-crow-armstrong', 'james-wood', 'cam-schlittler'] },
+  { id: 'target', name: 'Target', icon: 'target', color: '#31A906', system: true, players: ['konnor-griffin', 'kevin-mcgonigle', 'payton-tolle', 'nick-kurtz', 'chase-burns'] },
+  { id: 'watchlist', name: 'Watchlist', icon: 'bolt', color: '#FABD1B', system: true, players: ['kade-anderson', 'roman-anthony', 'henry-bolte'] },
+  { id: 'avoid', name: 'Avoid', icon: 'avoid', color: '#D80101', system: true, players: ['jarren-duran', 'edwin-diaz', 'garrett-crochet'] },
+  {
+    id: 'compare', name: 'Compare', icon: 'clist', color: '#111B30', system: true,
+    players: ['kyle-tucker', 'riley-greene', 'oneil-cruz', 'bryan-reynolds', 'wyatt-langford', 'trea-turner', 'brent-rooker', 'cody-bellinger', 'ketel-marte',
+      'cade-cavalli', 'joe-ryan', 'eury-perez', 'logan-henderson', 'drew-rasmussen', 'bryan-woo', 'george-kirby', 'blake-snell', 'reid-detmers']
+  }
+];
+
+// Blue Ribbon All Stars (Yahoo, 5x5 roto): projected 2027 keepers from Kyle's Sept 28, 2026 draft simulation,
+// not submitted declarations. [fantasy team, six regular, NA]. Kyle's team is Brody Jays.
+export const LEAGUE = {
+  name: 'Blue Ribbon All Stars', mine: 'Brody Jays', asOf: 'Sept 28, 2026 projection',
+  teams: [["Brody Jays", ["yordan-alvarez", "nick-kurtz", "pete-alonso", "hunter-goodman", "konnor-griffin", "gavin-williams"], ["kade-anderson", "seth-hernandez"]], ["Q’s Torches", ["aaron-judge", "bobby-witt-jr", "junior-caminero", "ben-rice", "chase-burns", "bryce-harper"], ["kaelen-culpepper"]], ["Help Me De La Cruz", ["elly-de-la-cruz", "jordan-walker", "roman-anthony", "jj-wetherholt", "mason-miller", "parker-messick"], ["jesus-made", "leo-de-vries"]], ["Holly Hills Redbirds", ["vladimir-guerrero-jr", "james-wood", "kevin-mcgonigle", "cristopher-sanchez", "brandon-lowe", "sonny-gray"], ["sebastian-walcott", "walker-jenkins"]], ["MB Indians", ["juan-soto", "ronald-acuna-jr", "cal-raleigh", "sal-stewart", "garrett-crochet", "otto-lopez"], ["franklin-arias", "mike-sirota"]], ["DIRTMAN’s Irish Red", ["fernando-tatis-jr", "jacob-misiorowski", "shea-langeliers", "dylan-cease", "alec-burleson", "freddie-freeman"], ["quinn-mathews"]], ["Murderers Row", ["cj-abrams", "francisco-lindor", "cam-schlittler", "jesus-luzardo", "miguel-vargas", "nolan-mclean"], []], ["SPYDER’S ALLSTARS", ["julio-rodriguez", "chris-sale", "brice-turang", "rafael-devers", "drake-baldwin", "josh-hader"], ["ricky-tiedemann"]], ["Rabbits", ["jose-ramirez", "corbin-carroll", "jackson-chourio", "paul-skenes", "jazz-chisholm-jr", "max-clark"], ["josue-de-paula"]], ["Everybody Hits", ["shohei-ohtani", "tarik-skubal", "gunnar-henderson", "jackson-merrill", "matt-olson", "payton-tolle"], []], ["Yo Mama Mofos", ["yoshinobu-yamamoto", "zack-wheeler", "hunter-brown", "randy-arozarena", "logan-webb", "jhoan-duran"], []], ["Cubs Do It Again", ["pete-crow-armstrong", "kyle-schwarber", "william-contreras", "carson-benge", "geraldo-perdomo", "shohei-ohtani-p"], ["kevin-alcantara"]]],
+  // Players Kyle said he liked or wants back (Brody Jays targets doc, Dec 18, 2026).
+  targets: ["zebby-matthews", "luke-keaschall", "chandler-simpson", "justin-wrobleski", "connor-prielipp", "riley-o-brien", "jared-jones", "cade-cavalli", "a-j-ewing"]
+};

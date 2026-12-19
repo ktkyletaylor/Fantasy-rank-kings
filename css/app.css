@@ -1,0 +1,1066 @@
+/* Design tokens from the Figma file "Foundation" (Colors + Typography pages).
+   Type is Avenir Next (built into iPhone, iPad and Mac); Figtree stands in elsewhere. */
+:root{--blue:#2172D1;--blue2:#19579F;--blue3:#4F94E3;--gold:#FABD1B;--green:#31A906;--red:#D80101;
+  --ink:#020B1F;--mid:#6B767A;--mid2:#8F9DA3;--subtle:#EBEEEF;--line:#D7DCDE;--white:#fff;
+  --dark:#03102E;--dark2:#15223D;--drawer:#111B30;--black:#010713;--navy:#111B30;
+  --bg:#fff;--soft:#EBEEEF;--card:#fff;--muted:#6B767A;--thumb:#fff;
+  font-family:"Avenir Next",Avenir,Figtree,ui-sans-serif,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#050B18;overflow:hidden}
+body{display:grid;place-items:center;font-size:16px;font-weight:500;color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #7DB6FF;outline-offset:2px}
+#root{width:100%;height:100%;display:grid;place-items:center}
+.boot{color:#9fb3d6;font:600 15px "Avenir Next",Figtree,sans-serif}
+.ic{flex:none;display:block}
+.ic.mute{color:var(--mid2)}
+
+/* phone frame: full screen on phones, framed on desktop */
+.app{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);position:relative;width:100%;height:100%;max-width:440px;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;color:var(--ink)}
+@media (min-width:600px) and (min-height:700px){
+  body{background:radial-gradient(circle at 50% 0,#17305c 0,#050B18 60%)}
+  .app{--sat:54px;--sab:34px;height:min(900px,calc(100dvh - 40px));border-radius:54px;box-shadow:0 30px 80px #000a,0 0 0 10px #0b1222,0 0 0 11px #2a3550}
+}
+.app.night{--bg:#03102E;--soft:#15223D;--card:#15223D;--ink:#fff;--muted:#8F9DA3;--line:#15223D;--subtle:#15223D;--thumb:#15223D;color-scheme:dark}
+.stage{position:relative;flex:1;overflow:hidden}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.scroll{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.body{flex:1;padding-bottom:24px}
+.pushed{position:absolute;inset:0;animation:pushin var(--m-base) var(--e-enter) both}
+.pushed.leaving{animation:pushout var(--m-base) var(--e-exit) both}
+.pushed.up.leaving{animation-name:pushdown}
+.pushed.up{animation-name:pushup}
+@keyframes pushin{from{transform:translateX(100%)}to{transform:none}}
+@keyframes pushup{from{transform:translateY(100%)}to{transform:none}}
+@keyframes pushout{to{transform:translateX(100%)}}@keyframes pushdown{to{transform:translateY(100%)}}
+
+/* nav bar (Figma "Nav Bar/Focus": 48px menu bar, 28 Bold title, 32px icons, 14 Demi "Edit") */
+.hdr{padding:var(--sat) 0 0;background:var(--bg);flex:none;position:relative;z-index:4}
+.hleft{padding:0 8px}
+.hrow{display:flex;align-items:center;gap:8px;height:48px;padding:0 16px;margin-top:8px}
+.htitle{font-size:28px;line-height:32px;font-weight:700;margin:0;display:flex;align-items:center;gap:8px;flex:1;text-align:left;white-space:nowrap;overflow:hidden}
+.htitle .tri{color:var(--mid)}
+.hicons{display:flex;align-items:center;gap:4px}
+.ibtn{width:36px;height:40px;display:grid;place-items:center;color:var(--ink)}
+.ibtn.sm{width:36px;height:36px}
+.ibtn.on{color:var(--blue)}
+.ibtn.danger,.danger{color:var(--red)}
+.ibtn.mute{color:var(--mid2)}
+.tbtn{font-weight:600;font-size:14px;line-height:20px;padding:10px 0 10px 8px;color:var(--ink)}
+.iback{display:grid;place-items:center;width:32px;height:40px;margin-left:-8px;color:var(--ink)}
+.back{display:flex;align-items:center;gap:2px;font-weight:600;font-size:16px;padding:8px 4px}
+.lhead{display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;margin-top:4px}
+.lhead b{flex:1;font-size:16px;font-weight:600}
+.lhead .cnt{color:var(--ink)}
+
+/* edit + chip bars (Figma 4.2.1: #111B30 bar, "Roto ▼ | Categories ▼") */
+.editbar{display:flex;margin-top:8px;background:var(--drawer);color:#fff;height:48px}
+.esel{flex:1;display:flex;align-items:center;gap:6px;padding:0 16px;font-size:14px;position:relative;color:#fff}
+.esel b{font-weight:600}
+.esel .ic{margin-left:auto;color:var(--mid2)}
+.chipbar{display:flex;gap:6px;align-items:center;margin-top:8px;padding:8px 16px;background:var(--drawer);overflow-x:auto}
+.chip{flex:none;background:var(--dark2);color:#fff;font-size:13px;font-weight:600;padding:5px 10px;border-radius:6px}
+.chipx{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--drawer);background:#fff}
+.chipx .ic{width:24px;height:24px}
+
+/* ranking table: name column sticks left, stats scroll sideways under one header */
+.rtable{overflow-x:hidden;overflow-y:auto;container-type:inline-size;overscroll-behavior:contain;touch-action:pan-y}
+.rtable>:not(.colhead):not(.prow){position:sticky;left:0;width:100cqw}
+.colhead{position:sticky;top:0;z-index:4;display:flex;align-items:stretch;height:24px;min-width:100%;width:max-content;background:var(--subtle);
+  font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mid)}
+.colhead .lp{position:sticky;left:0;z-index:2;background:var(--subtle);display:flex;align-items:center;gap:10px;padding-left:8px}
+.colbtn{width:28px;height:24px;display:grid;place-items:center;color:var(--mid)}
+.lp{flex:none;width:calc(100cqw - var(--statw,160px));display:flex;align-items:center}
+.lp.full{width:100cqw;flex:1}
+.sec{display:flex;align-items:center;position:relative;padding-left:4px}
+.sec:before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:1px;background:var(--subtle)}
+.colhead .sec:before{display:none}
+.secname{position:absolute;left:6px;top:-1px;font-size:9px;letter-spacing:.04em;color:var(--blue);font-weight:700;display:none}
+.cv{width:52px;flex:none;text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.colhead .cv{font-size:11px;line-height:24px}
+.colhead .sec[data-sec="pitchers"] .cv:first-of-type{color:var(--ink)}
+.sec.other{justify-content:flex-start}
+.tapfor{position:sticky;left:calc(100cqw - var(--statw,160px) + 4px);display:flex;align-items:center;gap:2px;height:60px;padding:0 6px;font-size:12px;font-weight:600;color:var(--mid);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.tapfor.fwd{left:calc(100cqw - var(--statw,160px))}
+.prow{position:relative;overflow:clip;background:var(--bg);transition:transform var(--m-fast) var(--e-move);min-width:100%;width:max-content}
+.prow.lifted,.tier.lifted{transition:none;box-shadow:0 10px 30px #0003;z-index:5}
+.ractions{position:absolute;left:0;top:0;height:60px;display:flex;background:var(--drawer);width:144px}
+/* Kyle: a black flash at the bottom left while scrolling on iPhone. The dark drawer sat behind every row and showed through
+   while iOS was still painting rows during a fast scroll. It now only exists while a drawer is open, and stays
+   until the close slide finishes. */
+.ractions{visibility:hidden;transition:visibility 0s linear var(--m-base)}
+.prow.drawn .ractions{visibility:visible;transition:none}
+/* Unpainted areas during a fast scroll show the page colour: match the app on phones instead of near-black. */
+@media (max-width:500px){html,body{background:var(--bg)}html:has(.app.night),html:has(.app.night) body{background:#03102E}}
+.ra{flex:1;display:grid;place-items:center;color:#fff}
+.ra.add{color:#fff}
+.rmain{position:relative;display:flex;align-items:stretch;background:var(--bg);transition:transform var(--m-base) var(--e-move);cursor:pointer;min-height:60px;width:max-content;min-width:100%}
+.rmain>.lp{position:sticky;left:0;z-index:1;background:var(--bg);touch-action:pan-y;height:60px}
+.rmain .sec{height:60px;border-bottom:1px solid var(--subtle)}
+.rk{width:40px;padding-left:8px;text-align:center;font-weight:600;font-size:16px;font-variant-numeric:tabular-nums;flex:none}
+.thumb{width:var(--sz);height:var(--sz);flex:none;overflow:hidden;position:relative;background:var(--thumb);display:block;border-bottom:1px solid var(--subtle)}
+.thumb.round{border-radius:50%;border:0;background:var(--subtle)}
+.thumb img{position:absolute;left:50%;bottom:-1px;height:92%;transform:translateX(-50%);max-width:none}
+.thumb .sil{position:absolute;left:4%;bottom:-2px;width:92%;height:84%;color:var(--mid)}
+.who{flex:1;display:flex;flex-direction:column;justify-content:center;gap:4px;height:100%;padding:0 8px 0 4px;border-bottom:1px solid var(--line);overflow:hidden}
+.who b{font-size:16px;line-height:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px}
+.nmt{overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:12px;line-height:14px;color:var(--mid);font-weight:600;display:flex;align-items:center;white-space:nowrap}
+.sp{display:inline-block;width:4px;height:4px;border-radius:50%;background:var(--mid2);margin:0 4px;vertical-align:middle}
+.tiny{flex:none}
+.mark{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none}
+.mark.tgt{background:var(--green)}.mark.avd{background:var(--red)}
+.selc{width:40px;height:40px;display:grid;place-items:center;flex:none;color:var(--mid)}
+.grip{width:28px;height:48px;display:grid;place-items:center;color:var(--mid);touch-action:none;cursor:grab;flex:none}
+.lp .selc,.lp .grip,.lp .ibtn{align-self:center}
+.lp.full .who{border-bottom:1px solid var(--line)}
+.tier{display:flex;align-items:center;gap:6px;height:44px;padding:0 16px;font-size:18px;font-weight:700;background:var(--bg);position:relative;transition:transform var(--m-fast) var(--e-move);border-bottom:1px solid var(--line)}
+.tier span{flex:1}
+.tier:not(.editing){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.tier.lifted{z-index:6;box-shadow:0 10px 30px #0003}
+/* Kyle: a held player or tier lifts with a deeper shadow while you move it. */
+.prow.lifting,.tier.lifting{position:relative;z-index:8;box-shadow:0 18px 40px #0005,0 4px 12px #0003;transform-origin:center}
+.tgrip{display:grid;place-items:center;width:44px;height:44px;touch-action:none;cursor:grab;color:inherit}
+.tier.editing{background:var(--subtle);padding:0 4px 0 16px}
+.tiername{flex:1;border:0;background:none;font-weight:700;font-size:16px;padding:6px 0}
+.foot{color:var(--mid);font-size:12px;font-weight:500;text-align:center;padding:16px 24px;margin:0;line-height:1.5}
+.empty{display:grid;justify-items:center;gap:6px;padding:48px 32px;color:var(--mid);text-align:center}
+.empty p{margin:0;max-width:280px;line-height:1.45}
+
+/* bottom bars */
+.ebar,.selbar{flex:none;display:flex;gap:6px;padding:6px 10px;background:var(--subtle)}
+.ebar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:0;font-size:11px;font-weight:600;padding:4px 0;color:var(--mid)}
+.ebar button .ic{color:var(--ink)}
+.selbar{justify-content:space-between;align-items:center;padding:8px 16px}
+/* Figma "Tab Bar": #2172D1, 24px icons, 11 Demi labels, inactive at 80% */
+.tabbar{flex:none;display:flex;background:var(--blue);padding:0 0 calc(14px + var(--sab));position:relative;z-index:30}
+.tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;text-decoration:none;font-size:11px;line-height:20px;font-weight:600;padding:8px 8px 4px;opacity:.8}
+.tabbar a .ic{opacity:.62}
+.tabbar a.on{opacity:1}.tabbar a.on .ic{opacity:1}
+.tabbar a span{line-height:12px;margin-top:2px}
+
+/* buttons */
+.primary{background:var(--blue);color:#fff;font-weight:600;font-size:16px;border-radius:8px;padding:12px 18px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px}
+.ghost{background:var(--subtle);color:var(--ink);font-weight:600;font-size:15px;border-radius:8px;padding:12px 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px}
+.ghost.onDark{background:var(--dark2);color:#fff}
+.wide{display:flex;width:calc(100% - 32px);margin:12px 16px}
+.btnrow{display:flex;gap:10px;padding:14px 16px}
+.btnrow>*{flex:1}
+.btnrow.pad{padding-bottom:calc(14px + var(--sab))}
+.stick{margin-top:auto}
+
+/* lists (Figma 5.1: 32px icon, 16 Demi name, count right, divider starts at the text) */
+.card{background:var(--card)}
+.card.light{background:#fff;color:var(--ink);border-radius:8px;margin:8px 16px;overflow:hidden}
+.card.note{margin:0 16px;padding:14px 16px;background:var(--subtle);border-radius:8px;font-size:14px;line-height:1.5;color:var(--mid)}
+.card.note p{margin:0}.card.note b{color:var(--ink)}
+.lrow{display:flex;align-items:center;gap:0;width:100%;padding:0 0 0 12px;text-align:left;height:56px}
+.lrow .lbadge{margin-right:8px}
+/* Kyle: one clear Add a list button; suggestions moved into the sheet. */
+.lrow.addlist b{color:var(--blue)}
+.lbadge.addb{--sz:36px;background:var(--blue);color:#fff}
+.newlist .sugg .lrow{padding-left:0}
+.lrow b{flex:1;font-weight:600;font-size:16px;align-self:stretch;display:flex;align-items:center;border-bottom:1px solid var(--line);padding-left:8px}
+.lrow>.cnt,.lrow>.ic,.lrow>.ibtn{align-self:stretch;display:flex;align-items:center;border-bottom:1px solid var(--line);padding-right:20px}
+.lrow>.ic{width:auto;height:auto;padding:12px 16px 12px 0;box-sizing:content-box}
+.lrow>.ibtn{width:auto;padding:0 16px 0 4px}
+.lrow>.cnt+.ibtn{padding-left:0}
+.card.light .lrow b,.card.light .lrow>*{border-color:var(--subtle)}
+.cnt{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;font-size:16px}
+.dim{color:var(--mid2)}.blue{color:var(--blue)}
+.lbadge{width:var(--sz);height:var(--sz);border-radius:50%;background:var(--lc,var(--mid));color:#fff;display:grid;place-items:center;flex:none}
+.lbadge.plain{background:none;border-radius:0;color:var(--lc,#111B30)}
+.lbadge.plain .ic{width:var(--sz);height:var(--sz)}
+.lbadge.grey{color:var(--mid)}
+.lrow .lbadge:not(.plain){width:24px;height:24px;margin:0 12px 0 4px}
+.lrow .lbadge:not(.plain) .ic{width:14px;height:14px}
+.sect{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);margin:20px 16px 8px}
+.addrow{display:flex;align-items:center;gap:12px;width:100%;padding:12px 12px;font-weight:600;color:var(--blue)}
+.addrow .ic{color:var(--blue)}
+
+/* sheets */
+.layer{position:absolute;inset:0;z-index:60;pointer-events:none}
+.layer>*{pointer-events:auto}
+.scrim{position:absolute;inset:0;z-index:60;background:#01071366;display:flex;align-items:flex-end;animation:dimin var(--m-base) var(--e-enter) both}
+.scrim.out{animation:dimout var(--m-base) var(--e-exit) both}
+/* Only the shade dims; the sheet or dialog inside keeps full opacity and slides (opacity on the scrim faded them too). */
+@keyframes dimin{from{background-color:#01071300}}@keyframes dimout{to{background-color:#01071300}}
+.scrim.center{align-items:center;justify-content:center;padding:24px;z-index:80}
+@keyframes fade{from{opacity:0}}@keyframes fadeout{to{opacity:0}}
+.sheet{position:relative;width:100%;max-height:92%;background:var(--bg);border-radius:16px 16px 0 0;display:flex;flex-direction:column;
+  padding-bottom:calc(12px + var(--sab));animation:sheetup var(--m-base) var(--e-enter) both;overflow:hidden}
+.sheet.out{animation:sheetdown var(--m-base) var(--e-exit) both}
+.sheet.full{height:92%}
+.sheet.dark{background:var(--dark);color:#fff}
+.sheet.blue{background:var(--blue);color:#fff;padding:8px 16px calc(20px + var(--sab))}
+@keyframes sheetup{from{transform:translateY(100%)}}@keyframes sheetdown{to{transform:translateY(100%)}}
+.grab{width:32px;height:4px;border-radius:4px;background:var(--mid2);margin:8px auto 4px;flex:none}
+.shead{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 8px;flex:none}
+.shead b{font-size:16px;font-weight:600}
+.shead .tbtn{color:inherit;min-width:64px;text-align:right}
+.shead.light{color:var(--ink)}
+.clearall{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mid2);min-width:64px;text-align:left;padding:10px 0}
+.xround{width:48px;height:48px;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center;margin:18px auto 0;flex:none}
+.xround.dark{margin-top:auto;margin-bottom:8px}
+.sports{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 14px}
+.sport{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;border-radius:8px;background:var(--blue2);font-size:12px;font-weight:600;color:#fff;position:relative}
+.sport.on{background:#fff;color:var(--blue)}
+.sport em{position:absolute;top:4px;right:4px;font-style:normal;font-size:9px;background:#03102eaa;padding:1px 5px;border-radius:6px}
+/* Figma "Overlay - Position" (862:112462): 3 text pills, then positions as 48px circles, 5 per row */
+.sheet.blue{border-radius:24px 24px 0 0;padding:8px 23px calc(20px + var(--sab))}
+.sheet.blue .grab{background:#ffffff4d}
+.bgrid{display:grid;grid-template-columns:repeat(5,48px);justify-content:space-between;row-gap:16px;margin-top:16px}
+.bgrid.top{display:flex;justify-content:space-between;margin-top:16px}
+.bgrid button{width:48px;height:48px;border-radius:50%;font-size:18px;font-weight:700;color:#fff;background:transparent;display:grid;place-items:center;letter-spacing:-.01em;transition:background var(--m-fast) var(--e-move)}
+.bgrid.top button{width:calc((100% - 32px) / 3);height:45px;border-radius:4px}
+.bgrid button:active{background:#ffffff1a}
+.bgrid button.on{background:#fff;color:var(--blue)}
+.bgrid button[data-long]{font-size:15px}
+/* Figma 4.2.2 filter: #15223D cards, 16 Demi label, value + chevron right */
+.frows{display:grid;gap:16px;padding:8px 16px}
+.frow{display:flex;align-items:center;gap:8px;background:var(--dark2);border-radius:6px;padding:0 12px 0 16px;height:48px;font-weight:600;font-size:16px;position:relative;color:var(--mid2)}
+.frow.set,.frow:first-child{color:#fff}
+.frow>span:first-child{flex:1}
+.frow>.ic{color:#fff}
+.fval{font-style:normal;font-weight:600;font-size:14px;color:#fff}
+/* Position filter: multi-select pills (Kyle). */
+.fpos{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px}
+.fp{min-width:48px;height:36px;padding:0 12px;border-radius:18px;background:var(--dark2);color:var(--mid2);font-weight:600;font-size:14px;transition:background-color var(--m-fast) var(--e-move),color var(--m-fast) var(--e-move)}
+.fp.on{background:#fff;color:var(--blue)}
+.tog{display:flex;align-items:center;gap:16px}.tog small{font-weight:600;font-size:14px;color:#fff}
+.switch{width:58px;height:30px;border-radius:20px;background:#ffffff30;position:relative;transition:background var(--m-fast) var(--e-move)}
+.switch i{position:absolute;top:1px;left:1px;width:28px;height:28px;border-radius:50%;background:#fff;transition:transform var(--m-fast) var(--e-move)}
+.switch.on{background:var(--subtle)}.switch.on i{transform:translateX(28px);background:var(--blue)}
+.seg{display:flex;gap:0;margin:0 16px;background:var(--subtle);border-radius:8px;padding:2px}
+.seg.in{margin:4px 16px 10px}
+.seg.dark{background:var(--dark2);margin:4px 16px 8px}
+.seg button{flex:1;padding:8px 6px;border-radius:6px;font-weight:600;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--blue);color:#fff}
+.colsl{max-height:52vh;overflow:auto}
+.crow{display:flex;align-items:center;gap:12px;width:100%;padding:8px 14px;border-bottom:1px solid var(--subtle);text-align:left}
+.crow b{flex:1;font-weight:600}.crow small{color:var(--mid);font-weight:600}
+.hint{font-size:13px;opacity:.75;text-align:center;margin:8px 20px;line-height:1.4}
+/* Figma 7.1 find: Search row + Stats on the right */
+.search{display:flex;align-items:center;gap:6px;padding:0 0 0 8px;min-height:48px;color:var(--ink);flex:1}
+.search input{flex:1;border:0;background:none;font-size:18px;font-weight:600;color:var(--ink);padding:10px 0;outline:none}
+.search input::placeholder{color:var(--ink)}
+.sheet .search{margin:4px 8px;background:var(--subtle);border-radius:8px}
+.sheet .search input::placeholder{color:var(--mid)}
+.findbar{display:flex;align-items:center;gap:8px;margin:8px 0 4px;padding:0 16px 0 8px}
+.pillbtn{display:flex;align-items:center;gap:6px;padding:0 4px;min-height:44px;font-weight:600;font-size:18px}
+.pillbtn.on{color:var(--blue)}
+.pick{flex:1}
+.srow{display:flex;align-items:center;gap:8px;width:100%;padding:0 12px 0 4px;text-align:left;height:60px}
+.srow .who{align-self:stretch}
+.srow.static{padding-left:12px}
+.srow.static .rk{width:28px;padding:0}
+.kcol{width:16px;display:grid;place-items:center;flex:none}
+.srowmain{flex:1;display:flex;align-items:center;gap:8px;text-align:left;height:60px}
+.srowmain .who{align-self:stretch}
+.srowmain .cv{display:flex;flex-direction:column;width:44px;font-size:13px;align-self:stretch;justify-content:center;border-bottom:1px solid var(--line)}
+.srowmain .cv small{font-size:9.5px;color:var(--mid);font-weight:700}
+.srow>.selc,.srow>.ibtn{align-self:stretch;height:auto;border-bottom:1px solid var(--line)}
+.mini{position:relative;margin:4px 16px 8px;border-radius:8px;overflow:hidden;background:#fff;color:var(--ink);min-height:120px;display:flex}
+.mini>div:first-child{padding:16px;flex:1;z-index:1}
+.mini h4{margin:6px 0 2px;font-size:22px;font-weight:700}
+.mini h4 em{font-style:normal;color:var(--blue);font-size:15px}
+.mini p{margin:0;color:var(--mid);font-size:13px;font-weight:600}
+.mrank{font-size:22px;font-weight:700;display:flex;align-items:baseline;gap:4px}.mrank small{font-size:11px;color:var(--mid)}
+.mini .cutout{position:absolute;right:-6px;bottom:0;height:118%;width:auto}
+.mini .sil-wrap{width:110px;height:120px;color:var(--mid);right:4px}
+.newlist{display:flex;flex-direction:column;padding:4px 0}
+.namefield{display:flex;align-items:center;gap:12px;margin:6px 16px;padding:8px 10px;background:var(--subtle);border-radius:8px}
+.namefield input{flex:1;border:0;background:none;font-size:18px;font-weight:600;outline:none;padding:8px 0}
+.avatars{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:0 16px}
+.avatars button{aspect-ratio:1;border-radius:8px;background:var(--subtle);display:grid;place-items:center}
+.avatars button.on{background:var(--blue);color:#fff}
+.swatches{display:flex;gap:10px;padding:14px 16px 6px;flex-wrap:wrap}
+.swatches button{width:30px;height:30px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px #ffffff55}
+.swatches button.on{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c)}
+.quick{display:flex;gap:6px;padding:10px 16px;overflow-x:auto}
+.quick button{flex:none;padding:8px 12px;border-radius:20px;background:var(--subtle);font-weight:600;font-size:13px}
+.sharetext{margin:8px 16px;padding:12px 14px;background:var(--dark2);border-radius:8px;font:500 13px/1.5 "Avenir Next",Figtree,sans-serif;white-space:pre-wrap;max-height:180px;overflow:auto}
+.pollcard{margin:4px 16px 4px;border-radius:8px;overflow:hidden;background:var(--dark2);text-align:center;padding-top:12px}
+.vote{display:inline-block;background:#fff;color:var(--ink);font-weight:700;font-size:11px;padding:2px 6px;border-radius:4px;text-transform:uppercase}
+.pollcard h4{margin:6px 0 10px;font-size:18px;font-weight:600}
+.pollduo{display:grid;grid-template-columns:1fr 1fr;position:relative}
+.pollduo>div{background:var(--tc);height:170px;position:relative;overflow:hidden;padding-top:10px}
+.pollduo small{display:block;font-size:13px;font-weight:600}.pollduo b{font-size:22px;font-weight:700}
+.pollduo .cutout{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:110px;width:auto}
+.pollduo .sil-wrap{width:90px;height:100px;color:#ffffff55}
+.or{position:absolute;left:50%;top:24px;transform:translateX(-50%);width:28px;height:28px;border-radius:50%;background:#fff;color:var(--ink);font-weight:700;font-size:11px;display:grid;place-items:center;z-index:2;text-transform:uppercase}
+
+/* confirm + toast (Figma "Toast Ranking Update") */
+.confirm{width:100%;max-width:300px;background:#fff;color:var(--ink);border-radius:12px;padding:18px 14px 10px;text-align:center;animation:pop var(--m-fast) var(--e-enter) both}
+.confirm.out{animation:popout var(--m-fast) var(--e-exit) both}
+.confirm p{font-weight:600;font-size:17px;margin:4px 8px 14px;line-height:1.35}
+.cbtn{display:block;width:100%;padding:12px;border-radius:8px;font-weight:600;color:var(--blue);background:var(--subtle);margin-bottom:8px}
+.cbtn.danger{color:#fff;background:var(--red)}
+@keyframes pop{from{transform:translateY(100vh)}}@keyframes popout{to{transform:translateY(100vh)}}   /* slides up, slides back down */
+.toast{position:absolute;left:16px;right:16px;bottom:calc(84px + var(--sab));z-index:90;background:var(--dark);color:#fff;border-radius:8px;padding:12px 16px;font-weight:600;font-size:14px;text-align:center;animation:toastin var(--m-base) var(--e-enter) both;pointer-events:none}
+.toast.green{background:var(--green)}.toast.red{background:var(--red)}
+.toast.hi{bottom:96px}
+@keyframes toast{0%{transform:translateY(160px)}8%,85%{transform:none}100%{transform:translateY(160px)}}
+@keyframes toastin{from{transform:translateY(calc(100% + 120px))}}@keyframes toastout{to{transform:translateY(calc(100% + 120px))}}
+.toast.out{animation:toastout var(--m-base) var(--e-exit) both}
+
+/* player card (Figma 8.0) */
+.pcard{background:var(--dark)}
+.pcnav{flex:none;display:flex;align-items:center;justify-content:space-between;padding:calc(var(--sat) + 8px) 12px 4px 16px;background:var(--bg);color:var(--ink)}
+.pcnav b{font-size:18px;font-weight:600}
+.pcard>.scroll{background:var(--bg)}
+.pchead{display:flex;align-items:flex-start;gap:12px;padding:12px 0 0 16px;min-height:120px;background:var(--bg)}
+.pcrk{font-size:18px;font-weight:600;width:24px;text-align:center;padding-top:6px}
+.pcid{flex:1;padding-top:4px}
+.pcid h2{margin:0 0 4px;font-size:22px;line-height:29px;font-weight:600;display:flex;align-items:center;gap:6px}
+.pcid dl{display:grid;grid-template-columns:auto auto;gap:4px 16px;margin:10px 0 12px;width:max-content}
+.pcid dl div{display:flex;gap:8px;align-items:baseline}
+.pcid dt{font-size:12px;font-weight:600;color:var(--mid)}
+.pcid dd{margin:0;font-weight:600;font-size:14px}
+.pcphoto{align-self:flex-end;margin-right:8px}
+.pcphoto .thumb{border:0;background:none}
+.ranksbar{display:flex;justify-content:space-around;background:var(--drawer);color:#fff;height:51px;align-items:center}
+.ranksbar div{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:48px}
+.ranksbar b{font-size:16px;font-weight:700;line-height:18px}.ranksbar small{font-size:11px;font-weight:600;color:var(--mid2)}
+.ptabs{display:flex;background:var(--blue)}
+.ptabs button{flex:1;height:44px;color:#fff;opacity:.8;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:6px}
+.ptabs button.on{opacity:1;font-weight:700}
+.ndot{width:8px;height:8px;border-radius:50%;background:var(--gold)}
+.sdrop{display:flex;margin:8px;background:var(--subtle);border-radius:6px;height:40px}
+.sdrop label{flex:1;display:flex;align-items:center;padding:0 8px 0 16px;position:relative;font-size:16px}
+.sdrop label b{flex:1;font-weight:600}
+.sdrop .ic{color:var(--mid)}
+.sgrid{display:grid;grid-template-columns:repeat(5,1fr);padding:4px 8px 0 16px}
+.sgrid div{display:flex;flex-direction:column;padding:12px 0;gap:2px}
+.sgrid b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.sgrid small{font-size:11px;font-weight:600;color:var(--mid)}
+/* Figma "Action Bar": #EBEEEF, grey 32px icons, 11 Demi labels, Add To in black */
+.abar{flex:none;display:flex;justify-content:space-around;align-items:center;padding:8px 8px calc(8px + var(--sab));background:var(--subtle);
+  --ic-target:var(--mid);--ic-avoid:var(--mid);border-radius:0 0 12px 12px}
+.abar button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mid);min-width:56px}
+.abar button.add{color:var(--mid)}.abar button.add .ic{color:var(--black)}
+.abar button .ic{color:var(--mid2)}
+.abar button.on.tgt{--ic-target:var(--green);color:var(--green)}.abar button.on.avd{--ic-avoid:var(--red);color:var(--red)}
+
+/* profile */
+.me{display:flex;align-items:center;gap:14px;margin:8px 16px 0;padding:16px;border-radius:8px;background:var(--blue);color:#fff}
+.avatar{width:58px;height:58px;border-radius:50%;background:var(--blue2);display:grid;place-items:center;color:var(--gold);flex:none}
+.mename{background:none;border:0;color:#fff;font-size:22px;font-weight:700;width:100%;outline:none;padding:2px 0}
+.me small{opacity:.85;font-weight:500;font-size:13px}
+
+/* compare landing */
+.chero{position:relative;display:grid;grid-template-columns:1fr 1fr;width:100%;height:190px;overflow:hidden;background:var(--drawer)}
+.chero>div{background:var(--tc);position:relative;overflow:hidden}
+.chero .cutout{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:178px;width:auto}
+.chero .sil-wrap{width:120px;height:150px;color:#ffffff40}
+.chero .cempty{grid-column:1/3;display:grid;place-items:center;color:#fff;background:var(--drawer)}
+.play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:var(--ink);border-radius:40px;padding:10px 18px 10px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 10px 30px #0006;white-space:nowrap}
+.play b{font-weight:700}.play small{color:var(--mid);font-weight:600}
+
+/* compare duel (Figma "Compare": team-colour halves, #EBEEEF stat pill, white dock) */
+.duel{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--drawer);user-select:none;-webkit-user-select:none}
+.arena{position:relative;flex:1;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;--so:0px}
+.panel{position:relative;background:var(--tc);color:#fff;text-align:center;overflow:hidden;touch-action:none;cursor:grab;
+  transition:transform var(--m-base) var(--e-enter);padding-top:calc(var(--sat) + 66px);display:flex;flex-direction:column}
+.panel.right{grid-column:2}.panel.left{grid-column:1}
+.panel.pghost{position:absolute;top:0;bottom:0;width:50%;z-index:6;pointer-events:none}
+.panel.pghost.left{left:0}.panel.pghost.right{right:0}
+/* Kyle: a conveyor, not a swap. The leaving player and the next one move as one strip (same curve, exactly one
+   panel apart), starting from wherever the drag left them: no gap, no overlap, no fade. */
+.out-down,.out-up,.in-top,.in-bottom,.in-settle{transition:none;animation-duration:var(--m-slow);animation-timing-function:var(--e-move);animation-fill-mode:both}
+.out-down{animation-name:outdown}.out-up{animation-name:outup}.in-top{animation-name:intop}.in-bottom{animation-name:inbottom}.in-settle{animation-name:settle}
+@keyframes settle{from{transform:translateY(var(--from,0px))}to{transform:none}}
+@keyframes outdown{from{transform:translateY(var(--from,0px))}to{transform:translateY(100%)}}
+@keyframes outup{from{transform:translateY(var(--from,0px))}to{transform:translateY(-100%)}}
+@keyframes intop{from{transform:translateY(calc(var(--from,0px) - 100%))}to{transform:none}}
+@keyframes inbottom{from{transform:translateY(calc(var(--from,0px) + 100%))}to{transform:none}}
+.pname{padding:0 26px 0 8px;line-height:1;height:66px}
+.panel.right .pname{padding:0 8px 0 26px}
+.pname small{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+.pname b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:28px}
+.pname span{display:flex;justify-content:center;align-items:center;font-size:12px;font-weight:600;margin-top:2px}
+.pname .sp{background:#fff;opacity:.7}
+.arena{--rh:68px}
+.pvals{position:relative;height:calc(var(--rows,6) * var(--rh));margin-top:20px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 calc(100% - 72px),transparent);mask-image:linear-gradient(#000 calc(100% - 72px),transparent)}
+.arena.scrolled .pvals{-webkit-mask-image:linear-gradient(transparent,#000 18px,#000 calc(100% - 72px),transparent);mask-image:linear-gradient(transparent,#000 18px,#000 calc(100% - 72px),transparent)}
+.pvin{transform:translateY(var(--so));display:flex;flex-direction:column}
+.pvin span{height:var(--rh);display:grid;place-items:center;font-size:clamp(24px,7.8vw,32px);font-weight:600;font-variant-numeric:tabular-nums;transition:opacity var(--m-fast) var(--e-move);letter-spacing:.02em}
+.pvin em{font-style:normal;display:grid;place-items:center;width:96px;max-width:100%;height:60px;border-radius:8px;background:#fff0;transition:background-color var(--m-base) var(--e-move)}
+.pvin span.lead em{background:#fff3}   /* Figma Compare: category leader sits on a white 20% tile */
+.panel.left .pvin span{padding-right:22px}.panel.right .pvin span{padding-left:22px}
+.panel .cutout{position:absolute;z-index:1;left:50%;bottom:22px;transform:translateX(-50%);height:min(30%,220px);width:auto;pointer-events:none}
+.panel .sil-wrap{width:70%;height:26%;color:#ffffff38}
+.pull{position:absolute;bottom:0;left:0;right:0;height:22px;background:color-mix(in srgb,var(--tc) 80%,#000)}
+.pull:after{content:"";position:absolute;left:50%;top:9px;transform:translateX(-50%);width:32px;height:4px;border-radius:4px;background:#ffffff80}
+.prov{position:absolute;bottom:30px;left:10px;font-size:11px;font-weight:700;background:#0006;padding:3px 7px;border-radius:6px}
+.panel.right .prov{left:auto;right:10px}
+.cue{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 28px);display:flex;align-items:center;gap:2px;font-weight:700;font-size:13px;background:#fff;color:var(--ink);padding:3px 12px 3px 6px;border-radius:20px}
+.cue.down{top:auto;bottom:40%}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.sr:focus{width:auto;height:auto;clip:auto;top:8px;left:8px;background:#fff;color:#000;padding:6px;border-radius:8px;z-index:9}
+.dtop{position:absolute;top:calc(var(--sat) + 12px);left:10px;right:10px;display:flex;justify-content:space-between;z-index:8;pointer-events:none}
+.dtop>*{pointer-events:auto}
+.dmid{display:flex;gap:6px}
+.dbtn{width:36px;height:36px;border-radius:50%;background:#0000004d;color:#fff;display:grid;place-items:center;backdrop-filter:blur(6px)}
+.dbtn.on{background:#fff;color:var(--ink)}
+.pillwrap{position:absolute;z-index:7;left:50%;transform:translateX(-50%);top:calc(var(--ptop,170px) - 40px);width:42px;height:calc(var(--rows,6) * var(--rh) + 80px);
+  border-radius:400px;background:var(--subtle);color:var(--ink);display:flex;flex-direction:column;align-items:center;padding:8px 0}
+.ptri{height:24px;flex:none;color:var(--mid);display:grid;place-items:center}
+.ptri.up{margin-bottom:8px}.ptri.down{margin-top:8px}
+.pill{flex:1;width:100%;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column}
+.pill::-webkit-scrollbar{display:none}
+.pill span{flex:none;height:var(--rh);display:grid;place-items:center;font-size:12px;font-weight:700;text-transform:uppercase}
+.dtoast{position:absolute;z-index:9;left:50%;bottom:30px;transform:translateX(-50%);display:flex;gap:6px;animation:toast 1.6s both;pointer-events:none}
+.dtoast span{background:#fff;color:var(--ink);font-weight:700;font-size:13px;padding:7px 12px;border-radius:20px;display:flex;align-items:center;gap:5px;white-space:nowrap;box-shadow:0 6px 18px #0005}
+.dtoast .u{color:var(--green)}.dtoast .d{color:var(--red)}
+.tip{position:absolute;inset:0;z-index:10;background:#010713b8;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:10px;animation:fade var(--m-base) var(--e-enter) both}
+.tip p{font-size:19px;line-height:1.4;margin:0}.tip small{opacity:.7;font-weight:600}
+.hand{width:46px;height:46px;border-radius:50%;background:#fff;box-shadow:0 0 0 10px #ffffff33;animation:swipe 1.6s ease-in-out infinite;margin-bottom:24px}
+@keyframes swipe{0%{transform:translateY(40px);opacity:0}20%{opacity:1}70%{transform:translateY(-40px);opacity:1}100%{transform:translateY(-50px);opacity:0}}
+.dock{flex:none;display:flex;align-items:center;gap:16px;background:#fff;color:var(--ink);padding:12px 16px calc(12px + var(--sab));cursor:pointer;height:calc(57px + var(--sab))}
+.dock b{font-weight:600;font-size:16px}
+.dprog{flex:1;height:4px;background:var(--subtle);border-radius:4px;overflow:hidden}
+.dprog i{display:block;height:100%;background:var(--green);transition:width var(--m-base) var(--e-move)}
+.dock small{font-weight:600;font-variant-numeric:tabular-nums;color:var(--mid);font-size:12px}
+.dopen{width:26px;height:26px;border-radius:50%;background:var(--black);color:#fff;display:grid;place-items:center}
+
+/* results */
+.results{position:absolute;inset:0;background:var(--dark);color:#fff;display:flex;flex-direction:column;padding-top:calc(var(--sat) + 10px);text-align:center}
+.rtop{display:flex;justify-content:space-between;padding:0 12px}
+.crown{color:var(--gold);margin:0 auto;animation:crown 1s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes crown{from{transform:translateY(-30px) rotate(-14deg) scale(.6);opacity:0}}
+.results h2{margin:4px 0 2px;font-size:28px;font-weight:700}
+.results>p{margin:0 0 10px;opacity:.8;font-weight:500;font-size:14px}
+.rlist{flex:1;padding:0 12px;text-align:left}
+.rrow{display:flex;align-items:center;gap:10px;padding:6px 10px 6px 0;border-radius:8px;background:var(--dark2);margin-bottom:6px;animation:rise var(--m-slow) var(--e-enter) both;overflow:hidden}
+.rrow:nth-child(n){animation-delay:calc(var(--i,0) * 40ms)}
+@keyframes rise{from{transform:translateY(14px);opacity:0}}
+.rrow .rk{padding-left:0;width:36px}
+.rrow .who{border:0}
+.rrow .meta{color:var(--mid2)}
+.rrow .thumb{border:0;background:#ffffff10}
+.mv{font-weight:700;font-size:13px;opacity:.6;width:44px;text-align:right}
+.mv.up{color:#5BE37F;opacity:1}.mv.down{color:#FF7A70;opacity:1}
+.updates{margin:14px 4px;padding:12px 14px;border-radius:8px;background:var(--dark2);display:flex;flex-wrap:wrap;gap:8px 12px;font-size:13px}
+.updates b{width:100%;font-size:13px;font-weight:600}
+.updates span{display:flex;align-items:center;gap:4px;opacity:.85;font-weight:600}
+.ractions2{padding-bottom:calc(6px + var(--sab))}
+.ractions2 .btnrow{padding-top:0}
+
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.hint.left{text-align:left;margin:0 16px}
+.restore{margin:6px 16px;min-height:160px;border-radius:8px;border:1px solid var(--line);background:var(--subtle);padding:12px;font:13px/1.4 ui-monospace,monospace;color:var(--ink);resize:vertical}
+.experts{padding:14px 16px;display:grid;gap:10px}
+.xrow{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:8px;background:var(--subtle);font-weight:600}
+.xrow small{display:block;font-size:12px;color:var(--mid);font-weight:600}
+.xrow b{font-size:28px;font-weight:700}
+.verdict{margin:4px 0;font-weight:600;font-size:16px;text-align:center}
+.verdict.hi{color:var(--green)}.verdict.lo{color:var(--red)}
+.srclink{text-align:center;color:var(--blue);font-weight:600}
+.ovl{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+
+/* condensed name column while stats are scrolled: photo tucks behind the rank, scroll-linked */
+.ns{display:none}
+.rtable .lp:not(.full){width:calc(100cqw - var(--statw,160px) - var(--tuck,0px))}
+.rtable .rmain>.lp{overflow:hidden}
+.rtable .rmain>.lp .rk{position:relative;z-index:2;background:var(--bg);align-self:stretch;display:grid;place-items:center;padding-left:8px}
+.rtable .rmain>.lp:not(.full) .thumb{margin-left:calc(-1 * var(--tk,0px))}
+.rtable.sx .lp:not(.full) .nf{display:none}
+.rtable.sx .lp:not(.full) .ns{display:inline}
+.rtable.sx .rmain>.lp{box-shadow:4px 0 6px -4px #0002}
+.rtable .tapfor{left:calc(100cqw - var(--statw,160px) + 4px - var(--tuck,0px))}
+.rtable .tapfor.fwd{left:calc(100cqw - var(--statw,160px) - var(--tuck,0px))}
+
+/* pull down at the top of a board to open the positions menu */
+.pullhint{position:relative;height:0;z-index:0;display:flex;align-items:flex-start;justify-content:center;gap:6px;color:var(--mid);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:var(--pull,0);pointer-events:none}
+.pullhint>*{transform:translateY(calc(var(--pull,0) * 22px))}
+.pullhint .ic{transition:transform var(--m-fast) var(--e-move)}
+.pullready .pullhint .ic{transform:translateY(22px) rotate(180deg);color:var(--blue)}
+.pullhint .ph2,.pullready .pullhint .ph1{display:none}
+.pullready .pullhint .ph2{display:inline;color:var(--blue)}
+.rtable{position:relative;z-index:1;background:var(--bg)}
+
+.tfn{display:none;flex-direction:column;align-items:flex-end;line-height:14px}
+.tfn small{font-size:10px;color:var(--mid2);letter-spacing:.04em}
+.rtable:not(.sx) .tapfor .tfw{display:none}
+.rtable:not(.sx) .tapfor .tfn{display:flex}
+
+/* simulated iPhone 18 Pro status bar + Dynamic Island + home indicator (framed desktop view only) */
+.sbar,.homeind{display:none}
+@media (min-width:600px) and (min-height:700px){
+  .sbar{display:flex;position:absolute;top:0;left:0;right:0;height:54px;z-index:200;pointer-events:none;align-items:center;justify-content:space-between;padding:4px 30px 0 46px;color:var(--ink);font-weight:600;font-size:17px;letter-spacing:-.02em}
+  .sbar.light{color:#fff}
+  .sbar .island{position:absolute;left:50%;top:11px;transform:translateX(-50%);width:124px;height:36px;border-radius:20px;background:#000}
+  .sbar .sicons{display:flex;align-items:center;gap:7px}
+  .homeind{display:block;position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:139px;height:5px;border-radius:5px;background:#fff;z-index:200;pointer-events:none}
+  .homeind.dark{background:var(--ink)}
+}
+
+/* your own photos */
+.thumb img.own{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:none;left:0;bottom:0;max-width:100%}
+.ownwrap{display:grid;place-items:end center}
+.ownwrap img.own{width:min(78%,260px);aspect-ratio:1;object-fit:cover;border-radius:50% 50% 0 0;box-shadow:0 0 0 4px #ffffff30}
+.pcphoto{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px}
+.addphoto{position:relative;font-size:12px;font-weight:600;color:var(--blue);padding:6px 10px;border-radius:14px;background:var(--subtle);cursor:pointer;overflow:hidden}
+.addphoto input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
+.rmphoto{font-size:11px;color:var(--mid);font-weight:600}
+
+/* motion tokens (defaults; js/motion.js writes the tuned values on :root) */
+:root{--m-fast:160ms;--m-base:300ms;--m-slow:460ms;--e-enter:cubic-bezier(.2,.8,.2,1);--e-exit:cubic-bezier(.4,0,1,1);--e-move:cubic-bezier(.65,0,.35,1)}
+/* bars that come and go slide in and out instead of popping */
+.ebar.m-in{animation:barup var(--m-base) var(--e-enter) both}
+.ebar.m-out{animation:bardown var(--m-base) var(--e-exit) both}
+@keyframes barup{from{transform:translateY(100%);clip-path:inset(0 0 100% 0);margin-top:-62px}}
+@keyframes bardown{to{transform:translateY(100%);clip-path:inset(0 0 100% 0);margin-top:-62px}}
+.editbar.m-in,.chipbar.m-in{animation:bardrop var(--m-base) var(--e-enter) both}
+.editbar.m-out,.chipbar.m-out{animation:barlift var(--m-base) var(--e-exit) both}
+@keyframes bardrop{from{transform:translateY(-100%);clip-path:inset(100% 0 0 0);margin-bottom:-48px}}
+@keyframes barlift{to{transform:translateY(-100%);clip-path:inset(100% 0 0 0);margin-bottom:-48px}}
+.tabbar{transition:transform var(--m-base) var(--e-move)}
+
+/* motion lab */
+.pcnav b{font-size:17px;font-weight:600}
+.mstage{position:relative;flex:none;height:150px;margin:4px 16px 0;border-radius:12px;background:var(--subtle);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:12px}
+.mcard{display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:10px;height:60px;box-shadow:0 6px 18px #0002;padding-right:12px}
+.mcard .rk{width:32px;padding:0}
+.mthumb{width:44px;height:44px;border-radius:8px;background:var(--blue)}
+.mcard .who{border:0;padding:0}
+.mtrack{--track:calc(100vw - 56px);position:absolute;left:12px;right:12px;top:16px;height:22px}
+.mtrack i{display:block;width:22px;height:22px;border-radius:50%;background:var(--gold)}
+.mplay{flex:none;display:flex;gap:8px;padding:10px 16px}
+.mplay button{flex:1;height:36px;border-radius:18px;background:var(--subtle);font-weight:600;font-size:14px}
+.mplay button.on{background:var(--blue);color:#fff}
+.mlab .chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px}
+.mlab .chips button{height:34px;padding:0 14px;border-radius:17px;background:var(--subtle);font-weight:600;font-size:14px}
+.mlab .chips button.on{background:var(--blue);color:#fff}
+.mcardlist{padding:4px 0}
+.mrow{display:grid;grid-template-columns:1fr 120px 52px;align-items:center;gap:8px;padding:10px 14px}
+.mrow span{display:flex;flex-direction:column}.mrow small{color:var(--mid);font-size:12px}
+.mrow input{width:100%;accent-color:var(--blue)}
+.mrow output{font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;text-align:right}
+.mcurve{display:flex;gap:14px;align-items:center;padding:12px;margin-bottom:10px}
+.cpad{flex:none;touch-action:none;background:var(--bg);border-radius:8px}
+.cbox{fill:none;stroke:var(--line);stroke-dasharray:3 3}
+.carm{stroke:var(--mid2);stroke-width:1.5}
+.cline{fill:none;stroke:var(--blue);stroke-width:3;stroke-linecap:round}
+.chand{fill:var(--gold);stroke:#fff;stroke-width:2;cursor:grab}.chand.b{fill:var(--green)}
+.minfo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.minfo small{color:var(--mid);font-size:12px}
+.minfo code{font-size:12px;color:var(--ink);overflow-wrap:anywhere}
+.ghost.sm{height:30px;min-height:30px;padding:0 12px;font-size:13px;align-self:flex-start}
+
+/* Drawer + action bar: target/avoid are grey until on (Figma Drawer Items) */
+.ra .ic path{fill:#D7DCDE}
+.ra.on.tgt .ic path,.abar button.on.tgt .ic path{fill:var(--green)}
+.ra.on.avd .ic path,.abar button.on.avd .ic path{fill:var(--red)}
+.pcid h2 .tiny{align-self:center;margin-left:6px}
+.abar button:not(.on) .ic path[fill^="var(--ic-"]{fill:var(--mid)}
+
+/* Tier spread (Figma List Header / Trigger Animation): a dark seam opens between two
+   players; a grey flap folds down from above and a blue flap rises from below. */
+.tierseam{position:relative;overflow:hidden;background:#020B1F;transition:height var(--m-fast) var(--e-move)}
+.tierseam.shut{transition:height var(--m-base) var(--e-exit)}
+.tierseam .flap{position:absolute;left:0;right:0;height:50%}
+.tierseam .flap.top{top:0;background:var(--subtle);clip-path:polygon(0 0,100% 0,calc(100% - var(--k)) 100%,var(--k) 100%)}
+.tierseam .flap.bot{bottom:0;background:var(--blue);clip-path:polygon(var(--k) 0,calc(100% - var(--k)) 0,100% 100%,0 100%)}
+.tier.typing{height:48px;background:var(--blue);color:#fff;padding:0 12px 0 20px;gap:8px;border-bottom:0;animation:seamopen var(--m-base) var(--e-enter) both}
+.tier.typing .tiername{font-size:22px;color:#fff;caret-color:#D7DCDE;outline:none}
+.tier.typing .tiername::placeholder{color:#fff;opacity:.5}
+.tier.typing .ibtn{color:#fff}
+.tier.typing>.ic{color:#fff;flex:none}
+@keyframes seamopen{from{filter:brightness(1.25)}to{filter:none}}
+.tier.fresh{animation:tierland var(--m-slow) var(--e-move) both}
+@keyframes tierland{from{background:var(--blue);color:#fff}to{background:var(--bg);color:inherit}}
+
+/* Kyle: with row photos gone, show 3 stats up front (4 on phones 400pt+ wide, e.g. iPhone Pro). Keep in step with statW() in app.js. */
+/* --statw is set on :root by statW() in app.js: as many stat columns as leave every full name on one line. */
+
+/* Tap a stat heading to sort; the active one turns blue with a small caret. */
+.colhead button.cv{font:inherit;font-size:11px;line-height:24px;color:inherit;text-transform:inherit;letter-spacing:inherit;padding:0;position:relative;transition:color var(--m-fast) var(--e-move)}
+.colhead button.cv.on{color:var(--blue);font-weight:800}
+.colhead button.cv.on:after{content:"";position:absolute;left:50%;bottom:1px;width:0;height:0;margin-left:-3px;border:3px solid transparent;border-top:4px solid currentColor;border-bottom:0}
+
+/* Kyle: more breathing room around the rank number in ranking rows (fits 3 digits). */
+.prow .lp .rk,.rtable .rmain>.lp .rk{width:52px;padding-left:12px;margin-right:6px}
+.colhead .lp>span{margin-left:16px}
+
+/* Lists: swipe a row left for Delete (red drawer, Figma "Action Text"); full swipe deletes after a confirm. */
+.swdel{position:relative;overflow:hidden;touch-action:pan-y}
+.swdel .swact{position:absolute;top:0;bottom:0;right:0;width:max(96px,calc(-1 * var(--sx)));background:var(--red);color:#fff;font-weight:700;font-size:15px;text-transform:uppercase;letter-spacing:.04em}
+.swdel .swfront{position:relative;background:var(--card,var(--bg));transform:translateX(var(--sx));transition:transform var(--m-base) var(--e-move)}
+.swdel.drag .swfront{transition:none}
+.startlists{overflow:hidden}
+.startlists.m-in{animation:fadeup var(--m-base) var(--e-enter) both}
+.startlists.m-out{animation:fadedown var(--m-base) var(--e-exit) both}
+@keyframes fadeup{from{transform:translateY(100vh)}to{transform:none}}
+@keyframes fadedown{from{transform:none}to{transform:translateY(100vh)}}
+/* Kyle: the rank number condenses along with the name column. */
+.rtable .rmain>.lp .rk{width:calc(52px - 18px * var(--tp,0));padding-left:calc(12px - 8px * var(--tp,0));margin-right:calc(6px - 4px * var(--tp,0));font-size:calc(16px - 3px * var(--tp,0))}
+
+/* Bars slide out from behind the edge they're attached to (clip moves with them), no fades. */
+
+/* Kyle: the last stat must be able to scroll fully up out of the fade. Extra run-out at the end of the pill;
+   the values follow the pill's scroll, so they get the same run-out. */
+.pill:after{content:"";flex:none;height:72px}
+.rmain.held{transition:none}
+
+/* ---- polish pass (Dec 18): native iPhone feel, 44pt tap targets, press states ---- */
+.app{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.app input,.app textarea,.app select{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.app img{-webkit-user-drag:none}
+.ibtn,.ibtn.sm,.iback{min-width:44px;min-height:44px}
+.tbtn{min-height:44px;display:inline-flex;align-items:center}
+.lrow b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow>.cnt{white-space:nowrap;flex:none}
+.lrow b{flex:1 1 auto}
+.primary,.ghost{white-space:nowrap}
+.lrow:active,.xrow:active{background:var(--subtle)}
+.primary:active{background:var(--blue2)}
+.ghost:active{filter:brightness(.93)}
+.seg button:not(.on):active{background:#0000000d}
+.tabbar a:active .ic,.abar button:not(:disabled):active .ic,.ibtn:active .ic,.iback:active .ic{transform:scale(.88)}
+.tabbar a .ic,.abar button .ic,.ibtn .ic,.iback .ic{transition:transform var(--m-fast,.15s) var(--e-move,ease)}
+.abar button{min-height:48px;justify-content:center}
+.ranksbar b,.sgrid b,.cnt{font-variant-numeric:tabular-nums}
+.btnrow>.primary,.btnrow>.ghost{padding-left:10px;padding-right:10px;flex:1 1 0}
+.seg button{white-space:nowrap}
+@media (max-width:380px){.seg button{font-size:13px;padding-left:4px;padding-right:4px}}
+.pcid h2{display:block;text-wrap:balance}
+.pcid h2 .tiny{display:inline-block;vertical-align:middle;margin:-3px 0 0 6px}
+/* Kyle (Dec 19): player card covers the tab bar; its action bar sits flush at the bottom. Rank bar gets more room. */
+.app.cardup .stage{position:static}
+.app.cardup .pushed{z-index:40!important}
+.app.cardup .abar{border-radius:0;padding-top:10px}
+.ranksbar{height:64px;padding:0 4px}
+.ranksbar div{gap:4px}
+.pcid .meta.full{white-space:normal;flex-wrap:wrap}
+/* Kyle (Dec 19): the player card comes in like a card. It rises from the bottom with rounded top corners that settle
+   square, while the screen behind steps back (smaller, rounded, dimmer). Going back runs the same path in reverse. */
+.pushed.card{background-color:#0108;animation:carddim var(--m-slow) var(--e-enter) both}
+.pushed.card.leaving{animation:carddimout var(--m-base) var(--e-exit) both}
+@keyframes carddim{from{background-color:#0100}}@keyframes carddimout{to{background-color:#0100}}
+.pushed.card>.pcard{inset:calc(var(--sat) + 28px) 0 0;border-radius:14px 14px 0 0;overflow:hidden;box-shadow:0 -8px 30px #0004;animation:cardup var(--m-slow) var(--e-enter) both}
+.pushed.card.leaving>.pcard.pcard{animation:carddown var(--m-base) var(--e-exit) both}
+.pushed.card>.pcard.settled{animation:none}
+@keyframes cardup{from{transform:translateY(100%)}to{transform:none}}
+@keyframes carddown{from{transform:translateY(var(--dy,0px))}to{transform:translateY(100%)}}
+.pushed.card .pcnav{padding-top:18px;position:relative}
+.pcgrab{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:36px;height:5px;border-radius:5px;background:#D7DCDE}
+/* Kyle (Dec 19): divider lines reversed. A tier header's line is inset like a player row's; the last player
+   in a tier gets the full-width line instead. */
+.tier:not(.typing){border-bottom:0}
+.tier:not(.typing)::after{content:"";position:absolute;left:58px;right:0;bottom:0;height:1px;background:var(--line)}
+.prow:has(+ .tier)::after,.prow:has(+ .tierseam)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line);z-index:3;pointer-events:none}
+/* Add to list sheet = Figma 7.2.2 / 5.5.2 (Kyle, Dec 19) */
+.sheet.addto{height:calc(100% - var(--sat) - 8px);max-height:none;background:#03102E;border-radius:16px 16px 0 0;padding:0}
+.sheet.addto>.grab{display:none}
+.athead{display:flex;align-items:center;gap:12px;padding:18px 16px 14px 24px;flex:none}
+.athead h3{flex:1;margin:0;font-size:22px;line-height:28px;font-weight:500;color:#fff}
+.athead h3 b{font-weight:700}
+.atx{width:44px;height:44px;border-radius:50%;background:#15223D;color:#fff;display:grid;place-items:center;flex:none}
+.deck{position:relative;flex:1;display:flex;flex-direction:column;padding-top:24px;min-height:0}
+.dk{position:absolute;top:calc(24px - var(--i) * 10px);left:calc(var(--i) * 18px);right:calc(var(--i) * 18px);height:60px;border-radius:20px 20px 0 0;background:color-mix(in srgb,#D7DCDE calc(100% - var(--i) * 25%),#03102E)}
+.atcard{position:relative;flex:1;display:flex;flex-direction:column;background:var(--subtle);border-radius:20px 20px 0 0;overflow:hidden;color:var(--ink);min-height:0}
+.atgrab{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:32px;height:4px;border-radius:4px;background:#D7DCDE;z-index:3}
+.athero{position:relative;background:#fff;flex:none;overflow:hidden;touch-action:pan-y}
+.atstrip{display:flex;transition:transform var(--m-base) var(--e-move)}
+.atp{flex:0 0 100%;display:flex;position:relative;min-height:140px;padding:20px 0 0 16px}
+.atp:after{content:"";position:absolute;left:0;right:0;bottom:0;height:28px;background:linear-gradient(#fff0,#fff);z-index:2;pointer-events:none}
+.atrk{display:grid;grid-template-rows:auto auto 1fr auto;justify-items:center;width:44px;flex:none;row-gap:0}
+.atrk b{font-size:22px;line-height:26px;font-weight:700}
+.atrk small{font-size:12px;font-weight:600;color:var(--mid2);margin-bottom:12px}
+.atinfo{flex:1;padding-left:12px;z-index:1}
+.atinfo h4{margin:0;font-size:22px;line-height:26px;font-weight:600}
+.atmeta{margin:2px 0 10px;font-size:13px;font-weight:600;color:var(--mid2)}
+.atinfo dl{display:grid;grid-template-columns:auto auto;gap:6px 18px;margin:0;width:max-content}
+.atinfo dl div{display:flex;gap:6px;align-items:baseline}
+.atinfo dt{font-size:12px;font-weight:600;color:var(--mid2)}
+.atinfo dd{margin:0;font-size:14px;font-weight:600}
+.atph{position:relative;width:132px;flex:none;align-self:stretch}
+.atph .cutout{position:absolute;right:-4px;bottom:0;height:128px;width:auto}
+.atph .sil-wrap{width:120px;height:120px;color:var(--mid)}
+.atdots{position:absolute;left:0;right:0;bottom:6px;display:flex;justify-content:center;gap:6px;z-index:3}
+.atdots i{width:6px;height:6px;border-radius:50%;background:#D7DCDE;transition:background-color var(--m-fast) var(--e-move)}
+.atdots i.on{background:var(--ink)}
+.atlists{background:#fff;overflow-y:auto;flex:0 1 auto;-webkit-overflow-scrolling:touch}
+.atrow{display:flex;align-items:center;width:100%;height:56px;padding:0 16px;text-align:left;gap:16px}
+.atrow b{flex:1;font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atrow .cnt{font-size:18px;font-weight:600}
+.atrow.custom{border-top:1px solid var(--line)}
+.atrow:active{background:var(--subtle)}
+.atrow .ic.atok{color:var(--green)}
+.atrow .ic.atsome{color:var(--ink)}
+.atfoot{margin-top:auto;padding:16px 16px calc(16px + var(--sab));flex:none}
+.atnew{width:100%;height:48px;border-radius:8px;border:1px solid #D7DCDE;background:var(--subtle);font-size:16px;font-weight:600;color:var(--ink)}
+.atnew:active{background:#dfe3e5}
+.atp{min-height:156px;padding-bottom:26px}
+.atrk{grid-template-rows:auto auto auto auto}
+.atinfo h4{text-wrap:balance}
+/* Kyle (Dec 19): "Add a list" always sits just above the tab bar; a long list scrolls under it behind a white fade. */
+.listfoot{position:absolute;left:0;right:0;bottom:0;z-index:5;padding:28px 0 6px;background:linear-gradient(color-mix(in srgb,var(--bg) 0%,transparent),var(--bg) 26px);pointer-events:none}
+.listfoot .lrow{pointer-events:auto;background:none}
+.listfoot .lrow b{border-bottom:0}
+.scroll.body.hasfoot{padding-bottom:96px}
+.startlists.listfoot.m-in{animation:footin var(--m-base) var(--e-enter) both}
+.startlists.listfoot.m-out{animation:footout var(--m-base) var(--e-exit) both}
+@keyframes footin{from{transform:translateY(100%)}}@keyframes footout{to{transform:translateY(100%)}}
+.tabbar a{gap:2px;padding-top:6px}
+/* Compare: press and hold a player, throw it into the trash circle to remove it (Kyle). Slides up in, down out. */
+.trashdrop{position:absolute;left:50%;bottom:28px;width:72px;height:72px;margin-left:-36px;border-radius:50%;background:var(--dark2);color:#fff;display:grid;place-items:center;z-index:20;box-shadow:0 8px 24px #0004;transition:transform var(--m-fast) var(--e-move),background-color var(--m-fast) var(--e-move)}
+.trashdrop.hot{background:var(--red);transform:scale(1.18)}
+.trashdrop.eat{transform:scale(1.3)}
+.trashdrop.m-in{animation:binup var(--m-base) var(--e-enter) both}
+.trashdrop.m-out{animation:bindown var(--m-base) var(--e-exit) both}
+@keyframes binup{from{transform:translateY(160px)}to{transform:none}}
+@keyframes bindown{from{transform:none}to{transform:translateY(160px)}}
+.prow.flying{z-index:30;background:var(--bg);pointer-events:none;overflow:hidden}
+.ranksbar b{font-size:22px;line-height:24px}.ranksbar small{font-size:12px}.ranksbar{height:70px}
+/* Kyle: the leader in each stat column gets a solid yellow tile with dark text (toggled by the star in the header). */
+.cv.lead em{display:inline-flex;align-items:center;justify-content:center;gap:2px;font-style:normal;background:var(--gold);color:#03102E;border-radius:6px;padding:3px 5px;min-width:40px;box-sizing:border-box;position:relative}
+/* Leader toggle in the Rankings header: a filled gold star while the highlight is on. */
+/* Same sparkle button as Compare, on a light header: grey when off, gold with dark icon when on. */
+.dbtn.hlbtn{background:var(--soft);color:var(--muted);backdrop-filter:none;align-self:center;margin-right:4px}
+.dbtn.hlbtn.on{background:var(--gold);color:#03102E}
+.ranksbar b{font-size:18px;line-height:22px;font-weight:600}.ranksbar small{font-size:11px}.ranksbar{height:64px}
+/* Kyle (Dec 19): season and splits are two separate dropdowns with space between */
+.sdrop{background:none;gap:10px;margin:12px 16px 4px;height:auto}
+.sdrop label{height:40px;background:var(--subtle);border-radius:8px}
+
+/* ---- Keeper teams (Kyle, Dec 19) ---- */
+.klock{display:inline-flex;align-items:center;padding:6px 3px;margin:-6px -1px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ktip{position:absolute;z-index:80;background:#03102E;color:#fff;font-size:13px;font-weight:600;line-height:18px;padding:7px 11px;border-radius:8px;white-space:nowrap;pointer-events:none;box-shadow:0 6px 18px rgba(3,16,46,.25);transform-origin:var(--ax,50%) 100%;animation:ktipin var(--m-fast,160ms) var(--e-enter,cubic-bezier(.2,.8,.2,1)) both}
+.ktip::after{content:"";position:absolute;left:var(--ax,50%);bottom:-5px;width:10px;height:10px;margin-left:-5px;background:#03102E;transform:rotate(45deg);border-radius:2px}
+.ktip.out{animation:ktipout var(--m-fast,160ms) var(--e-exit,ease-in) both}
+@keyframes ktipin{from{transform:translateY(6px) scale(.85)}to{transform:none}}
+@keyframes ktipout{from{transform:none}to{transform:translateY(6px) scale(0)}}
+.kchip{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:5px 10px;border-radius:14px;background:var(--subtle);color:var(--ink);font-size:13px;font-weight:600}
+.kchip em{font-style:normal;font-size:11px;font-weight:700;background:var(--gold);color:#03102E;border-radius:4px;padding:1px 5px}
+.ktlist{margin:6px 0 0}
+.ktlist .lrow{padding-left:8px}
+.ktlist .lrow>.ic{padding-right:16px}
+.ktlist .lrow:disabled{opacity:1}.ktlist .lrow:disabled b,.ktlist .lrow:disabled .cnt{color:var(--muted)}
+.ktadd{display:flex;align-items:center;gap:8px;padding:6px 16px 6px 16px}
+.ktadd input{flex:1;height:44px;border:0;background:var(--subtle);border-radius:8px;padding:0 12px;font:inherit;font-size:16px;color:var(--ink)}
+.ktadd .tbtn{color:var(--blue);padding:10px 4px}.ktadd .tbtn:disabled{color:var(--muted)}
+.ktadd.solo{padding:16px}
+.kteam{margin:0 16px 14px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.kthead{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:var(--subtle)}
+.ktname{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-weight:700;font-size:17px;color:var(--ink);padding:8px 0}
+.ktname:focus{outline:none;box-shadow:inset 0 -2px 0 var(--blue)}
+.ktcnt{font-size:12px;font-weight:600;color:var(--mid);white-space:nowrap}.ktcnt.full{color:var(--green)}
+.ktrow{display:flex;align-items:center;gap:8px;padding:0 12px;min-height:52px;border-top:1px solid var(--line)}
+.ktp{flex:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 0}
+.ktp b{font-size:15px;font-weight:600}.ktp small{font-size:12px;color:var(--muted)}
+.ktslot{min-width:44px;height:26px;border-radius:13px;font-size:11px;font-weight:700;letter-spacing:.04em;background:var(--subtle);color:var(--mid)}
+.ktslot.na{background:var(--gold);color:#03102E}
+.ktempty{margin:0;padding:12px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+.mine{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--blue);color:#fff;border-radius:4px;padding:2px 5px;margin-left:8px;align-self:center}
+.lrow b .mine{display:inline-block}
+.rmode{display:inline-flex;align-items:center;gap:4px;font:inherit;color:var(--blue);text-transform:inherit;letter-spacing:inherit;padding:8px 0;min-height:36px}
+.rmode .ic{color:var(--blue)}
+.rmode{padding:0;min-height:24px}
+/* Columns sheet: reorder showing categories (Kyle, Dec 19) */
+.crow{padding:0 6px 0 14px;background:#fff;transition:transform var(--m-fast,160ms) var(--e-move,ease)}
+.crow.dragging{transition:none;box-shadow:0 8px 20px rgba(3,16,46,.22);position:relative}
+.ctog{flex:1;display:flex;align-items:center;gap:12px;min-height:52px;text-align:left;color:var(--ink)}
+.ctog b{flex:1;font-weight:600}.ctog small{color:var(--mid);font-weight:600;font-variant-numeric:tabular-nums;padding-right:4px}
+/* Categories sheet (Kyle, Dec 19): pull up to the top; the list fills the sheet and scrolls */
+.sheet.colsheet{padding-bottom:var(--sab)}
+.sheet.colsheet .colsl{flex:1 1 auto;min-height:0;max-height:60vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin-bottom:12px}
+.sheet.colsheet.expanded .colsl{max-height:none}
+/* Lists: "Add a list" is a round floating button, bottom right (Kyle) */
+.fab{position:absolute;right:16px;bottom:16px;z-index:6;width:56px;height:56px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:var(--blue);color:#fff;box-shadow:0 4px 14px #15223D40,0 1px 3px #15223D30;transition:transform var(--m-fast) var(--e-move),background-color var(--m-fast) var(--e-move)}
+.fab svg{stroke-width:2.4}
+.fab:active{transform:scale(.92);background:var(--blue2)}
+.fab.m-in{animation:fabin var(--m-base) var(--e-enter) both}
+.fab.m-out{animation:fabout var(--m-base) var(--e-exit) both}
+@keyframes fabin{from{transform:translateY(calc(100% + 32px))}}@keyframes fabout{to{transform:translateY(calc(100% + 32px))}}
+.scroll.body.hasfoot{padding-bottom:88px}
+/* "Double tap" label: centered in the visible stat area (Kyle) */
+.tapfor{box-sizing:border-box;width:calc(var(--statw,160px) - 4px);justify-content:center}
+.tapfor.fwd{width:var(--statw,160px)}
+/* Create new list (Kyle): bigger avatar icons, Circle / Icon only choice, tidy suggested rows */
+.avatars button .ic{width:30px;height:30px}
+.nfbadge{width:40px;height:40px;display:grid;place-items:center;flex:none}
+.seg.bgseg{margin:10px 16px 16px}
+.seg.bgseg button{min-height:40px;gap:8px}
+.seg.bgseg button.on .lbadge:not(.plain){background:#fff;color:var(--blue)}
+.newlist>.primary.wide{margin-top:4px}
+.newlist .sect+.sugg{margin-top:2px}
+.newlist .sugg .lrow.tpl{padding-left:16px;min-height:56px}
+.newlist .sugg .lrow.tpl .lbadge{width:32px;height:32px;margin:0 14px 0 0}
+.newlist .sugg .lrow.tpl .lbadge:not(.plain) .ic{width:18px;height:18px}
+.newlist .sugg .lrow.tpl .lbadge.plain .ic{width:28px;height:28px}
+.newlist .sugg .lrow.tpl b{margin-left:0}
+/* Pull-down to positions (Kyle, Dec 19): the arrow pops when the pull is far enough */
+.pulltick .pullhint .ic{animation:pulltick 260ms var(--e-enter,ease-out)}
+@keyframes pulltick{0%{transform:translateY(22px) rotate(180deg) scale(1)}40%{transform:translateY(22px) rotate(180deg) scale(1.35)}100%{transform:translateY(22px) rotate(180deg) scale(1)}}
+.fabspace{height:88px}
+/* Player card (Kyle): no back arrow or title; the grab handle closes it, share sits top right of the photo */
+.pushed.card .pcnav.grabonly{padding:0;height:22px;justify-content:center}
+.pcnav.grabonly .pcgrab{top:8px;border:0;padding:0;cursor:pointer}
+.pcnav.grabonly .pcgrab::before{content:"";position:absolute;inset:-12px -40px}
+.pchead{padding-top:4px}
+.pcphoto .pcshare{position:absolute;top:0;right:0;z-index:2;width:44px;height:44px;margin:-6px -4px 0 0;display:grid;place-items:center;border-radius:50%;background:none;color:var(--ink)}
+.pcphoto .pcshare:active .ic{transform:scale(.88)}
+/* Player card image (Kyle, Figma treatment): big cut-out bleeding off the right and sitting on the ranks bar; double tap to add a photo */
+.pchead{position:relative;gap:12px;padding-right:0;min-height:150px}
+.pcphoto{align-self:flex-end;margin:0 -8px 0 auto;gap:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pcphoto .thumb{border:0;background:none;width:var(--sz);height:calc(var(--sz) * .9)}
+.pcphoto .thumb img{height:100%;bottom:0}
+.pcphoto .thumb img.own{object-fit:cover;object-position:50% 20%}
+.pcphoto .pcfile{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.pcphoto .pcshare{margin:-2px 4px 0 0}
+/* Player card image fits the header exactly (Kyle): fills its height, shoulders flush with the right edge and the ranks bar */
+.pcphoto{align-self:stretch;flex:none;width:168px;margin:0;position:relative}
+.pcphoto .thumb{position:absolute;top:6px;right:0;bottom:0;left:0;width:auto;height:auto;overflow:hidden}
+.pcphoto .thumb img:not(.own){left:auto;right:0;bottom:0;transform:none;width:100%;height:100%;object-fit:contain;object-position:right bottom;max-width:100%}
+.pcphoto .thumb img.own{object-fit:cover;object-position:50% 20%}
+.pchead{gap:8px}
+.pcphoto{width:156px}
+.pcphoto .pcshare{top:2px;right:6px;margin:0;width:36px;height:36px;background:#fffd;box-shadow:0 1px 4px #15223D33}
+/* Kyle: bigger player image, no seam line under it */
+.pchead{min-height:178px}
+.pcphoto{width:172px}
+.pcphoto .thumb{top:0;bottom:-1px}
+.pcphoto .thumb img:not(.own){bottom:0}
+/* Filter: Position is a dropdown; its pills slide open below it (Kyle) */
+button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:600}
+.frow.fdrop>.ic{transition:transform var(--m-base) var(--e-move)}
+.frow.fdrop.open>.ic{transform:rotate(180deg)}
+.fposwrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--m-base) var(--e-move)}
+.fposwrap.open{grid-template-rows:1fr}
+.fposwrap>.fpos{overflow:hidden;min-height:0}
+.fposwrap:not(.open)>.fpos{padding-top:0;padding-bottom:0}
+.fposwrap{margin-top:-16px;transition:grid-template-rows var(--m-base) var(--e-move),margin-top var(--m-base) var(--e-move)}.fposwrap.open{margin-top:-4px}
+
+/* Keepers list: one titled section per league team (like tiers) */
+.tier.kthead small{font-size:13px;font-weight:600;color:var(--mid);flex:none}
+.fposwrap{align-self:start}
+/* Add players: a compact iOS-style search bar (Kyle: "more like a search bar, not so tall") */
+.sheet .search{margin:6px 16px 8px;min-height:38px;height:38px;padding:0 6px 0 6px;gap:4px;border-radius:10px}
+.sheet .search>.ic{width:22px;height:22px;color:var(--mid);flex:none}
+.sheet .search input{font-size:16px;font-weight:500;padding:0;height:100%}
+.sheet .search .ibtn.sm{min-width:32px;min-height:32px;width:32px;height:32px}
+.sheet .search{flex:none}
+/* Kyle: position pills rise in from the bottom as the dropdown opens, and sink back as it closes (no fades) */
+.fposwrap .fp{transition:transform var(--m-base) var(--e-enter);transition-delay:calc(var(--i,0) * 18ms)}
+.fposwrap:not(.open) .fp{transform:translateY(160%);transition-timing-function:var(--e-exit);transition-delay:0ms}
+.sect.sub{color:var(--mid);margin-top:8px}
+.mlab .chips+.hint{margin-top:10px}
+/* Player card header balance (Kyle): image fills the header height (head near the top), text sits lower, names on one line */
+.pchead{position:relative;min-height:196px;padding:22px 0 18px 16px}
+.pcid{position:relative;z-index:1;padding-top:0;padding-right:130px;min-width:0}
+.pcrk{padding-top:2px}
+.pcphoto{position:absolute;top:10px;right:0;bottom:0;width:200px;margin:0}
+.pcphoto .thumb{top:0;bottom:-1px}
+.pcid h2.fitting{white-space:nowrap;overflow:hidden}
+.pcid h2{white-space:normal}
+.pcid{pointer-events:none}.pcid>*{pointer-events:auto}
+/* Sorted stat (Kyle): no arrow; the heading gets a contained grey chip and the column a light grey tint */
+:root{--sortcol:#8F9DA314}
+.colhead button.cv.on{color:var(--ink);font-weight:700;background:#D7DCDE;border-radius:6px;height:26px;align-self:center}
+.colhead button.cv.on:after{content:none}
+/* Player card from a ranking or list (Kyle, Dec 19): the players above and below peek out; tap one to move to them */
+.pushed.card>.pcard.pk-up{top:calc(var(--sat) + 86px)}
+.pushed.card>.pcard.pk-down{bottom:calc(var(--sab) + 82px);border-radius:14px}
+.pushed.card>.pcard.pk-down .abar{padding-bottom:8px}
+.pcpeek{position:absolute;left:0;right:0;z-index:2;display:flex;align-items:center;gap:12px;padding:0 0 0 16px;background:var(--bg);color:var(--ink);border:0;text-align:left;overflow:hidden;box-shadow:0 2px 14px #0003}
+.pcpeek.up{top:calc(var(--sat) + 4px);height:72px;border-radius:14px;animation:peekdown var(--m-slow) var(--e-enter) both}
+.pcpeek.down{bottom:0;height:calc(var(--sab) + 72px);padding-bottom:var(--sab);border-radius:14px 14px 0 0;animation:cardup var(--m-slow) var(--e-enter) both}
+.pushed.card.leaving>.pcpeek.up{animation:peekup var(--m-base) var(--e-exit) both}
+.pushed.card.leaving>.pcpeek.down{animation:carddown var(--m-base) var(--e-exit) both}
+@keyframes peekdown{from{transform:translateY(calc(-100% - var(--sat) - 8px))}}@keyframes peekup{to{transform:translateY(calc(-100% - var(--sat) - 8px))}}
+.pcpeek .pcrk{padding:0}
+.pcpeek .who{flex:1;min-width:0;display:flex;flex-direction:column}
+.pcpeek .who b{font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcpeek .thumb{align-self:flex-end;border:0;background:none;margin-right:12px}
+.pcpeek.down .thumb{align-self:flex-start;margin-top:6px}
+.pcpeek:active{background:var(--subtle)}
+.scroll.body.sw-down{animation:swdown var(--m-base) var(--e-enter) both}
+.scroll.body.sw-up{animation:swup var(--m-base) var(--e-enter) both}
+@keyframes swdown{from{transform:translateY(48px)}}@keyframes swup{from{transform:translateY(-48px)}}
+.pcpeek .who{border:0;align-self:stretch;justify-content:center}.pcpeek.down .who{justify-content:flex-start;padding-top:12px}.pcpeek.up .who{padding-top:0}
+/* Kyle (Dec 19): top peek comes in from above the top edge, like the bottom one comes up from below */
+.pushed.card>.pcard.pk-up{top:calc(var(--sat) + 70px)}
+.pcpeek.up{top:0;height:calc(var(--sat) + 62px);padding-top:var(--sat);border-radius:0 0 14px 14px}
+.pcpeek.up .who{justify-content:flex-end;padding-bottom:10px}
+.pcpeek.up .pcrk{align-self:flex-end;padding-bottom:18px}
+.pcpeek.up .thumb{align-self:flex-end;margin-bottom:0}
+/* Expand = single player view: peeks slide away, the card grows to full height (and back) */
+.pushed.card>.pcard{transition:top var(--m-base) var(--e-move),bottom var(--m-base) var(--e-move),border-radius var(--m-base) var(--e-move)}
+.pushed.card>.pcpeek.up.hid{animation:peekup var(--m-base) var(--e-exit) both}
+.pushed.card>.pcpeek.down.hid{animation:carddown var(--m-base) var(--e-exit) both}
+.pcexp{position:absolute;top:8px;right:10px;z-index:3;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--subtle)}
+.pcexp:active{background:#D7DCDE}
+/* Column header lines up with the rows: menu over the rank number, label over the name */
+.colhead .lp{padding-left:12px}
+.colhead .lp>span{margin-left:12px}
+
+/* Sheets whose body is a form (Create new list): the form scrolls inside the sheet's max height */
+.sheet>form{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:16px}
+
+/* Add players: style-match hint */
+.likehint{display:block;font-size:12px;font-weight:600;color:var(--blue);margin-top:1px}
+/* Find with Stats on (Kyle, Dec 19): like the ranking lists, a grey header bar names the columns; cells are plain values */
+.findlist .srow>.selc,.findlist .srow>.ibtn{width:44px;min-width:44px}
+.findlist.stats .srow .cv{font-size:14px;font-weight:600;align-items:center;text-align:center;font-variant-numeric:tabular-nums}
+.srow.fhead{position:sticky;top:0;z-index:3;height:24px;margin-top:12px;background:var(--subtle);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mid)}
+.srow.fhead+.srow.fhead,.srow.fhead:first-child{margin-top:0}
+.srow.fhead .srowmain{height:24px;cursor:default}
+.srow.fhead .who{display:flex;align-items:center;padding-left:68px;color:var(--ink);font-weight:700;letter-spacing:.1em;white-space:nowrap}
+.srow.fhead .cv{border:0;font-size:11px;font-weight:600;line-height:24px}
+.srow.fhead .trail{width:44px;flex:none}
+.findlist.stats .srowmain>.thumb{display:none}
+.findlist.stats .srowmain>.who{padding-left:4px}
+.srow.fhead .srowmain>.who{flex:1;min-width:0;justify-content:flex-start;padding-left:4px;overflow:hidden;text-overflow:ellipsis;border:0}
+.srow.fhead .srowmain>.who{display:block;line-height:24px;text-align:left;align-self:stretch}
+/* Filter sheet = Figma 1363:85246 (Kyle, Dec 19): 48px rows 12px apart, smaller chevrons; flex column so the
+   closed Position drawer takes no space (a grid track can't shrink below 0, which left a double gap) */
+.frows{display:flex;flex-direction:column;gap:12px}
+.frows>.frow{flex:none}
+.fposwrap{margin-top:-12px}.fposwrap.open{margin-top:-4px}
+.frow>.ic{width:18px;height:18px}
+.fval{font-size:13px}
+
+/* Rankings Photo view (Kyle, Dec 19): headshot rows with one stat column, like a league leaders board */
+.prow.photo .rmain>.lp{height:72px}
+.prow.photo .thumb{align-self:flex-end;margin:0 12px 0 2px;background:transparent;border-bottom:0}
+.prow.photo .who{align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.one{flex:none;width:64px;align-self:stretch;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line)}
+.one em{font-style:normal}
+.one.lead em{background:var(--gold);color:#03102E;border-radius:6px;padding:3px 6px;min-width:40px;text-align:center}
+.onehead{margin-left:auto;display:flex}
+.onehead .cv{width:64px;padding:0;overflow:visible;white-space:nowrap;letter-spacing:0}
+.one{flex-direction:column;gap:1px}
+.one small{font-size:10px;font-weight:600;color:var(--mid);line-height:1}
+.dbtn.viewbtn.on{background:var(--blue);color:#fff}
+/* Filter blocks (Figma Open=True variants, Kyle Dec 19): tap a row to open it in place; one open at a time */
+.ftop{display:flex;justify-content:flex-end;padding:4px 16px 0;min-height:32px}
+.ftop .clearall{transition:color var(--m-fast) var(--e-move)}
+.ftop .clearall.off{color:#ffffff40}
+.fblk{flex:none;background:var(--dark2);border-radius:8px;color:var(--mid2)}
+.fblk.set,.fblk.open{color:#fff}
+.fhd{display:flex;align-items:center;gap:8px;width:100%;height:48px;padding:0 12px 0 16px;font:inherit;font-weight:600;font-size:16px;color:inherit;text-align:left}
+.fhd>span{flex:1}
+.fhd>.ic{width:18px;height:18px;color:#fff;transition:transform var(--m-base) var(--e-move)}
+.fblk.open .fhd>.ic{transform:rotate(180deg)}
+.fbody{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--m-base) var(--e-move)}
+.fblk.open .fbody{grid-template-rows:1fr}
+.fin{min-height:0;overflow:hidden;padding:0 16px;display:flex;flex-direction:column;gap:8px}
+.fblk.open .fin{padding-bottom:16px}
+.fin>*{transform:translateY(-8px);transition:transform var(--m-base) var(--e-enter)}
+.fblk.open .fin>*{transform:none}
+/* segmented control: dark track, blue pill slides to the chosen option */
+.fseg{position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);background:var(--dark);border-radius:6px;height:32px}
+.fsegbg{position:absolute;top:0;bottom:0;left:0;width:calc(100% / var(--n));background:var(--blue);border-radius:6px;transform:translateX(calc(100% * var(--at)));transition:transform var(--m-base) var(--e-move)}
+.fseg button{position:relative;font:inherit;font-size:14px;font-weight:600;color:var(--mid2);transition:color var(--m-fast) var(--e-move)}
+.fseg button.on{color:#fff}
+/* grid of choices on a darker panel; a selection is a blue circle, a range joins into one pill */
+.fgrid{display:grid;background:var(--dark);border-radius:6px;padding:8px;row-gap:6px}
+.fgrid.c7{grid-template-columns:repeat(7,1fr)}
+.fgrid.c5{grid-template-columns:repeat(5,1fr)}
+.fcell{height:40px;display:grid;place-items:center;font:inherit;font-size:15px;font-weight:600;color:var(--mid2);position:relative;z-index:0}
+.fcell::before{content:"";position:absolute;z-index:-1;top:2px;bottom:2px;left:50%;width:36px;margin-left:-18px;border-radius:18px;background:var(--blue);transform:scale(0);transition:transform var(--m-fast) var(--e-move)}
+.fcell.sel{color:#fff}
+.fcell.sel::before{transform:none}
+.fcell.l::before{left:calc(50% - 18px);right:-1px;width:auto;margin:0;border-radius:18px 0 0 18px}
+.fcell.r::before{left:-1px;right:calc(50% - 18px);width:auto;margin:0;border-radius:0 18px 18px 0}
+.fcell.c::before{left:-1px;right:-1px;width:auto;margin:0;border-radius:0}
+.fcell.txt{font-size:13px}
+.fcell.txt::before{width:auto;left:2px;right:2px;margin:0;border-radius:8px}
+.fcell.cur::before{box-shadow:0 0 0 2px #fff}
+/* stat range slider (Figma "filter / stat range open") */
+.fslide{background:var(--dark);border-radius:6px;padding:14px 16px 10px}
+.fsl-top{display:flex;align-items:center;justify-content:space-between}
+.fsl-top b{font-size:15px;color:#fff}
+.fsl-x{font:inherit;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mid2)}
+.fsl-vals{display:flex;justify-content:space-between;margin:14px 0 4px;font-size:17px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+.drange{position:relative;height:32px}
+.drtrack,.drfill{position:absolute;top:15px;height:2px;border-radius:1px}
+.drtrack{left:0;right:0;background:#ffffff26}
+.drfill{left:var(--a);right:calc(100% - var(--b));background:#fff}
+.drange input{position:absolute;inset:0;width:100%;margin:0;background:none;-webkit-appearance:none;appearance:none;pointer-events:none}
+.drange input::-webkit-slider-runnable-track{background:none;height:32px}
+.drange input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:26px;height:26px;margin-top:3px;border-radius:50%;background:var(--blue);border:0;box-shadow:0 1px 4px #0006}
+.drange input::-moz-range-thumb{pointer-events:auto;width:26px;height:26px;border-radius:50%;background:var(--blue);border:0}
+.drange input::-moz-range-track{background:none}
+.fgrid.c7 .fcell.c:nth-child(7n+1)::before,.fgrid.c7 .fcell.r:nth-child(7n+1)::before{left:calc(50% - 18px);border-top-left-radius:18px;border-bottom-left-radius:18px}
+.fgrid.c7 .fcell.c:nth-child(7n)::before,.fgrid.c7 .fcell.l:nth-child(7n)::before{right:calc(50% - 18px);border-top-right-radius:18px;border-bottom-right-radius:18px}
+.colhead .lp>span.onehead{margin-left:auto}
+
+/* Smooth scrolling: rows off screen skip style, layout and paint (the sideways scroll updates CSS variables on the
+   whole table every frame; this keeps that work to the rows you can see). A lifted or dragged row stays live. */
+.rtable>.prow{content-visibility:auto;contain-intrinsic-size:auto 60px}
+.rtable>.prow.photo{contain-intrinsic-size:auto 72px}
+.rtable>.prow.lifted,.rtable>.prow.drawn{content-visibility:visible}
+
+/* Kyle (Dec 19): no line between a tier heading (or a keeper team heading) and its first player */
+.tier:not(.editing):not(.typing){border-bottom:0}
+.tier:not(.editing):not(.typing)::after{display:none}
+
+/* Kyle (Dec 19): one divider colour across the whole row (name and stats used two greys) */
+.rmain .sec{border-bottom-color:var(--line)}
+
+/* Kyle (Dec 19): tighter rank column, and a gutter right of the stats (statW adds PADR = 8px) */
+.rtable .rmain>.lp .rk{width:calc(44px - 12px * var(--tp,0));padding-left:calc(8px - 4px * var(--tp,0));margin-right:calc(4px - 2px * var(--tp,0))}
+.rtable .rmain::after,.rtable .colhead::after{content:"";position:sticky;right:0;flex:none;width:8px;margin-left:-8px;background:var(--bg);z-index:2}
+.rtable .colhead::after{background:var(--subtle)}
+.rtable .prow.photo .rmain::after{display:none}
+.colhead .lp>span:not(.onehead){margin-left:2px}
+/* Expand (Kyle): the card grows smoothly in place; peeks slide out at the same pace */
+.pushed.card>.pcard{transition:top var(--m-slow) var(--e-move),bottom var(--m-slow) var(--e-move),border-radius var(--m-slow) var(--e-move)}
+.pushed.card>.pcpeek.up.hid{animation:peekup var(--m-slow) var(--e-move) both}
+.pushed.card>.pcpeek.down.hid{animation:carddown var(--m-slow) var(--e-move) both}
+
+/* Kyle: photo rows: no gap right of the headshot; the divider runs into the image */
+.prow.photo .thumb{margin-right:0}
+.prow.photo .who{padding-left:12px}
+
+/* Photo view stat picker (light sheet) */
+.onestat{padding:0 0 12px;overflow-y:auto;min-height:0}
+.ochips{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px}
+.onestat .fp{background:var(--subtle);color:var(--ink);animation:none}
+.onestat .fp.on{background:var(--blue);color:#fff}
+.orow{display:flex;align-items:center;gap:12px;margin:20px 16px 4px;padding:12px 0;border-top:1px solid var(--line)}
+.orow>span{flex:1;display:flex;flex-direction:column;gap:2px}
+.orow small{color:var(--mid);font-size:13px}
+.onestat .switch{background:var(--line);flex:none}
+.onestat .switch.on{background:var(--blue)}
+.onestat .switch.on i{background:#fff}
+/* Kyle: more air right of the photo-view stat column (header and rows stay aligned) */
+.colhead .lp>span.onehead{margin-right:8px}
+.prow.photo .one{margin-right:8px}
+/* Kyle (Dec 19): breathing room to the right of the player card image */
+.pchead .pcphoto{right:16px}
+/* Kyle: photo rows: less space left of the headshot */
+.rtable .prow.photo .rmain>.lp .rk{margin-right:0}
+.prow.photo .thumb{margin-left:0}
+/* Kyle: the gold leader tile wraps the whole number with even padding */
+.cv.lead{overflow:visible}
+.cv.lead em{padding:3px 6px;min-width:44px;white-space:nowrap}
+
+/* Compare Edit: the hero turns into "Clear all" (Kyle, Dec 19) */
+.rtable>.cclear{position:sticky;left:0;width:100cqw;height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#FDECEC;color:#D80101;animation:sheetup var(--m-base) var(--e-enter) both}
+.cclear b{font-size:18px;font-weight:700;text-transform:capitalize}
+.cclear small{font-size:13px;color:var(--mid)}
+.cclear:disabled{opacity:.5}
+.app.night .rtable>.cclear{background:#3a1010}
+/* Kyle (Dec 19): smaller clear-filter x, in scale with the chip text */
+.chipx{width:22px;height:22px}
+.chipx .ic{width:20px;height:20px}
+/* Kyle (Dec 19): list name as large as the Rankings title */
+.lhead{height:64px}
+.lhead b{font-size:30px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Kyle (Dec 19): player card stats in an even grid, each value and label centred */
+.sgrid{padding:4px 12px 0;column-gap:0}
+.sgrid div{align-items:center;text-align:center}
+/* Kyle (Dec 19): tapping a peek grows that card into the full card in place */
+.pcpeek.growing{z-index:5;transition:top var(--m-base) var(--e-move),height var(--m-base) var(--e-move),border-radius var(--m-base) var(--e-move);border-radius:14px}
+/* Kyle (Dec 19): floating tab bar with rounded ends; screens keep their content clear of it */
+.app{--tabgap:max(10px,calc(var(--sab) - 14px));--tabspace:calc(64px + var(--tabgap) + 10px)}
+.tabbar{position:absolute;left:12px;right:12px;bottom:var(--tabgap);height:64px;padding:0 4px;border-radius:24px;box-shadow:0 8px 24px #15223D40,0 2px 6px #15223D26;align-items:center}
+.tabbar a{padding:6px 4px 4px}
+.stage>.screen,.stage>.pushed:not(.up):not(.card)>.screen{padding-bottom:var(--tabspace)}

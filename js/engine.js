@@ -1,0 +1,93 @@
+// Compare engine: ranks a group one head-to-head choice at a time.
+// It uses insertion with a pivot, skips any matchup already settled by earlier choices
+// (A > B > C means A > C), and keeps the player you just picked on screen whenever a useful
+// question still involves them (Kyle: the player you swipe up stays put).
+// Each unplaced player remembers its bounds as player ids (the lowest player known to be better, the highest
+// known to be worse), so several players can be part-way through their search at once.
+// The engine is plain data so it can be saved, undone and restored.
+
+export function createSession(ids) {
+  const queue = ids.slice();
+  const first = queue.shift();
+  const s = { total: ids.length, sorted: [first], queue, cand: null, opp: null, bounds: {}, wins: {}, asked: 0, inferred: 0, placed: [] };
+  pick(s, null);
+  return s;
+}
+
+const clone = s => JSON.parse(JSON.stringify(s));
+
+function beats(s, a, b) {
+  // Is a known to outrank b through any chain of choices?
+  const seen = new Set(), stack = [a];
+  while (stack.length) {
+    const id = stack.pop();
+    if (id === b) return true;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    for (const lower of s.wins[id] || []) stack.push(lower);
+  }
+  return false;
+}
+
+// Open index range [lo, hi) in sorted where id can still land.
+function range(s, id) {
+  const b = s.bounds[id] || {};
+  return { lo: b.above ? s.sorted.indexOf(b.above) + 1 : 0, hi: b.below ? s.sorted.indexOf(b.below) : s.sorted.length };
+}
+
+export const opponent = s => s.cand ? s.opp : null;
+export const done = s => !s.cand;
+export const placedCount = s => s.sorted.length;
+
+// Record the result of cand vs opp, and place cand if its range has closed.
+function apply(s, cand, opp, candWins) {
+  const b = s.bounds[cand] = s.bounds[cand] || {};
+  if (candWins) b.below = opp; else b.above = opp;
+  const { lo, hi } = range(s, cand);
+  if (lo >= hi) {
+    s.sorted.splice(lo, 0, cand);
+    s.placed.push({ id: cand, at: lo });
+    delete s.bounds[cand];
+    s.queue = s.queue.filter(x => x !== cand);
+    if (s.cand === cand) s.cand = null;
+  }
+}
+
+// Choose the next question, keeping `keep` on screen if any useful question involves them.
+function pick(s, keep) {
+  for (;;) {
+    let cand = null, opp = null;
+    const pool = [s.cand, ...s.queue].filter(Boolean);
+    if (keep && pool.includes(keep)) {
+      const { lo, hi } = range(s, keep); cand = keep; opp = s.sorted[(lo + hi) >> 1];
+    } else if (keep && s.sorted.includes(keep)) {
+      const k = s.sorted.indexOf(keep);
+      // Only when they sit in the middle third of that player's range, so a top or bottom player
+      // doesn't turn every search lopsided (about a quarter more swipes overall, in exchange for the winner staying ~80% of the time).
+      cand = pool.find(id => { const { lo, hi } = range(s, id), m = Math.floor((hi - lo - 1) * .34); return k >= lo + m && k <= hi - 1 - m; }) || null;
+      if (cand) opp = keep;
+    }
+    if (!cand && pool.length) { cand = pool[0]; const { lo, hi } = range(s, cand); opp = s.sorted[(lo + hi) >> 1]; }
+    if (!cand) { s.cand = null; s.opp = null; return; }
+    if (s.cand !== cand) { s.queue = [s.cand, ...s.queue].filter(x => x && x !== cand); s.cand = cand; }
+    s.opp = opp;
+    if (beats(s, cand, opp)) { s.inferred++; apply(s, cand, opp, true); continue; }
+    if (beats(s, opp, cand)) { s.inferred++; apply(s, cand, opp, false); continue; }
+    return;
+  }
+}
+
+// winner is the id the user pushed up. Returns a new session object.
+export function choose(prev, winner) {
+  const s = clone(prev);
+  s.placed = [];
+  const cand = s.cand, opp = s.opp;
+  const loser = winner === cand ? opp : cand;
+  (s.wins[winner] = s.wins[winner] || []).push(loser);
+  s.asked++;
+  const candWon = winner === cand;
+  apply(s, cand, opp, candWon);
+  pick(s, winner);
+  s.lastChoice = { winner, loser, candWon };
+  return s;
+}
