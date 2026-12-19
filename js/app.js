@@ -836,7 +836,7 @@ function Rankings({ s, set, ui }) {
   const oneKey = g => { if (sort && sort.group === g) return sort.key; const want = (s.oneStat || {})[g], ks = (c.sections.find(x => x.group === g) || {}).keys || [];
     return ks.includes(want) ? want : ks.find(k => k !== 'age') || ks[0]; };
   const oneSort = photo && !!s.oneSort && !sort;
-  const cycleOne = (g, dir) => { const ks = SPORTS.baseball.groups[g].stats.map(x => x[1]), i = ks.indexOf(oneKey(g));
+  const cycleOne = (g, dir) => { const ks = statKeys(s, g), i = ks.indexOf(oneKey(g));
     const k = ks[(i + dir + ks.length) % ks.length]; setSort(null); set(S.update(s, x => { x.oneStat = { ...(x.oneStat || {}), [g]: k }; })); };
   const ids = sort ? sortByStat(ranked, sort) : oneSort ? sortByPct(ranked, oneKey) : ranked;
   const showLead = s.highlight !== false;                // Kyle: Compare's highlight star, next to the filter, toggles the leaders (one setting for both)
@@ -1137,10 +1137,15 @@ function OneStatSheet({ s, set, groups, onClose }) {
       <div class="orow top"><span><b>In order</b><small>Best first, instead of your rankings</small></span>
         <button role="switch" aria-checked=${!!s.oneSort} aria-label="In order by this stat" class=${cx('switch', s.oneSort && 'on')} onClick=${() => set(S.update(s, x => { x.oneSort = !s.oneSort; }))}><i></i></button></div>
       ${groups.map(g => html`<h3 class="sect">${g === 'hitters' ? 'Hitters' : 'Pitchers'}</h3>
-        <div class="ochips">${SPORTS.baseball.groups[g].stats.map(x => x[1]).map(k => html`<button class=${cx('fp', 'och', keyOf(g) === k && 'on')} aria-pressed=${keyOf(g) === k} onClick=${() => pick(g, k)}>${statLabel(g, k)}</button>`)}</div>`)}
+        <div class="ochips">${statKeys(s, g).map(k => html`<button class=${cx('fp', 'och', keyOf(g) === k && 'on')} aria-pressed=${keyOf(g) === k} onClick=${() => pick(g, k)}>${statLabel(g, k)}</button>`)}</div>`)}
     </div>`}
   </${Sheet}>`;
 }
+
+// Kyle (Dec 19): the stat order is yours to edit, hidden categories included. s.statOrder[g] = keys in order;
+// stats it doesn't name yet keep their default place at the end.
+const statKeys = (s, g) => { const all = SPORTS.baseball.groups[g].stats.map(x => x[1]), o = ((s.statOrder || {})[g] || []).filter(k => all.includes(k));
+  return [...o, ...all.filter(k => !o.includes(k))]; };
 
 function ColsSheet({ s, set, group: g0, onClose }) {
   const [g, setG] = useState(g0);
@@ -1153,13 +1158,17 @@ function ColsSheet({ s, set, group: g0, onClose }) {
   // Kyle: manage the order. Showing categories sit on top in their column order; drag the grip to move one.
   const ro = useReorder(chosen.length, (from, to) => set(S.update(s, x => { const c = x.cols[g]; const [m] = c.splice(from, 1); c.splice(to, 0, m); })));
   const label = k => SPORTS.baseball.groups[g].stats.find(x => x[1] === k)[0];
-  const rest = SPORTS.baseball.groups[g].stats.map(x => x[1]).filter(k => !chosen.includes(k));
+  const rest = statKeys(s, g).filter(k => !chosen.includes(k));
+  const ro2 = useReorder(rest.length, (from, to) => set(S.update(s, x => {
+    const r = rest.slice(); const [m] = r.splice(from, 1); r.splice(to, 0, m);
+    x.statOrder = { ...(x.statOrder || {}), [g]: [...x.cols[g], ...r] };
+  })));
   return html`<${Sheet} dark expand cls="colsheet" title="Columns" onClose=${onClose}>${close => html`
     <div class="shead"><span></span><b>Categories</b><button class="tbtn" onClick=${close}>Done</button></div>
     <div class="seg dark">${['hitters', 'pitchers'].map(x => html`<button class=${cx(g === x && 'on')} onClick=${() => setG(x)}>${S.boardLabel(x)}</button>`)}</div>
     <div class="card light colsl">${chosen.map((k, i) => html`<div class=${cx('crow', 'on', ro.dragging === i && 'dragging')} key=${g + k} ref=${el => { if (el) ro.refs.current[i] = el; }} style=${ro.styleFor(i)}>
         <button class="ctog" onClick=${() => toggle(k)} aria-label=${'Hide ' + label(k)}><${Icon} n="checkc" s=${32} /><b>${label(k)}</b><small>${i + 1}</small></button>${ro.handle(i)}</div>`)}
-      ${rest.map(k => html`<div class="crow" key=${g + k}><button class="ctog" onClick=${() => toggle(k)} aria-label=${'Show ' + label(k)}><${Icon} n="ring" s=${32} cls="mute" /><b>${label(k)}</b></button></div>`)}</div>`}
+      ${rest.map((k, i) => html`<div class=${cx('crow', ro2.dragging === i && 'dragging')} key=${g + k} ref=${el => { if (el) ro2.refs.current[i] = el; }} style=${ro2.styleFor(i)}><button class="ctog" onClick=${() => toggle(k)} aria-label=${'Show ' + label(k)}><${Icon} n="ring" s=${32} cls="mute" /><b>${label(k)}</b></button>${ro2.handle(i)}</div>`)}</div>`}
   </${Sheet}>`;
 }
 
@@ -1331,17 +1340,21 @@ function SwipeDelete({ off, onDelete, children }) {
 
 function Lists({ s, set, ui }) {
   const [edit, setEdit] = useState(false);
-  const used = new Set(s.lists.map(l => l.name));
+  const ro = useReorder(s.lists.length, (from, to) => set(S.update(s, x => { const [m] = x.lists.splice(from, 1); x.lists.splice(to, 0, m); })));
   // Kyle: deleting a list always asks first, whether from the trash button, the Delete drawer or a full swipe.
   const askDelete = (l, onNo) => ui.confirm({ text: `Delete “${l.name}”? Its ${l.players.length} player${l.players.length === 1 ? '' : 's'} stay in your rankings.`, action: 'Delete list', danger: true,
     onYes: () => { set(S.update(s, x => { x.lists = x.lists.filter(y => y.id !== l.id); })); ui.toast(`Deleted “${l.name}”`); }, onNo });
   return html`<div class="screen">
     <${Header} title="Lists" right=${html`<${TextBtn} onClick=${() => setEdit(!edit)}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`} />
     <div class=${cx('scroll body', !edit && 'hasfoot')}>
-      <div class="card">${s.lists.map(l => html`<${SwipeDelete} key=${l.id} off=${edit || l.system} onDelete=${back => askDelete(l, back)}>
-        <button class="lrow" onClick=${() => !edit && ui.push({ type: 'list', id: l.id })}>
-        <${ListBadge} l=${l} /><b>${l.name}</b><span class="cnt">${l.players.length}</span>
-        ${edit && !l.system && html`<span class="ibtn sm danger" role="button" aria-label="Delete list" onClick=${e => { e.stopPropagation(); askDelete(l); }}><${Icon} n="trash" s=${28} /></span>`}</button></${SwipeDelete}>`)}</div>
+      <div class="card">${edit
+        // Kyle (Dec 19): in Edit, drag lists by the grip to change their order.
+        ? s.lists.map((l, k) => html`<div class=${cx('lrowdrag', ro.dragging === k && 'dragging')} key=${l.id} ref=${el => { if (el) ro.refs.current[k] = el; }} style=${ro.styleFor(k)}>
+          <div class="lrow"><${ListBadge} l=${l} /><b>${l.name}</b><span class="cnt">${l.players.length}</span>
+          ${!l.system && html`<span class="ibtn sm danger" role="button" aria-label="Delete list" onClick=${e => { e.stopPropagation(); askDelete(l); }}><${Icon} n="trash" s=${28} /></span>`}${ro.handle(k)}</div></div>`)
+        : s.lists.map(l => html`<${SwipeDelete} key=${l.id} off=${l.system} onDelete=${back => askDelete(l, back)}>
+        <button class="lrow" onClick=${() => ui.push({ type: 'list', id: l.id })}>
+        <${ListBadge} l=${l} /><b>${l.name}</b><span class="cnt">${l.players.length}</span></button></${SwipeDelete}>`)}</div>
     </div>
     <${Presence} show=${!edit} render=${m => html`<button class=${cx('fab', m)} aria-label="Add a list" onClick=${() => ui.sheet({ type: 'newlist' })}><${Icon} n="plus" s=${28} /></button>`} />
   </div>`;
@@ -1352,6 +1365,9 @@ function ListDetail({ s, set, ui, id }) {
   const [edit, setEdit] = useState(false);
   const commit = (from, to) => set(S.update(s, x => { const ll = S.listById(x, id); const [m] = ll.players.splice(from, 1); ll.players.splice(to, 0, m); }));
   const ro = useReorder(l ? l.players.length : 0, commit);
+  // Kyle (Dec 19): press and hold a player to lift and move them, like Rankings (Edit's grips do the same).
+  const tblRef = useRef(null);
+  const lift = e => { if (e.target.closest('.ractions, button, input')) return; holdLift(e, tblRef.current, (from, to) => { const pid = l.players[from]; commit(from, to); return pid; }); };
   const back = html`<button class="iback" aria-label="Back to Lists" onClick=${ui.pop}><${Icon} n="chevl" s=${32} /></button>`;
   if (!l) return html`<div class="screen"><${Header} title=${back} /></div>`;
   const c = colsFor(s, 'overall');
@@ -1375,7 +1391,7 @@ function ListDetail({ s, set, ui, id }) {
         ${!BUILTIN_LISTS.has(l.id) && html`<${IconBtn} n="share" label="Share list" onClick=${() => ui.sheet({ type: 'share', title: l.name, ids: l.players })} />`}
         <${TextBtn} onClick=${() => setEdit(!edit)}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`}
       sub=${html`<div class="lhead"><${ListBadge} l=${l} /><b>${l.name}</b><span class="cnt">${l.players.length}</span></div>`} />
-    <div class=${cx('scroll body rtable', edit && 'editing')}>
+    <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tblRef}>
       <${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: 'hitters' })}
         label=${edit ? 'Player' : html`<button class="rmode" onClick=${nextRm} aria-label=${`Showing ${rm[1]}. Tap to switch.`}>${rm[1]}</button>`} />
       ${!l.players.length && html`<div class="empty"><${ListBadge} l=${l} size=${54} /><p>No players yet. Add a few, then rank them here or in Compare.</p></div>`}
@@ -1383,7 +1399,7 @@ function ListDetail({ s, set, ui, id }) {
         ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rankOf(pid, k)} c=${c}
           onOpen=${x => ui.push({ type: 'player', id: x, seq: teamSecs.flatMap(t => t[1]) })} actions=${rowActions(s, set, ui)} />`)}`)
       : l.players.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${edit ? k + 1 : rankOf(pid, k)} c=${edit ? null : c}
-        rowRef=${el => { if (el) ro.refs.current[k] = el; }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
+        rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
         onOpen=${edit ? null : x => ui.push({ type: 'player', id: x, seq: { list: l.id } })} actions=${edit ? null : rowActions(s, set, ui)}
         trailing=${edit && html`<button class="ibtn sm danger" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(k)}`} />`)}
       ${(groups.hitters.length > 1 || groups.pitchers.length > 1) && html`<div class="btnrow">

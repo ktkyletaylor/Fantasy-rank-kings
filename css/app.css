@@ -1144,3 +1144,8 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .shead>span:first-child:empty{display:none}
 .shead{padding:8px 16px 10px 20px}
 .shead b{flex:1;text-align:left;font-size:20px;line-height:26px;font-weight:700}
+/* Lists screen: drag to reorder in Edit (Kyle, Dec 19) */
+.lrowdrag{position:relative;background:var(--bg);transition:transform var(--m-fast) var(--e-move)}
+.lrowdrag.dragging{transition:none;box-shadow:0 10px 28px #15223D40;border-radius:8px}
+.lrowdrag .lrow{padding-right:4px}
+.lrowdrag .lrow .ibtn{margin-left:8px}
