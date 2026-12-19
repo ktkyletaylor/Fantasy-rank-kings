@@ -137,6 +137,15 @@ export const PLAYERS = normalise(SNAP);
 export const BY_ID = Object.fromEntries(PLAYERS.map(p => [p.id, p]));
 export const SEED_ORDER = PLAYERS.slice().sort((a, b) => a.rank - b.rank).map(p => p.id);
 export const SEED_TIERS = { overall: [[0, 'The Unmatched'], [3, 'The Elite'], [12, 'The Near Elite'], [30, 'Every Day Starters'], [75, 'Upside Plays']] };
+// Kyle (Dec 19): tier systems to start from. Per sport, so football etc. can swap their own labels in.
+// Classic names follow how deep the tier starts (see TIER_LADDER in app.js); the others go by tier order.
+export const TIER_SYSTEMS = {
+  baseball: [
+    { id: 'classic', label: 'Classic', names: ['The Unmatched', 'The Elite', 'The Near Elite', 'Every Day Starters', 'Solid Contributors', 'Upside Plays', 'Late-Round Values', 'Bench Depth'] },
+    { id: 'numbered', label: 'Numbered', num: true },
+    { id: 'clubhouse', label: 'Clubhouse', names: ['Hall of Famers', 'All-Stars', 'Everyday Starters', 'Role Players', 'Bench', 'Waiver Wire'] }
+  ]
+};
 export const TRENDING = ['konnor-griffin', 'kevin-mcgonigle', 'cam-schlittler', 'nick-kurtz', 'payton-tolle', 'sal-stewart', 'zack-gelof'];
 
 export const LIST_ICONS = ['crown', 'flame', 'zzz', 'swap', 'trophy', 'star', 'bolt', 'gem', 'rocket', 'shield', 'heart', 'flag'];

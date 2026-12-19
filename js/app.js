@@ -841,22 +841,36 @@ function Rankings({ s, set, ui }) {
     if (!filtered) {
       let n = 0; const nt = [];
       next.forEach(x => { if (x.t === 'p') n++; else nt.push([n, x.name]); });
-      ns = S.setTiers(ns, board, nt);
+      ns = S.setTiers(ns, board, S.reflowTiers(s, nt));
     }
     set(ns);
   };
   const ro = useReorder(items.length, commit);
+  const tsys = S.tierSystem(s);
+  // Numbered / Clubhouse: name by where the tier sits among the others (re-flowed on save anyway).
+  const orderName = n => S.presetName(tsys, tiers.filter(t => t[0] < n).length);
+  const putTiers = list => S.setTiers(s, board, S.reflowTiers(s, list));
 
   const addTier = () => {
     const at = sel.length ? Math.min(...sel.map(id => ids.indexOf(id))) : 0;
-    const name = ['The Unmatched', 'The Elite', 'The Near Elite', 'Every Day Starters', 'Upside Plays', 'Bench Depth'][tiers.length] || `Tier ${tiers.length + 1}`;
-    set(S.setTiers(s, board, [...tiers, [at, name]]));
-    ui.toast(`Added “${name}”. Drag it to where the tier starts.`);
+    const name = suggestTier(at);
+    const next = S.reflowTiers(s, [...tiers, [at, name]]);
+    set(S.setTiers(s, board, next));
+    ui.toast(`Added “${(next.find(t => t[0] === at) || [0, name])[1]}”. Drag it to where the tier starts.`);
   };
   const nextTierName = () => ['The Unmatched', 'The Elite', 'The Near Elite', 'Every Day Starters', 'Upside Plays', 'Bench Depth'][tiers.length] || `Tier ${tiers.length + 1}`;
   // Kyle: suggest a tier name that fits where the new tier lands. n = how many players sit above it.
   const suggestTier = n => {
+    if (tsys.num) return orderName(n);
     const used = new Set(tiers.map(t => t[1]));
+    if (tsys.id !== 'classic') {
+      // Kyle: a tier added below the last one takes the next name; one slipped in between is "Fringe <tier above>".
+      const above = tiers.filter(t => t[0] <= n).pop(), below = tiers.some(t => t[0] > n);
+      const nextName = tsys.names.find(x => !used.has(x)) || `Tier ${tiers.length + 1}`;
+      if (!below || !above) return !above && !used.has(tsys.names[0]) ? tsys.names[0] : nextName;
+      const f = 'Fringe ' + above[1].replace(/^Fringe /, '');
+      return used.has(f) ? nextName : f;
+    }
     let b = 0; TIER_LADDER.forEach(([at], i) => { if (n >= at) b = i; });
     if (!used.has(TIER_LADDER[b][1])) return TIER_LADDER[b][1];
     const above = tiers.filter(t => t[0] <= n).pop();                    // the tier this one splits
@@ -870,17 +884,21 @@ function Rankings({ s, set, ui }) {
   const lift = e => { if (seam || e.target.closest('.ractions, button, input')) return; holdLift(e, tableRef.current, (from, to) => { commit(from, to); return items[from].key === items[from].id ? items[from].id : null; }); };
   const moveTier = (e, key, n0, name) => holdTierDrag(e, tableRef.current, n0, n => {
     if (n === n0) return key;
-    set(S.setTiers(s, board, tiers.map(t => ('t' + t[0] + t[1]) === key ? [n, name] : t)));
-    return 't' + n + name;
+    const moved = tiers.map(t => ('t' + t[0] + t[1]) === key ? [n, name, 1] : t).sort((a, b) => a[0] - b[0]);
+    const i = moved.findIndex(t => t[2]), next = S.reflowTiers(s, moved.map(t => [t[0], t[1]]));
+    set(S.setTiers(s, board, next));
+    return 't' + n + next[i][1];
   });
   const saveSeam = name => {
     const n = seam.n; setSeam(null); seamText.current = null;
-    set(S.setTiers(s, board, [...tiers, [n, name]]));
-    setFresh('t' + n + name); setTimeout(() => setFresh(null), ms('slow') + 200);
+    const next = S.reflowTiers(s, [...tiers, [n, name]]);
+    set(S.setTiers(s, board, next));
+    const nm = (next.find(t => t[0] === n && (t[1] === name || !tiers.some(o => o[0] === n && o[1] === t[1]))) || [n, name])[1];
+    setFresh('t' + n + nm); setTimeout(() => setFresh(null), ms('slow') + 200);
   };
   const shutSeam = () => { seamText.current = null; setSeam(x => x && { ...x, h: 0, phase: 'shut' }); setTimeout(() => setSeam(null), ms('base')); };
   const renameTier = (key, name) => set(S.setTiers(s, board, tiers.map(t => ('t' + t[0] + t[1]) === key ? [t[0], name] : t)));
-  const dropTier = key => set(S.setTiers(s, board, tiers.filter(t => ('t' + t[0] + t[1]) !== key)));
+  const dropTier = key => set(putTiers(tiers.filter(t => ('t' + t[0] + t[1]) !== key)));
   const toggleSel = id => setSel(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
 
   const sub = html`
@@ -888,6 +906,7 @@ function Rankings({ s, set, ui }) {
       <label class="esel"><b>${s.format}</b><select class="ovl" aria-label="League format" value=${s.format} onChange=${e => set(S.update(s, x => { x.format = e.target.value; }))}>
         ${['Roto', 'H2H Categories', 'Points'].map(f => html`<option value=${f} selected=${s.format === f}>${f}</option>`)}</select><${Icon} n="down" s=${24} /></label>
       <button class="esel" onClick=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}><b>Categories</b><${Icon} n="down" s=${24} /></button>
+      <button class="esel" onClick=${() => ui.sheet({ type: 'tiersys' })}><b>Tiers</b><${Icon} n="down" s=${24} /></button>
     </div>`} />
     <${Presence} show=${chips.length > 0} render=${m => html`<div class=${cx('chipbar', m)}>
       <button class="chipx" aria-label="Clear filters" onClick=${() => ui.confirm({ text: 'Are you sure you want to clear the filter?', action: 'Clear filter results', onYes: () => set(S.update(s, x => { x.filters = S.initialState().filters; })) })}><${Icon} n="x" s=${20} /></button>
@@ -1065,6 +1084,22 @@ function FilterSheet({ s, set, onClose }) {
         ${editing && html`<${FSlider} r=${editing} onSet=${onSet} onDrop=${onDrop} />`}<//>
     </div>
     <button class="xround dark" aria-label="Close" onClick=${close}><${Icon} n="close" s=${32} /></button>`}
+  </${Sheet}>`;
+}
+
+// Kyle (Dec 19): pick a tier system to start from, or make your own (rename any tier). Picking one renames
+// the tiers that still have a preset name, on every board; tiers you named yourself keep their names.
+function TierSysSheet({ s, set, onClose }) {
+  const cur = S.tierSystem(s);
+  const preview = sys => sys.num ? 'Tier 1 · Tier 2 · Tier 3 · Tier 4 …' : sys.names.slice(0, 4).join(' · ') + ' …';
+  return html`<${Sheet} title="Tier names" onClose=${onClose}>${close => html`
+    <div class="shead light"><span></span><b>Tier names</b><button class="tbtn" onClick=${close}>Done</button></div>
+    <div class="tsys">
+      ${S.tierSystems(s).map(sys => html`<button class=${cx('tsopt', cur.id === sys.id && 'on')} aria-pressed=${cur.id === sys.id}
+        onClick=${() => set(S.setTierSystem(s, sys.id))}>
+        <${Icon} n=${cur.id === sys.id ? 'selected' : 'ring'} s=${28} /><span><b>${sys.label}</b><small>${preview(sys)}</small></span></button>`)}
+      <p class="tsnote">Make your own any time: tap a tier's name in Edit to rename it. Names you type stay put when you switch styles.</p>
+    </div>`}
   </${Sheet}>`;
 }
 
@@ -2206,6 +2241,7 @@ function App({ boot }) {
       ${sheet.type === 'boards' && html`<${BoardsSheet} ...${props} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'filter' && html`<${FilterSheet} ...${props} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'cols' && html`<${ColsSheet} ...${props} group=${sheet.group} onClose=${() => setSheet(null)} />`}
+      ${sheet.type === 'tiersys' && html`<${TierSysSheet} ...${props} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'onestat' && html`<${OneStatSheet} ...${props} groups=${sheet.groups} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'addto' && html`<${AddToSheet} ...${props} ids=${sheet.ids} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'newlist' && html`<${NewListSheet} ...${props} then=${sheet.then} onClose=${() => setSheet(null)} />`}

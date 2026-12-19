@@ -1090,3 +1090,12 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 
 /* Kyle (Dec 19): floating tab bar sits 40px higher */
 .app{--tabgap:calc(max(6px,calc(var(--sab) - 22px)) + 40px)}
+
+/* Tier names sheet (Kyle, Dec 19) */
+.tsys{padding:4px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.tsopt{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line2,#D7DCDE);border-radius:12px;text-align:left;color:var(--ink);background:var(--card,#fff)}
+.tsopt.on{border-color:var(--blue,#2172D1);box-shadow:0 0 0 1px var(--blue,#2172D1) inset;color:var(--blue,#2172D1)}
+.tsopt>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tsopt b{font-size:16px}
+.tsopt small{font-size:13px;color:var(--mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tsnote{font-size:13px;color:var(--mid);margin:8px 2px 0;line-height:1.4}

@@ -1,4 +1,4 @@
-import { PLAYERS, BY_ID, SEED_ORDER, SEED_TIERS, SYSTEM_LISTS, SPORTS, LEAGUE } from './data.js';
+import { PLAYERS, BY_ID, SEED_ORDER, SEED_TIERS, SYSTEM_LISTS, SPORTS, LEAGUE, TIER_SYSTEMS } from './data.js';
 
 const KEY = 'frk:v2';
 
@@ -155,6 +155,28 @@ export function setTiers(s0, board, tiers) {
   const s = copy(s0);
   s.tiers[s.sport] = s.tiers[s.sport] || {};
   s.tiers[s.sport][board] = tiers.slice().sort((a, b) => a[0] - b[0]);
+  return s;
+}
+
+// ---------- tier systems (Kyle, Dec 19) ----------
+// s.tierSys = { sport: systemId }. Tiers still carry their own names; a system only names new tiers and,
+// when picked, renames the tiers that still have a preset name. Names you typed yourself are never touched.
+export const tierSystems = s => TIER_SYSTEMS[s.sport] || TIER_SYSTEMS.baseball;
+export const tierSystem = s => { const all = tierSystems(s), id = (s.tierSys || {})[s.sport]; return all.find(x => x.id === id) || all[0]; };
+export const presetName = (sys, i) => sys.num ? `Tier ${i + 1}` : (sys.names[i] || `Tier ${i + 1}`);
+const isPreset = (s, name) => /^Tier \d+$/.test(name) || /^(Fringe|Lower) /.test(name) || tierSystems(s).some(x => x.names && x.names.includes(name));
+// Numbered names go by order, so they re-flow when a tier is added, moved or removed. Named systems keep their
+// names; a tier slipped in between gets a name built from the one above it (see suggestTier in app.js).
+export function reflowTiers(s, list, force) {
+  const sys = tierSystem(s), sorted = list.slice().sort((a, b) => a[0] - b[0]);
+  if (!sys.num && !force) return sorted;
+  return sorted.map((t, i) => isPreset(s, t[1]) ? [t[0], presetName(sys, i)] : t);
+}
+export function setTierSystem(s0, id) {
+  const s = copy(s0);
+  s.tierSys = { ...(s.tierSys || {}), [s.sport]: id };
+  const all = s.tiers[s.sport] || {};
+  for (const b of Object.keys(all)) all[b] = reflowTiers(s, all[b], true);
   return s;
 }
 
