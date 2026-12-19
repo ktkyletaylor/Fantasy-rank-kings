@@ -1064,3 +1064,29 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .tabbar{position:absolute;left:12px;right:12px;bottom:var(--tabgap);height:64px;padding:0 4px;border-radius:24px;box-shadow:0 8px 24px #15223D40,0 2px 6px #15223D26;align-items:center}
 .tabbar a{padding:6px 4px 4px}
 .stage>.screen,.stage>.pushed:not(.up):not(.card)>.screen{padding-bottom:var(--tabspace)}
+
+/* 744272a3: duel grows out of Compare's hero (JS-driven, see morphRef) */
+.pushed.up.morph,.pushed.up.morph.leaving{animation:none}
+/* Kyle (Dec 19): tab bar a bit lower and slimmer */
+.app{--tabgap:max(6px,calc(var(--sab) - 22px));--tabspace:calc(56px + var(--tabgap) + 8px)}
+.tabbar{height:56px;border-radius:22px}
+.tabbar a{padding:4px 4px 2px;gap:1px}
+.tabbar a .ic{width:26px;height:26px}
+.stage>.screen .fab,.stage>.pushed:not(.up):not(.card)>.screen .fab{bottom:calc(var(--tabspace) + 12px)}
+
+/* trash target clears the floating tab bar (same offset as .fab) */
+.stage>.screen .trashdrop,.stage>.pushed:not(.up):not(.card)>.screen .trashdrop{bottom:calc(var(--tabspace) + 12px)}
+/* Kyle (Dec 19): nothing solid behind the floating tab bar. Lists scroll underneath it; a soft white wash fades in behind
+   the bar so it stays readable. Scroll areas get bottom room so their last row can still clear the bar. */
+.stage>.screen,.stage>.pushed:not(.up):not(.card)>.screen{padding-bottom:0}
+.stage>.screen .scroll,.stage>.pushed:not(.up):not(.card)>.screen .scroll{padding-bottom:var(--tabspace)}
+.stage>.screen>.selbar,.stage>.screen>.ebar,.stage>.pushed:not(.up):not(.card)>.screen>.ebar{margin-bottom:var(--tabspace)}
+.stage::after{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--tabspace) + 28px);z-index:29;pointer-events:none;
+  background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 0%,transparent),color-mix(in srgb,var(--bg) 72%,transparent) 55%,color-mix(in srgb,var(--bg) 88%,transparent))}
+.stage:has(>.pushed.up)::after,.app.cardup .stage::after{display:none}
+
+/* Kurtz bug (Dec 19): iPhone Safari can leave a moved content-visibility row blank. Rows render fully while editing or moving. */
+.rtable.editing>.prow,.rtable>.prow[style*="transform"],.rtable>.tier[style*="transform"]{content-visibility:visible}
+
+/* Kyle (Dec 19): floating tab bar sits 40px higher */
+.app{--tabgap:calc(max(6px,calc(var(--sab) - 22px)) + 40px)}

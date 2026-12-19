@@ -469,7 +469,7 @@ function useReorder(count, onCommit) {
   const refs = useRef([]);
   const start = (e, idx) => {
     e.preventDefault();
-    const rects = refs.current.slice(0, count).map(el => el ? el.getBoundingClientRect() : null);
+    const rects = refs.current.slice(0, count).map(el => el && el.isConnected ? el.getBoundingClientRect() : null);
     const r = rects[idx]; if (!r) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     setSt({ idx, y0: e.clientY, dy: 0, target: idx, rects, h: r.height });
@@ -899,7 +899,7 @@ function Rankings({ s, set, ui }) {
       right=${html`        <${IconBtn} n="filter" label="Filter" active=${chips.length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
         <${TextBtn} onClick=${() => { setEdit(!edit); setSel([]); }}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`} />
     <div class="pullhint" aria-hidden="true"><${Icon} n="down" s=${20} /><span class="ph1">Pull for positions</span><span class="ph2">Release for positions</span></div>
-    <div class="scroll body rtable" ref=${tableRef}>
+    <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tableRef}>
       ${sort && html`<style>${`.rtable .prow .sec[data-g="${sort.group}"] .cv[data-k="${sort.key}"]{background:var(--sortcol);align-self:stretch;height:auto;display:flex;align-items:center;justify-content:center}`}</style>`}
       <${ColHead} s=${s} c=${edit || photo ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}
         right=${photo && (() => { const g0 = c.sections[0].group, lbl = [...new Set(c.sections.map(sec => statLabel(sec.group, oneKey(sec.group))))].join(' / ');
@@ -909,7 +909,7 @@ function Rankings({ s, set, ui }) {
         sort=${sort} onSort=${(group, key) => { setSort(x => x && x.group === group && x.key === key ? null : { group, key }); tableRef.current && (tableRef.current.scrollTop = 0); }} />
       ${!ids.length && html`<div class="empty"><${Icon} n="find" s=${34} /><p>No players match these filters yet.</p></div>`}
       ${items.map((it, k) => it.t === 'tier'
-        ? html`<div class=${cx('tier', edit && 'editing', ro.dragging === k && 'lifted', fresh === it.key && 'fresh')} key=${it.key} data-key=${it.key} ref=${el => ro.refs.current[k] = el} style=${ro.styleFor(k)}
+        ? html`<div class=${cx('tier', edit && 'editing', ro.dragging === k && 'lifted', fresh === it.key && 'fresh')} key=${it.key} data-key=${it.key} ref=${el => { if (el) ro.refs.current[k] = el; }} style=${ro.styleFor(k)}
             data-k=${edit || filtered ? null : k} onPointerDown=${edit || filtered ? null : lift} onContextMenu=${e => !edit && e.preventDefault()}>
             ${edit ? html`<input class="tiername" value=${it.name} aria-label="Tier name" onChange=${e => renameTier(it.key, e.target.value || 'Tier')} />
               <button class="ibtn sm" aria-label="Delete tier" onClick=${() => dropTier(it.key)}><${Icon} n="trash" s=${18} /></button>${ro.handle(k)}`
@@ -917,7 +917,7 @@ function Rankings({ s, set, ui }) {
           </div>`
         : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} s=${s} id=${it.id} rank=${boardRankOf(it.id)} c=${edit || photo ? null : c}
             photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: c.mixed && statLabel(p.group, k) }; })()}
-            rowRef=${el => { ro.refs.current[k] = el; if (el) { if (edit || filtered) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = it.key; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
+            rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit || filtered) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = it.key; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
             onOpen=${edit ? toggleSel : id => ui.push({ type: 'player', id, seq: sort ? ids : 'board' })}
             actions=${edit ? null : actions}
             trailing=${edit && html`<button class="selc" aria-label="Select" aria-pressed=${sel.includes(it.id)} onClick=${() => toggleSel(it.id)}><${Icon} n=${sel.includes(it.id) ? 'selected' : 'ring'} s=${32} /></button>${ro.handle(k)}`} />`)}
@@ -1100,7 +1100,7 @@ function ColsSheet({ s, set, group: g0, onClose }) {
   return html`<${Sheet} dark expand cls="colsheet" title="Columns" onClose=${onClose}>${close => html`
     <div class="shead"><span></span><b>Categories</b><button class="tbtn" onClick=${close}>Done</button></div>
     <div class="seg dark">${['hitters', 'pitchers'].map(x => html`<button class=${cx(g === x && 'on')} onClick=${() => setG(x)}>${S.boardLabel(x)}</button>`)}</div>
-    <div class="card light colsl">${chosen.map((k, i) => html`<div class=${cx('crow', 'on', ro.dragging === i && 'dragging')} key=${g + k} ref=${el => ro.refs.current[i] = el} style=${ro.styleFor(i)}>
+    <div class="card light colsl">${chosen.map((k, i) => html`<div class=${cx('crow', 'on', ro.dragging === i && 'dragging')} key=${g + k} ref=${el => { if (el) ro.refs.current[i] = el; }} style=${ro.styleFor(i)}>
         <button class="ctog" onClick=${() => toggle(k)} aria-label=${'Hide ' + label(k)}><${Icon} n="checkc" s=${32} /><b>${label(k)}</b><small>${i + 1}</small></button>${ro.handle(i)}</div>`)}
       ${rest.map(k => html`<div class="crow" key=${g + k}><button class="ctog" onClick=${() => toggle(k)} aria-label=${'Show ' + label(k)}><${Icon} n="ring" s=${32} cls="mute" /><b>${label(k)}</b></button></div>`)}</div>`}
   </${Sheet}>`;
@@ -1318,7 +1318,7 @@ function ListDetail({ s, set, ui, id }) {
         ${!BUILTIN_LISTS.has(l.id) && html`<${IconBtn} n="share" label="Share list" onClick=${() => ui.sheet({ type: 'share', title: l.name, ids: l.players })} />`}
         <${TextBtn} onClick=${() => setEdit(!edit)}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`}
       sub=${html`<div class="lhead"><${ListBadge} l=${l} /><b>${l.name}</b><span class="cnt">${l.players.length}</span></div>`} />
-    <div class="scroll body rtable">
+    <div class=${cx('scroll body rtable', edit && 'editing')}>
       <${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: 'hitters' })}
         label=${edit ? 'Player' : html`<button class="rmode" onClick=${nextRm} aria-label=${`Showing ${rm[1]}. Tap to switch.`}>${rm[1]}</button>`} />
       ${!l.players.length && html`<div class="empty"><${ListBadge} l=${l} size=${54} /><p>No players yet. Add a few, then rank them here or in Compare.</p></div>`}
@@ -1326,7 +1326,7 @@ function ListDetail({ s, set, ui, id }) {
         ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rankOf(pid, k)} c=${c}
           onOpen=${x => ui.push({ type: 'player', id: x, seq: teamSecs.flatMap(t => t[1]) })} actions=${rowActions(s, set, ui)} />`)}`)
       : l.players.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${edit ? k + 1 : rankOf(pid, k)} c=${edit ? null : c}
-        rowRef=${el => ro.refs.current[k] = el} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
+        rowRef=${el => { if (el) ro.refs.current[k] = el; }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
         onOpen=${edit ? null : x => ui.push({ type: 'player', id: x, seq: { list: l.id } })} actions=${edit ? null : rowActions(s, set, ui)}
         trailing=${edit && html`<button class="ibtn sm danger" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(k)}`} />`)}
       ${(groups.hitters.length > 1 || groups.pitchers.length > 1) && html`<div class="btnrow">
@@ -1802,7 +1802,9 @@ function CompareHome({ s, set, ui }) {
   const [trash, setTrash] = useState(null);
   // Kyle (Dec 19): a strong pull down on Compare starts ranking (same resistance and tick as the boards' pull).
   const tblRef = useRef(null), idsRef = useRef(ids); idsRef.current = ids;
-  usePullDown(tblRef, () => { if (idsRef.current.length >= 2) ui.startDuel(g, idsRef.current); }, !edit && ids.length >= 2);
+  // Kyle (744272a3): the duel grows out of the hero, so the first two players carry straight into it.
+  const heroFrom = () => { const h = scr.current && scr.current.querySelector('.chero'); return h ? { hero: true } : undefined; };
+  usePullDown(tblRef, () => { if (idsRef.current.length >= 2) ui.startDuel(g, idsRef.current, heroFrom()); }, !edit && ids.length >= 2);
   // Kyle: in Edit, the hero becomes "Clear all" for this group.
   const clearAll = () => ui.confirm({ text: `Remove all ${ids.length} ${g} from Compare? They stay in your rankings.`, action: `Clear all ${g}`, danger: true,
     onYes: () => { set(S.toggleInList(sRef.current, 'compare', ids, false)); setEdit(false); } });
@@ -1814,9 +1816,9 @@ function CompareHome({ s, set, ui }) {
     <${Header} title="Compare" right=${html`<${TextBtn} onClick=${() => setEdit(!edit)}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`}
       sub=${html`<div class="seg in">${['hitters', 'pitchers'].map(x => html`<button class=${cx(g === x && 'on')} onClick=${() => set(S.update(s, y => { y.compareGroup = x; }))}>${S.boardLabel(x)} (${count(x)})</button>`)}</div>`} />
     ${!edit && ids.length >= 2 && html`<div class="pullhint" aria-hidden="true"><${Icon} n="down" s=${20} /><span class="ph1">Pull to start ranking</span><span class="ph2">Release to start</span></div>`}
-    <div class="scroll body rtable" ref=${tblRef}>
+    <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tblRef}>
       ${edit ? html`<button class="cclear" disabled=${!ids.length} onClick=${clearAll}><${Icon} n="trash" s=${24} /><b>Clear all ${g}</b><small>${ids.length} in Compare</small></button>`
-      : html`<button class="chero" disabled=${ids.length < 2} onClick=${() => ui.startDuel(g, ids)} aria-label="Start ranking">
+      : html`<button class="chero" disabled=${ids.length < 2} onClick=${() => ui.startDuel(g, ids, heroFrom())} aria-label="Start ranking">
         ${hero.length === 2 ? hero.map(id => html`<div style=${`--tc:${S.teamColor(BY_ID[id].team)}`}><${Portrait} p=${BY_ID[id]} /></div>`)
           : html`<div class="cempty"><p>Add at least two ${g} to start ranking.</p></div>`}
         ${hero.length === 2 && html`<span class="play"><${Icon} n="play" s=${24} /><b>Start ranking</b><small>${ids.length} ${g}</small></span>`}
@@ -1831,6 +1833,35 @@ function CompareHome({ s, set, ui }) {
     <${Presence} show=${!edit && !trash} render=${m => html`<button class=${cx('fab', m)} aria-label=${`Add ${g}`} onClick=${() => ui.sheet({ type: 'pick', listId: 'compare', group: g })}><${Icon} n="plus" s=${28} /></button>`} />
     <${Presence} show=${!!trash} render=${m => html`<div class=${cx('trashdrop', m, trash && trash.hot && 'hot', trash && trash.eat && 'eat')} aria-hidden="true"><${Icon} n="trash" s=${30} /></div>`} />
   </div>`;
+}
+
+// Kyle (744272a3): Compare's hero opens into the duel. The duel starts clipped to the hero's box, its cutouts
+// sitting where the hero's are, then grows to full screen; leaving shrinks it back into the hero (exit mirrors entry).
+function morphBox(el) {
+  const hero = document.querySelector('.stage>.screen .chero');
+  if (!hero) return null;
+  const H = hero.getBoundingClientRect(), E = el.getBoundingClientRect();
+  if (H.bottom <= E.top || H.top >= E.bottom) return null;   // hero scrolled away: plain slide instead
+  const cut = el.querySelector('.panel:not(.pghost) .cutout');
+  const cb = cut ? Math.min(E.bottom, cut.getBoundingClientRect().bottom) : E.bottom;
+  const dy = H.bottom - cb;
+  const t = Math.max(0, H.top - dy - E.top), b = Math.max(0, E.bottom - (H.bottom - dy));
+  const l = Math.max(0, H.left - E.left), r = Math.max(0, E.right - H.right);
+  return { transform: `translateY(${dy}px)`, clipPath: `inset(${t}px ${r}px ${b}px ${l}px)` };
+}
+const FULL = { transform: 'translateY(0px)', clipPath: 'inset(0px 0px 0px 0px)' };
+function morphRef(el, v) {
+  if (!el || !(v.from && v.from.hero)) return;
+  if (!el._mIn) {
+    el._mIn = true;
+    const box = morphBox(el);
+    if (!box) { el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: ms('slow'), easing: cb(motion().enter) }); return; }
+    el.animate([box, FULL], { duration: ms('slow'), easing: cb(motion().move) });
+  } else if (v.leaving && !el._mOut) {
+    el._mOut = true;
+    const box = morphBox(el);
+    el.animate(box ? [FULL, box] : [{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: ms('base'), easing: cb(motion().exit), fill: 'forwards' });
+  }
 }
 
 // ---------------------------------------------------------------- Compare duel
@@ -2149,7 +2180,8 @@ function App({ boot }) {
   return html`<div class=${cx('app', s.theme === 'night' && 'night', cardup && 'cardup', top && top.type === 'player' && 'cardin')}>
     <div class="stage">
       <${base} ...${props} />
-      ${stack.map((v, i) => html`<div class=${cx('pushed', v.type === 'duel' && 'up', v.type === 'player' && 'card', v.leaving && 'leaving')} key=${v.type + (v.id || v.k || i)} style=${`z-index:${10 + i}`}
+      ${stack.map((v, i) => html`<div class=${cx('pushed', v.type === 'duel' && 'up', v.type === 'player' && 'card', v.from && v.from.hero && 'morph', v.leaving && 'leaving')} key=${v.type + (v.id || v.k || i)} style=${`z-index:${10 + i}`}
+        ref=${v.type === 'duel' ? el => morphRef(el, v) : null}
         onClick=${v.type === 'player' ? e => { if (e.target === e.currentTarget && !v.leaving) ui.pop(); } : null}>
         ${v.type === 'player' && html`<${PlayerCard} ...${props} id=${v.id} seq=${v.seq} />`}
         ${v.type === 'list' && html`<${ListDetail} ...${props} id=${v.id} />`}
