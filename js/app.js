@@ -9,12 +9,37 @@ import * as S from './store.js';
 import * as E from './engine.js';
 import { Onboarding, Wizard, TIPS, tipSeen, markTip, tipsAuto, armTips, setTipsAuto } from './tour.js';
 import { Presence, ms, ease, motion, setMotion, resetMotion, useMotion, MOTION_DEFAULT, MOTION_PRESETS, bezier, cb } from './motion.js';
+import { loadAdp, adpMeta, ADP_CHOICES } from './sources/adp.js';
+import { loadNews, NEWS_CHOICES, CATEGORY, STATUS, ago, hasHot } from './sources/news.js';
 
 const IMG = id => `img/p/${id}.webp`;
 const nm = p => `${p.first} ${p.last}`;
 const posLabel = p => p.pos.join('/');
 const cx = (...a) => a.filter(Boolean).join(' ');
-const statLabel = (group, key) => SPORTS.baseball.groups[group].stats.find(x => x[1] === key)?.[0] || key.toUpperCase();
+const statLabel = (group, key) => VLABEL[key] || SPORTS.baseball.groups[group].stats.find(x => x[1] === key)?.[0] || key.toUpperCase();
+
+// ---------------------------------------------------------------- ADP + news (swappable sources in js/sources/)
+// ADP is market data, not a stat: the optional Rankings column uses two virtual keys that live outside p.s.
+// adp = the source's overall ADP; adpd = ADP minus your overall rank (positive = you rank him earlier than the market).
+const VLABEL = { adp: 'ADP', adpd: '+/−' };
+const isV = k => k === 'adp' || k === 'adpd';
+const ADPC = {};
+loadAdp('sample').then(r => { ADPC.sample = r; });
+function useAdp(s) {
+  const id = s.adpSource || 'sample';
+  const [, bump] = useState(0);
+  useEffect(() => { if (!ADPC[id]) loadAdp(id).then(r => { ADPC[id] = r; bump(x => x + 1); }); }, [id]);
+  return ADPC[id] || { meta: adpMeta(id), rows: {} };
+}
+const adpGap = (o, mine) => o ? Math.round(o.overall - mine) : null;
+const gapText = d => d == null ? '' : d >= 1 ? `You rank ${d} ${d === 1 ? 'pick' : 'picks'} earlier` : d <= -1 ? `You rank ${-d} ${d === -1 ? 'pick' : 'picks'} later` : 'In line with ADP';
+function useNews(s, id) {
+  const src = s.newsSource || 'sample', links = (s.newsLinks || {})[id] || [];
+  const lk = JSON.stringify(links);
+  const [res, setRes] = useState(null);
+  useEffect(() => { let live = true; loadNews(src, id, links).then(r => { if (live) setRes({ ...r, id, src }); }); return () => { live = false; }; }, [src, id, lk]);
+  return res && res.id === id && res.src === src ? res : null;
+}
 
 // ---------------------------------------------------------------- shared bits
 
@@ -102,9 +127,9 @@ function Marks({ s, id, nokeep }) {
 // pitcher section side by side; a row shows "tap for ..." in the other section.
 const CW = 52;
 const RH = 68;                                           // Compare stat row height; keep in step with --rh in app.css
-function colsFor(s, board) {
+function colsFor(s, board, adp) {
   const g = S.groupOfBoard(board);
-  const keysOf = gg => { const chosen = s.cols[gg] || []; return [...chosen, ...SPORTS.baseball.groups[gg].stats.map(x => x[1]).filter(k => !chosen.includes(k))]; };
+  const keysOf = gg => { const chosen = s.cols[gg] || []; return [...(adp ? ['adp', 'adpd'] : []), ...chosen, ...SPORTS.baseball.groups[gg].stats.map(x => x[1]).filter(k => !chosen.includes(k))]; };
   const groups = g ? [g] : ['hitters', 'pitchers'];
   return { group: g, mixed: !g, sections: groups.map(gg => ({ group: gg, keys: keysOf(gg) })) };
 }
@@ -117,7 +142,7 @@ const HX = { t: null, x0: 0, y0: 0, v0: 0, mode: null, vx: 0, lx: 0, lt: 0, raf:
 const LPW = 156;                                         // condensed name column width
 // Kyle: full names on one line by default; show fewer stat columns rather than cut a name.
 // The widest full name (measured in the row font) decides how many columns fit: 4, 3 or at least 2.
-const NAME_PAD = 32 + 12 + 22;
+const NAME_PAD = 16 + 12 + 22;   // Kyle (Dec 20): the rank sits above the name now, so no rank column
 const PADR = 8;                                          // Kyle: a little air to the right of the stat columns (a sticky gutter covers it)                           // rank column, name padding, room for a tag icon
 let nameMax = 0;
 const measureNames = () => {
@@ -297,10 +322,23 @@ function leadersOf(ids, c) {
   return L;
 }
 
+const vCell = (c, id, k) => {
+  const v = c.vk && c.vk[id];
+  if (k === 'adp') return html`<span class="cv adpv" data-k=${k}>${v && v.adp != null ? v.adp.toFixed(1) : '–'}</span>`;
+  const d = v && v.adpd;
+  return html`<span class=${cx('cv', 'adpv', d >= 1 && 'up', d <= -1 && 'dn')} data-k=${k}>${d == null ? '–' : d > 0 ? '+' + d : d < 0 ? '−' + -d : '0'}</span>`;
+};
+// ADP sorts: earliest ADP first; +/- puts the players you like most above the market first. Missing values follow.
+function sortByV(ids, key, vk) {
+  const val = id => { const v = vk[id]; return v ? v[key] : null; };
+  const has = ids.filter(id => val(id) != null), rest = ids.filter(id => val(id) == null);
+  return [...has.map((id, i) => [id, val(id), i]).sort((a, b) => (key === 'adp' ? a[1] - b[1] : b[1] - a[1]) || a[2] - b[2]).map(x => x[0]), ...rest];
+}
+
 function StatCells({ s, p, c }) {
   const lead = k => { const b = c.leaders && c.leaders[p.group] && c.leaders[p.group][k]; return b != null && parseFloat(p.s[k]) === b; };
   return c.sections.map(sec => sec.group === p.group
-    ? html`<div class="sec" data-g=${sec.group}>${sec.keys.map(k => lead(k) ? html`<span class="cv lead" data-k=${k}><em>${p.s[k]}</em></span>` : html`<span class="cv" data-k=${k}>${p.s[k] ?? '–'}</span>`)}</div>`
+    ? html`<div class="sec" data-g=${sec.group}>${sec.keys.map(k => isV(k) ? vCell(c, p.id, k) : lead(k) ? html`<span class="cv lead" data-k=${k}><em>${p.s[k]}</em></span>` : html`<span class="cv" data-k=${k}>${p.s[k] ?? '–'}</span>`)}</div>`
     : html`<div class="sec other" style=${`width:${sec.keys.length * CW + 4}px`}>
         <button class=${cx('tapfor', p.group === 'pitchers' && 'fwd')} data-go=${p.group} aria-label=${`Double tap for ${p.group === 'pitchers' ? 'pitcher' : 'hitter'} stats`} onClick=${e => dblJump(e, p.group)}>
           ${p.group === 'pitchers'
@@ -381,9 +419,8 @@ function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, draggin
     <div class=${cx('rmain', held && 'held')} style=${`transform:translateX(${off}px)`} onClick=${click}>
       <div class=${cx('lp', !c && 'full')} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>
         ${lead}
-        <span class="rk">${rank}</span>
         ${(ROW_PHOTOS || photo) && html`<${Thumb} p=${p} size=${photo ? 64 : 60} />`}
-        <span class="who"><b><span class="nmt"><span class="nf">${nm(p)}</span><span class="ns">${p.first[0]}. ${p.last}</span></span><${Marks} s=${s} id=${id} /></b><${Meta} p=${p} /></span>
+        <span class="who">${rank != null && rank !== '' && html`<span class="rkt">${rank}</span>`}<b><span class="nmt"><span class="nf">${nm(p)}</span><span class="ns">${p.first[0]}. ${p.last}</span></span><${Marks} s=${s} id=${id} /></b><${Meta} p=${p} /></span>
         ${!c && one && html`<${OneStat} one=${one} onSwipe=${onOne} />`}
         ${!c && trailing}
       </div>
@@ -839,18 +876,23 @@ function Rankings({ s, set, ui }) {
   const [seam, setSeam] = useTierSpread(tableRef, !edit && !S.activeFilterChips(s.filters).length && !sort);
   const [fresh, setFresh] = useState(null);
   useEffect(() => { tableRef.current && applyV(tableRef.current, 0); }, [board, edit]);
-  const c = colsFor(s, board);
+  const adp = useAdp(s);
+  const adpOn = !!s.adpCol && adp.meta.id !== 'off';   // Kyle's ADP plan: optional column, default view stays uncluttered
+  VLABEL.adp = adp.meta.sample ? 'ADP*' : 'ADP';
+  const c = colsFor(s, board, adpOn);
+  if (adpOn) { c.vk = {}; s.order[s.sport].forEach((id, i) => { const o = adp.rows[id]; c.vk[id] = { adp: o ? o.overall : null, adpd: adpGap(o, i + 1) }; }); }
+  useEffect(() => { if (sort && isV(sort.key) && !adpOn) setSort(null); }, [adpOn]);
   const all = S.boardIds(s);
   const ranked = S.applyFilters(s, all);
   // Kyle (Dec 19): a Photo view, like a league leaders board: headshot in the row and one stat column.
   // Tap the stat heading to pick the hitter stat and the pitcher stat, and whether the list is in order by it.
   const photo = s.rowView === 'photo' && !edit;
   const oneKey = g => { if (sort && sort.group === g) return sort.key; const want = (s.oneStat || {})[g], ks = (c.sections.find(x => x.group === g) || {}).keys || [];
-    return ks.includes(want) ? want : ks.find(k => k !== 'age') || ks[0]; };
+    return ks.includes(want) ? want : ks.find(k => k !== 'age' && !isV(k)) || ks.find(k => !isV(k)); };
   const oneSort = photo && !!s.oneSort && !sort;
   const cycleOne = (g, dir) => { const ks = statKeys(s, g), i = ks.indexOf(oneKey(g));
     const k = ks[(i + dir + ks.length) % ks.length]; setSort(null); set(S.update(s, x => { x.oneStat = { ...(x.oneStat || {}), [g]: k }; })); };
-  const ids = sort ? sortByStat(ranked, sort) : oneSort ? sortByPct(ranked, oneKey) : ranked;
+  const ids = sort ? (isV(sort.key) ? (c.vk ? sortByV(ranked, sort.key, c.vk) : ranked) : sortByStat(ranked, sort)) : oneSort ? sortByPct(ranked, oneKey) : ranked;
   const showLead = s.highlight !== false;                // Kyle: Compare's highlight star, next to the filter, toggles the leaders (one setting for both)
   c.leaders = showLead ? leadersOf(ids, c) : null;
   const chips = S.activeFilterChips(s.filters);
@@ -952,7 +994,7 @@ function Rankings({ s, set, ui }) {
         <${TextBtn} onClick=${() => { setEdit(!edit); setSel([]); }}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`} />
     <div class="pullhint" aria-hidden="true"><${Icon} n="down" s=${20} /><span class="ph1">Pull for positions</span><span class="ph2">Release for positions</span></div>
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tableRef}>
-      ${sort && html`<style>${`.rtable .prow .sec[data-g="${sort.group}"] .cv[data-k="${sort.key}"]{background:var(--sortcol);align-self:stretch;height:auto;display:flex;align-items:center;justify-content:center}`}</style>`}
+      ${sort && html`<style>${`.rtable .prow .sec${isV(sort.key) ? '' : `[data-g="${sort.group}"]`} .cv[data-k="${sort.key}"]{background:var(--sortcol);align-self:stretch;height:auto;display:flex;align-items:center;justify-content:center}`}</style>`}
       <${ColHead} s=${s} c=${edit || photo ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}
         right=${photo && (() => { const g0 = c.sections[0].group, lbl = [...new Set(c.sections.map(sec => statLabel(sec.group, oneKey(sec.group))))].join(' / ');
           return html`<span class="onehead"><button class=${cx('cv', 'sortable', oneSort && 'on')} aria-label=${`Showing ${lbl}. Tap to choose the stat.`}
@@ -968,7 +1010,7 @@ function Rankings({ s, set, ui }) {
               : html`<span>${it.name}</span>`}
           </div>`
         : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} s=${s} id=${it.id} rank=${rkCell(boardRankOf(it.id), brm === 'pos' && (isPosBoard ? board : BY_ID[it.id].pos[0]))} c=${edit || photo ? null : c}
-            photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], key: k, lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: null }; })()}   /* Kyle: the stat name is in the header, so no label under the value */
+            photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], key: k, lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: null }; })()}
             onOne=${photo && (dir => cycleOne(BY_ID[it.id].group, dir))}
             rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit || filtered) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = it.key; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
             onOpen=${edit ? toggleSel : id => ui.push({ type: 'player', id, seq: sort ? ids : 'board' })}
@@ -1044,7 +1086,7 @@ function FSlider({ r, onSet, onDrop }) {
     <div class="fsl-vals"><span>${S.fmtStat(r.min, R.dec)}</span><span>${S.fmtStat(r.max, R.dec)}</span></div>
     <${DualRange} lo=${R.lo} hi=${R.hi} step=${R.step} a=${r.min} b=${r.max} onChange=${(a, b) => onSet(r, a, b)} /></div>`;
 }
-function FilterSheet({ s, set, onClose }) {
+function FilterSheet({ s, set, ui, onClose }) {
   const f = s.filters;
   const put = (k, v) => set(S.update(s, x => { x.filters[k] = v; }));
   const [open, setOpen] = useState(null);
@@ -1095,6 +1137,8 @@ function FilterSheet({ s, set, onClose }) {
       ${/* Kyle (Dec 19): the stat-leader star and photo view moved here from the Rankings header */ ''}
       <div class=${cx('frow', lead && 'set')}><span>Stat leaders</span><span class="tog"><small>${lead ? 'Show' : 'Hide'}</small>
         <button role="switch" aria-checked=${lead} aria-label="Highlight stat leaders" class=${cx('switch', lead && 'on')} onClick=${() => set(S.update(s, x => { x.highlight = !lead; }))}><i></i></button></span></div>
+      <div class=${cx('frow', s.adpCol && 'set')}><span>ADP column<small class="fsub">${(s.adpSource || 'sample') === 'off' ? 'ADP is off in Profile' : adpMeta(s.adpSource).sample ? 'Sample data, not real drafts' : adpMeta(s.adpSource).name}</small></span><span class="tog"><small>${s.adpCol ? 'Show' : 'Hide'}</small>
+        <button role="switch" aria-checked=${!!s.adpCol} aria-label="Show ADP column" class=${cx('switch', s.adpCol && 'on')} onClick=${() => { set(S.update(s, x => { x.adpCol = !s.adpCol; })); if (!s.adpCol && adpMeta(s.adpSource).sample) ui.toast(`ADP column on. Sample numbers for now, not real drafts.'); }}><i></i></button></span></div>
       <div class=${cx('frow', photoV && 'set')}><span>Player photos</span><span class="tog"><small>${photoV ? 'Show' : 'Hide'}</small>
         <button role="switch" aria-checked=${photoV} aria-label="Photo view" class=${cx('switch', photoV && 'on')} onClick=${() => set(S.update(s, x => { x.rowView = photoV ? 'stats' : 'photo'; }))}><i></i></button></span></div>
       <${FBlock} open=${open} onTog=${tog} k="age" label="Age" value=${ageVal} isSet=${!!S.ageLabel(f.age)}>
