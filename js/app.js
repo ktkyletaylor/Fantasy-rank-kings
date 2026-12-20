@@ -1529,6 +1529,13 @@ function Lists({ s, set, ui }) {
   </div>`;
 }
 
+// List rounds: sort, drop doubles and rounds past the end, and number every "Round N" by its place (custom names keep theirs).
+function numberRounds(list, len) {
+  const seen = new Set(), out = [];
+  for (const t of [...list].sort((a, b) => a[0] - b[0])) { const n = Math.max(0, Math.min(len, t[0])); if (seen.has(n)) continue; seen.add(n); out.push([n, t[1]]); }
+  return out.map((t, i) => /^Round \d+$/.test(t[1]) ? [t[0], 'Round ' + (i + 1)] : t);
+}
+
 function ListDetail({ s, set, ui, id }) {
   const l = S.listById(s, id);
   const [edit, setEdit] = useState(false);
@@ -1540,6 +1547,29 @@ function ListDetail({ s, set, ui, id }) {
   // Kyle (Dec 19): press and hold a player to lift and move them, like Rankings (Edit's grips do the same).
   const tblRef = useRef(null);
   const lift = e => { if (e.target.closest('.ractions, button:not(.tapfor), input')) return; holdLift(e, tblRef.current, (from, to) => { const pid = l.players[from]; commit(from, to); return pid; }); };
+  // Kyle (Dec 20): draft rounds in a list. Pull two players apart (two fingers, or a trackpad pinch) to drop a round
+  // divider between them, just like tiers in Rankings. Rounds are numbered top to bottom and renumber themselves;
+  // a name you type yourself is kept. Stored on the list as tiers: [[players above, name], ...].
+  const [seam, setSeam] = useTierSpread(tblRef, !edit && id !== 'keepers' && !!l && l.players.length > 1);
+  const seamText = useRef(null), [fresh, setFresh] = useState(null);
+  const rounds = (l && l.tiers) || [];
+  const putRounds = list => set(S.update(s, x => { const ll = S.listById(x, id); ll.tiers = numberRounds(list, ll.players.length); }));
+  const withRound = (n, name) => numberRounds([...(n > 0 && !rounds.some(t => t[0] === 0) ? [[0, 'Round 1']] : []), ...rounds, [n, name]], l.players.length);
+  const suggestRound = n => (withRound(n, 'Round 0').find(t => t[0] === n && /^Round \d+$/.test(t[1])) || [n, 'Round'])[1];
+  const saveSeam = name => {
+    const n = seam.n; setSeam(null); seamText.current = null;
+    const isAuto = name === suggestRound(n), next = withRound(n, isAuto ? 'Round 0' : name);
+    set(S.update(s, x => { S.listById(x, id).tiers = next; }));
+    const nm = (next.find(t => t[0] === n && (isAuto ? /^Round \d+$/.test(t[1]) : t[1] === name)) || [n, name])[1];
+    setFresh('r' + n + nm); setTimeout(() => setFresh(null), ms('slow') + 200);
+  };
+  const shutSeam = () => { seamText.current = null; setSeam(x => x && { ...x, h: 0, phase: 'shut' }); setTimeout(() => setSeam(null), ms('base')); };
+  const roundsAt = k => rounds.filter(t => t[0] === k).map(t => { const key = 'r' + t[0] + t[1];
+    return html`<div class=${cx('tier', 'lround', edit && 'editing', fresh === key && 'fresh')} key=${key} data-key=${key}>
+      ${edit ? html`<input class="tiername" value=${t[1]} aria-label="Round name" onChange=${e => putRounds(rounds.map(o => o === t ? [o[0], e.target.value.trim() || 'Round 0'] : o))} />
+        <button class="ibtn sm" aria-label="Delete round" onClick=${() => putRounds(rounds.filter(o => o !== t))}><${Icon} n="trash" s=${18} /></button>`
+      : html`<span>${t[1]}</span>`}</div>`; });
+  const seamAt = k => seam && (seam.n === k || (k === -1 && seam.n >= l.players.length)) && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestRound(Math.min(seam.n, l.players.length))} text=${seamText} onGrip=${() => {}} onSave=${saveSeam} onCancel=${shutSeam} />`;
   const back = html`<button class="iback" aria-label="Back to Lists" onClick=${ui.pop}><${Icon} n="chevl" s=${32} /></button>`;
   if (!l) return html`<div class="screen"><${Header} title=${back} /></div>`;
   // Kyle (Dec 20): List leaders = the same highlight, but only the players on this list compete. Otherwise the stat
@@ -1573,10 +1603,11 @@ function ListDetail({ s, set, ui, id }) {
       ${teamSecs ? teamSecs.map(([t, ids]) => html`<div class="tier kthead" key=${'kt-' + t.id}><span>${t.name}</span>${t.id !== 'none' && html`<small>${S.teamCounts(s, t.id).reg}/${S.KEEP_LIMIT.reg}${S.teamCounts(s, t.id).na ? ` · NA ${S.teamCounts(s, t.id).na}/${S.KEEP_LIMIT.na}` : ''}</small>`}</div>
         ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && BY_ID[pid].pos[0])} c=${c}
           onOpen=${x => ui.push({ type: 'player', id: x, seq: teamSecs.flatMap(t => t[1]) })} actions=${rowActions(s, set, ui)} />`)}`)
-      : l.players.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${edit ? k + 1 : rkCell(rankOf(pid, k), rm[0] === 'pos' && BY_ID[pid].pos[0])} c=${edit ? null : c}
+      : l.players.map((pid, k) => html`${roundsAt(k)}${seamAt(k)}<${PlayerRow} key=${pid} n=${k} s=${s} id=${pid} rank=${edit ? k + 1 : rkCell(rankOf(pid, k), rm[0] === 'pos' && BY_ID[pid].pos[0])} c=${edit ? null : c}
         rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
         onOpen=${edit ? null : x => ui.push({ type: 'player', id: x, seq: { list: l.id } })} actions=${edit ? null : rowActions(s, set, ui)}
         trailing=${edit && html`<button class="ibtn sm danger" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(k)}`} />`)}
+      ${!teamSecs && roundsAt(l.players.length)}${!teamSecs && seamAt(-1)}
       ${(groups.hitters.length > 1 || groups.pitchers.length > 1) && html`<div class="btnrow">
         <button class="ghost" onClick=${() => { const g = groups.hitters.length > 1 ? 'hitters' : 'pitchers'; ui.goCompare(g, groups[g], l.name); }}><${Icon} n="clist" s=${24} />Rank in Compare</button>
       </div>`}
