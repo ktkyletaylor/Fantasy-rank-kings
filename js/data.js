@@ -144,7 +144,7 @@ export const TIER_SYSTEMS = {
     // Kyle (Dec 20): Scouting Report is the default. With three tiers or fewer it uses the short set; the other names slot in between.
     { id: 'scouting', label: 'Scouting Report', names: ['Game Changers', 'Stars', 'Reliable Starters', 'Useful Pieces', 'Long Shots'], three: ['Game Changers', 'Reliable Starters', 'Long Shots'],
       // Suggested name for a tier added just below each level (top = above Game Changers). Kyle may adjust; always editable.
-      top: 'The Unmatched', under: { 'Game Changers': 'Difference Makers', 'Stars': 'Rising Stars', 'Reliable Starters': 'Solid Contributors', 'Useful Pieces': 'Sleepers', 'Long Shots': 'Deep Cuts' } },
+      top: 'The Unmatched', under: { 'Game Changers': 'Super Stars', 'Stars': 'Rising Stars', 'Reliable Starters': 'Solid Contributors', 'Useful Pieces': 'Sleepers', 'Long Shots': 'Deep Cuts' } },
     { id: 'classic', label: 'Classic', names: ['The Unmatched', 'The Elite', 'The Near Elite', 'Every Day Starters', 'Solid Contributors', 'Upside Plays', 'Late-Round Values', 'Bench Depth'] },
     { id: 'numbered', label: 'Numbered', num: true },
     { id: 'clubhouse', label: 'Clubhouse', names: ['Hall of Famers', 'All-Stars', 'Everyday Starters', 'Role Players', 'Bench', 'Waiver Wire'] }
