@@ -1376,6 +1376,18 @@ const photoCx = th => { const r = th.getBoundingClientRect(), im = th.querySelec
 // Kyle (Dec 20): tap a stat on the player card to see what it means.
 // Player card stat grid, five per row. Row 1 = the 5x5 roto categories; each row below keeps its stats under the
 // category they relate to. Hitters: rates/alternates, hit types, volume and discipline. Pitchers: alternates/ratios, workload, allowed.
+// Kyle (Dec 20): the card's stats come in two pages you swipe between, 5x5 row and its related row first, extras on
+// page 2, with page dots. Native horizontal scroll-snap, so the card's vertical drag and scroll stay untouched.
+function StatPages({ children }) {
+  const cells = [].concat(children || []).filter(Boolean), per = 10, pages = [];
+  for (let i = 0; i < cells.length; i += per) pages.push(cells.slice(i, i + per));
+  const [pg, setPg] = useState(0), ref = useRef(null);
+  if (pages.length < 2) return html`<div class="sgrid">${cells}</div>`;
+  const go = i => { const el = ref.current; el && el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' }); };
+  return html`<div class="spages" ref=${ref} onScroll=${e => { const el = e.currentTarget, i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)); if (i !== pg) setPg(i); }}>
+      ${pages.map((cs, i) => html`<div class="sgrid spage" key=${i} aria-label=${`Stats page ${i + 1} of ${pages.length}`}>${cs}</div>`)}</div>
+    <div class="sdots" role="tablist">${pages.map((_, i) => html`<button key=${i} role="tab" aria-selected=${i === pg} aria-label=${`Stats page ${i + 1}`} class=${cx(i === pg && 'on')} onClick=${() => go(i)}><i></i></button>`)}</div>`;
+}
 const CARD_STAT_ORDER = {
   hitters: ['r', 'hr', 'rbi', 'sb', 'avg', 'obp', 'slg', 'ops', 'nsb', 'wrc', 'h', 'b2', 'b3', 'xbh', 'tb', 'g', 'pa', 'bb', 'so'],
   pitchers: ['w', 'sv', 'k', 'era', 'whip', 'qs', 'svh', 'k9', 'kbb', 'bb9', 'g', 'gs', 'ip', 'l', 'hld', 'bb', 'hra']
@@ -1484,13 +1496,13 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
       <div class="ptabs">${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => setTab(t)}>${t === 'News' && news && hasHot(news.items) && html`<i class="ndot"></i>`}${t}</button>`)}</div>
       ${tab === 'Stats' && html`<div class="sdrop"><label><b>2026</b><select class="ovl" aria-label="Season"><option>2026</option></select><${Icon} n="down" s=${24} /></label>
           <label><b>Season</b><select class="ovl" aria-label="Splits"><option>Season</option></select><${Icon} n="down" s=${24} /></label></div>
-        <div class="sgrid">${(() => {   // Kyle (Dec 20): like stats together, rows line up under the 5x5 column they relate to; no Age (it's in the header)
+        <${StatPages}>${(() => {   // Kyle (Dec 20): like stats together, rows line up under the 5x5 column they relate to; no Age (it's in the header)
           cardLead = s.highlight !== false ? leadersOf(S.boardIds(s, 'overall'), { sections: [{ group: p.group, keys: g.stats.map(x => x[1]) }] }) : null;
           const ord = CARD_STAT_ORDER[p.group] || [];
           return [...ord.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !ord.includes(x[1]) && x[1] !== 'age')];
         })().map(([l, k]) => { const L = cardLead && cardLead[p.group], lead = L && L[k] != null && parseFloat(p.s[k]) === L[k];   // Kyle (Dec 20): same leader highlight as the boards
           const info = STAT_INFO[p.group + '.' + k];
-          return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${info ? () => ui.toast(`${l} · ${info}`) : null}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${p.s[k]}</em>` : p.s[k] ?? '–'}</b><small>${l}</small></div>`; })}</div>
+          return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${info ? () => ui.toast(`${l} · ${info}`) : null}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${p.s[k]}</em>` : p.s[k] ?? '–'}</b><small>${l}</small></div>`; })}</${StatPages}>
         <p class="foot">${p.prospect ? 'No 2026 major league stats yet.' : `2026 stats via ${SOURCES.stats}`}</p>`}
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
       ${tab === 'Lists' && html`<div class="card">${s.lists.map(l => html`<button class="lrow" onClick=${() => l.id === 'keepers' && !l.players.includes(id) ? ui.sheet({ type: 'keeper', ids: [id] }) : set(S.toggleInList(s, l.id, [id]))}>

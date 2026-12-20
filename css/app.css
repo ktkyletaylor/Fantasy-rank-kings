@@ -1424,3 +1424,11 @@ a.xrow{color:inherit;text-decoration:none}
 .colhead .onehead .onearr{font-style:normal;font-size:8px;color:var(--blue)}
 .colhead .onehead button.cv.on{color:var(--blue)}
 .colhead .onehead .onechev{display:grid;place-items:center;width:24px;height:32px;margin:0 -6px 0 -2px;padding:0;color:var(--ink);background:none;border:0}
+/* Kyle (Dec 20): card stats in two swipeable pages with dots */
+.spages{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;align-items:flex-start}
+.spages::-webkit-scrollbar{display:none}
+.spages>.spage{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;box-sizing:border-box}
+.sdots{display:flex;justify-content:center;gap:0;padding:2px 0 0}
+.sdots button{width:20px;height:20px;display:grid;place-items:center;padding:0;background:none;border:0}
+.sdots i{width:7px;height:7px;border-radius:50%;background:var(--line,#D7DCDE);transition:background-color var(--m-fast,.15s) ease,transform var(--m-fast,.15s) ease}
+.sdots .on i{background:var(--blue);transform:scale(1.15)}
