@@ -1277,16 +1277,18 @@ function AdpSheet({ s, ui, id, onClose }) {
   </${Sheet}>`;
 }
 
-// Magic move between the player card and its peeks: the parts that match (rank, name, team line, photo).
-const MM_PEEK = ['.pcrk', '.who b', '.who .meta', '.thumb'];
-const MM_CARD = ['.pcrkt', '.pcid h2', '.pcid .meta', '.pcphoto .thumb'];
-const mmRects = (root, sels) => sels.map(q => { const n = root.querySelector(q); return n ? n.getBoundingClientRect() : null; });
-function PlayerCard({ s, set, ui, id: id0, seq }) {
-  let cardLead = null;   // stat leaders for the Stats grid (whole board, like Rankings)
-  // Kyle (Dec 19): opened from a ranking or list, the cards above and below peek out; tap one to move to that player.
-  const [id, setId] = useState(id0);
-  const [swap, setSwap] = useState(null);
-  const [full, setFull] = useState(false);   // Kyle: expand icon = single player detail view, no peeks
+// Kyle (Dec 20): the player card is a vertical stack of whole cards (the one above, this one, the one below), each one
+// unit: its name, photo, details, stats, tabs, background and controls are clipped inside its own bounds. Moving between
+// players runs on ONE shared progress value f (a fractional place in the list). From f come every card's height and
+// position: the card that leaves shrinks from expanded to compact while the next grows from compact to expanded, both
+// on the same easing, and each card sits at the live edge of its neighbour, so the gap never changes on any frame.
+// The header parts (rank, name, team line, photo) glide between their compact and expanded spots on the same value.
+// Dragging a peek follows the finger; letting go completes or reverses the same transition. Back is the exact inverse.
+const CU_GAP = 8;
+const MM_PARTS = ['.pcrkt', '.pcid h2', '.pcid .meta', '.pcphoto .thumb'];
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
   const p = BY_ID[id];
   const [tab, setTab] = useState('Stats');
   const g = SPORTS.baseball.groups[p.group];
@@ -1296,29 +1298,9 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
   const inBoard = S.boardIds(s, board).includes(id);
   const myLists = s.lists.filter(l => l.players.includes(id));
   const actions = rowActions(s, set, ui);
-  useEffect(() => { set(S.update(s, x => { x.recent = [id, ...x.recent.filter(r => r !== id)].slice(0, 8); })); }, [id]);
   const posBoard = p.pos[0];
-  const brd = S.boardIds(s, board).includes(id) ? board : 'overall';
+  const brd = inBoard ? board : 'overall';
   const on = l => S.inList(s, l, id);
-  const cardRef = useRef(null);
-  useEffect(() => {   // Kyle (Dec 19): pull the card down to send it back to the list
-    const el = cardRef.current; if (!el) return;
-    const layer = el.parentElement; const settle = e => { if (e.target === el) el.classList.add('settled'); }; el.addEventListener('animationend', settle); let y0 = null, x0 = 0, t0 = 0, d = 0, live = false;
-    const scrolled = n => { for (; n && n !== el; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
-    const paint = v => { el.style.transform = v ? `translateY(${v}px)` : ''; layer.style.backgroundColor = v ? `rgba(0,1,0,${(0.53 * Math.max(0, 1 - v / el.offsetHeight)).toFixed(3)})` : ''; };
-    const start = e => { if (e.touches.length !== 1 || scrolled(e.target) || e.target.closest('input,select,.abar')) { y0 = null; return; }
-      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = e.timeStamp; d = 0; live = false; };
-    const move = e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0;
-      if (!live) { if (Math.abs(dy) + Math.abs(dx) < 8) return; if (dy <= 0 || Math.abs(dx) > dy) { y0 = null; return; } live = true; el.style.transition = 'none'; }
-      e.cancelable && e.preventDefault(); d = Math.max(0, dy); paint(d); };
-    const end = e => { if (y0 == null || !live) { y0 = null; return; }
-      const fast = d / Math.max(1, e.timeStamp - t0) > 0.6; y0 = null; live = false;
-      if (d > 120 || (fast && d > 30)) { el.style.setProperty('--dy', d + 'px'); layer.style.backgroundColor = ''; ui.pop(); }
-      else { el.style.transition = `transform ${ms('base')}ms ${cb(motion().enter)}`; layer.style.transition = `background-color ${ms('base')}ms ${cb(motion().enter)}`; paint(0); setTimeout(() => { el.style.transition = ''; layer.style.transition = ''; }, ms('base')); } };
-    el.addEventListener('touchstart', start, { passive: true }); el.addEventListener('touchmove', move, { passive: false });
-    el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
-    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); el.removeEventListener('animationend', settle); };
-  }, []);
   // Kyle: the name stays on one line and is never cut off: shrink its type to fit (down to 17px), and only wrap past that.
   const nameRef = useRef(null);
   useEffect(() => {
@@ -1334,94 +1316,20 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
   // Kyle: no "Add photo" button. Double tap the player image to pick your own photo.
   const fileRef = useRef(null), photoTapAt = useRef(0);
   const photoTap = e => { const now = e.timeStamp; if (now - photoTapAt.current < 350) { photoTapAt.current = 0; fileRef.current && fileRef.current.click(); } else photoTapAt.current = now; };
-  // Kyle: Up / Down on the card re-rank the player, so the neighbours come from the live order, not a snapshot.
-  const order = seq === 'board' ? S.boardIds(s, board) : seq && seq.list ? (S.listById(s, seq.list) || { players: [] }).players : seq;
-  const at = order ? order.indexOf(id) : -1;
-  const prevId = at > 0 ? order[at - 1] : null, nextId = at >= 0 && at < order.length - 1 ? order[at + 1] : null;
-  // Kyle (Dec 20): tapping the player above or below is a magic move. Nothing is swapped out: the tapped peek grows into
-  // the card, the card shrinks into the peek slot on the other side (its rank, name, team and photo glide to their new
-  // places), the far peek slides off and a new one slides in. Smooth, not fast.
-  const pend = useRef(null), busy = useRef(false);
-  const go = (x, dir, el) => {
-    const card = cardRef.current;
-    if (busy.current) return;
-    if (!el || !card || matchMedia('(prefers-reduced-motion: reduce)').matches) { setId(x); return; }
-    busy.current = true;
-    const layer = card.parentElement, lr = layer.getBoundingClientRect();
-    const other = layer.querySelector(`:scope > .pcpeek.${dir === 'up' ? 'down' : 'up'}`);
-    const mk = n => { const r = n.getBoundingClientRect(), c = n.cloneNode(true); c.classList.add('mmclone');
-      Object.assign(c.style, { position: 'absolute', top: (r.top - lr.top) + 'px', left: (r.left - lr.left) + 'px', width: r.width + 'px', height: r.height + 'px', right: 'auto', bottom: 'auto', margin: '0', animation: 'none', transition: 'none', transform: 'none', pointerEvents: 'none', zIndex: '3' });
-      c.removeAttribute('inert'); layer.appendChild(c); return c; };
-    const sc = card.querySelector('.scroll.body'), cardR = card.getBoundingClientRect();
-    const cardClone = mk(card), cs = cardClone.querySelector('.scroll.body'); if (cs && sc) cs.scrollTop = sc.scrollTop;
-    pend.current = { dir, cardClone, cardR, peekR: el.getBoundingClientRect(), peekParts: mmRects(el, MM_PEEK),
-      other: other ? mk(other) : null, otherR: other && other.getBoundingClientRect(), lr };
-    setId(x);
-  };
-  useLayoutEffect(() => {
-    const P = pend.current; if (!P) return; pend.current = null;
-    const card = cardRef.current, layer = card.parentElement;
-    const D = ms('slow') + 140, E = cb(motion().move), T = `transform ${D}ms ${E}, clip-path ${D}ms ${E}`;
-    const R = card.getBoundingClientRect();
-    const slot = layer.querySelector(`:scope > .pcpeek.${P.dir === 'up' ? 'down' : 'up'}:not(.mmclone)`);
-    const far = layer.querySelector(`:scope > .pcpeek.${P.dir}:not(.mmclone)`);
-    const moved = [];   // [element, start transform, end transform]
-    // 1. the new card grows out of the tapped peek
-    const dy = P.peekR.top - R.top, kids = MM_CARD.map(q => card.querySelector(q)), now = kids.map(n => n && n.getBoundingClientRect());
-    card.style.clipPath = `inset(0 0 ${Math.max(0, R.height - P.peekR.height)}px 0 round 14px)`;
-    moved.push([card, `translateY(${dy}px)`, 'none']);
-    kids.forEach((n, i) => { const o = P.peekParts[i], m = now[i]; if (!n || !o || !m || !m.height) return;
-      const k = i === 3 ? Math.min(o.width / m.width, o.height / m.height) : o.height / m.height;
-      moved.push([n, `translate(${o.left - m.left}px, ${o.top - m.top - dy}px) scale(${k})`, 'none']); });
-    // 2. the old card shrinks into the peek slot on the other side
-    const C = P.cardClone;
-    if (slot) {
-      slot.style.animation = 'none'; slot.style.visibility = 'hidden';
-      const S = slot.getBoundingClientRect(), dyc = S.top - P.cardR.top, sp = mmRects(slot, MM_PEEK);
-      C.style.clipPath = 'inset(0 0 0 0 round 14px)';
-      moved.push([C, 'none', `translateY(${dyc}px)`]);
-      C._clip = `inset(0 0 ${Math.max(0, P.cardR.height - S.height)}px 0 round 14px)`;
-      MM_CARD.forEach((q, i) => { const n = C.querySelector(q), o = n && n.getBoundingClientRect(), t = sp[i]; if (!n || !o || !t || !o.height) return;
-        const k = i === 3 ? Math.min(t.width / o.width, t.height / o.height) : t.height / o.height;
-        moved.push([n, 'none', `translate(${t.left - o.left}px, ${t.top - o.top - dyc}px) scale(${k})`]); });
-    }
-    // 3. the far peek slides off its edge; the new far peek slides in at the same pace
-    if (P.other) moved.push([P.other, 'none', P.dir === 'down' ? `translateY(${-(P.otherR.bottom - P.lr.top) - 12}px)` : `translateY(${P.lr.bottom - P.otherR.top + 12}px)`]);
-    if (far) { far.style.animationDuration = D + 'ms'; far.style.animationTimingFunction = E; }
-    moved.forEach(([n, a]) => { n.style.transition = 'none'; n.style.transformOrigin = '0 0'; n.style.transform = a; });
-    card.style.transformOrigin = '';
-    card.getBoundingClientRect();
-    requestAnimationFrame(() => {
-      moved.forEach(([n, , b]) => { n.style.transition = T; n.style.transform = b; });
-      card.style.clipPath = 'inset(0 0 0px 0 round 14px)';
-      if (C._clip) C.style.clipPath = C._clip;
-    });
-    const done = () => {
-      C.remove(); P.other && P.other.remove();
-      if (slot) { slot.style.visibility = ''; }
-      moved.forEach(([n]) => { if (n.isConnected) { n.style.transition = ''; n.style.transform = ''; n.style.transformOrigin = ''; } });
-      card.style.clipPath = ''; busy.current = false;
-    };
-    const tm = setTimeout(done, D + 60);
-    return () => { clearTimeout(tm); done(); };
-  }, [id]);
-  const peek = (x, dir) => { const q = BY_ID[x]; return html`<button class=${cx('pcpeek', dir, full && 'hid')} key=${'peek-' + dir + x} inert=${full} aria-hidden=${full} aria-label=${`Show ${nm(q)}`} onClick=${e => go(x, dir, e.currentTarget)}>
-    <span class="pcrk">${S.boardRank(s, S.boardIds(s, board).includes(x) ? board : 'overall', x)}</span><span class="who"><b>${nm(q)}</b><small class="meta">${q.team}<i class="sp"></i>${posLabel(q)}</small></span>
-    <${Thumb} p=${q} size=${66} /></button>`; };
-  return html`${prevId && peek(prevId, 'up')}<div class=${cx('screen pcard', cardRef.current && cardRef.current.classList.contains('settled') && 'settled', !full && prevId && 'pk-up', !full && nextId && 'pk-down')} ref=${cardRef} key="pcard">
+  let cardLead = null;   // stat leaders for the Stats grid (whole board, like Rankings)
+  return html`
     <div class="pcnav grabonly"><button class="pcgrab" aria-label="Close player card" onClick=${ui.pop}></button>
-      ${(prevId || nextId || full) && html`<button class="pcexp" aria-label=${full ? 'Show players above and below' : 'Expand to single player view'} aria-pressed=${full} onClick=${() => setFull(!full)}>
+      ${nav && html`<button class="pcexp" aria-label=${full ? 'Show players above and below' : 'Expand to single player view'} aria-pressed=${full} onClick=${onFull}>
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${full
           ? html`<path d="M8 3v5H3M12 17v-5h5M8 8 2.5 2.5M12 12l5.5 5.5" />`
           : html`<path d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6" />`}</svg></button>`}</div>
-    <div class=${cx('scroll body', swap && 'sw-' + swap)} key=${'b-' + id}>
+    <div class="scroll body">
       <div class="pchead">
         <div class="pcid"><span class="pcrkt">${S.boardRank(s, brd, id)}</span><h2 ref=${nameRef}>${nm(p)}<${Marks} s=${s} id=${id} /></h2><small class="meta full">${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small>
           ${on('keepers') && html`<button class="kchip" onClick=${() => ui.sheet({ type: 'keeper', ids: [id] })}><${TinyLock} />${S.keeperTeam(s, id) ? S.keeperTeam(s, id).name : 'Pick a team'}${s.keeperOf?.[id]?.na ? html`<em>NA</em>` : ''}</button>`}
           <dl><div><dt>Age</dt><dd>${p.age}</dd></div><div><dt>League</dt><dd>${S.teamLeague(p.team)}</dd></div>
             ${p.bats && html`<div><dt>Bats</dt><dd>${p.bats}</dd></div>`}${p.throws && html`<div><dt>Throws</dt><dd>${p.throws}</dd></div>`}</dl></div>
         <div class="pcphoto" onClick=${photoTap} title="Double tap to add your own photo">
-          ${/* Kyle (Dec 19): no share button on the player card for now */ ""}
           <${Thumb} p=${p} size=${160} />
           <input ref=${fileRef} class="pcfile" type="file" accept="image/*" aria-label=${PHOTOS[id] ? 'Change photo' : 'Add photo'} onClick=${e => e.stopPropagation()} onChange=${async e => {
             const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1439,7 +1347,6 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
         ${adp.meta.id !== 'off' ? html`<button class="rbadp" onClick=${() => ui.sheet({ type: 'adp', id })} aria-label="ADP details"><b>${ao ? Math.round(ao.overall) : '–'}</b><small>${adp.meta.sample ? 'ADP*' : 'ADP'}<${Icon} n="info" s=${14} /></small></button>`
           : html`<div><b>${myLists.length}</b><small>Lists</small></div>`}
       </div>
-      ${/* Kyle (Dec 20): ADP now lives in the ranks bar (in place of Lists); its i opens the ADP details sheet. */ ''}
       <div class="ptabs">${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => setTab(t)}>${t === 'News' && news && hasHot(news.items) && html`<i class="ndot"></i>`}${t}</button>`)}</div>
       ${tab === 'Stats' && html`<div class="sdrop"><label><b>2026</b><select class="ovl" aria-label="Season"><option>2026</option></select><${Icon} n="down" s=${24} /></label>
           <label><b>Season</b><select class="ovl" aria-label="Splits"><option>Season</option></select><${Icon} n="down" s=${24} /></label></div>
@@ -1447,8 +1354,8 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
           cardLead = s.highlight !== false ? leadersOf(S.boardIds(s, 'overall'), { sections: [{ group: p.group, keys: g.stats.map(x => x[1]) }] }) : null;
           const five = p.group === 'pitchers' ? ['era', 'whip', 'w', 'sv', 'k'] : ['avg', 'r', 'hr', 'rbi', 'sb'];
           return [...five.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !five.includes(x[1]))];
-        })().map(([l, k]) => { const L = cardLead && cardLead[p.group], on = L && L[k] != null && parseFloat(p.s[k]) === L[k];   // Kyle (Dec 20): same leader highlight as the boards
-          return html`<div><b class=${cx(on && 'lead')}>${on ? html`<em>${p.s[k]}</em>` : p.s[k] ?? '–'}</b><small>${l}</small></div>`; })}</div>
+        })().map(([l, k]) => { const L = cardLead && cardLead[p.group], lead = L && L[k] != null && parseFloat(p.s[k]) === L[k];   // Kyle (Dec 20): same leader highlight as the boards
+          return html`<div><b class=${cx(lead && 'lead')}>${lead ? html`<em>${p.s[k]}</em>` : p.s[k] ?? '–'}</b><small>${l}</small></div>`; })}</div>
         <p class="foot">${p.prospect ? 'No 2026 major league stats yet.' : `2026 stats via ${SOURCES.stats}`}</p>`}
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
       ${tab === 'Lists' && html`<div class="card">${s.lists.map(l => html`<button class="lrow" onClick=${() => l.id === 'keepers' && !l.players.includes(id) ? ui.sheet({ type: 'keeper', ids: [id] }) : set(S.toggleInList(s, l.id, [id]))}>
@@ -1467,8 +1374,175 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
       <button class="add" onClick=${() => actions.add(id)}><${Icon} n="plusc" s=${32} /><small>Add To</small></button>
       <button disabled=${!inBoard} onClick=${() => { set(S.moveInBoard(s, board, id, -1)); ui.toast(`${p.last} moved up in ${S.boardLabel(board)}`); }}><${Icon} n="up" s=${32} /><small>Up</small></button>
       <button disabled=${!inBoard} onClick=${() => { set(S.moveInBoard(s, board, id, 1)); ui.toast(`${p.last} moved down in ${S.boardLabel(board)}`); }}><${Icon} n="down" s=${32} /><small>Down</small></button>
-    </nav>
-  </div>${nextId && peek(nextId, 'down')}`;
+    </nav>`;
+}
+
+function PlayerCard({ s, set, ui, id: id0, seq }) {
+  const [id, setId] = useState(id0);
+  const [full, setFull] = useState(false);   // Kyle: expand icon = single player detail view, no peeks
+  const [opened, setOpened] = useState(false);
+  useEffect(() => { set(S.update(s, x => { x.recent = [id, ...x.recent.filter(r => r !== id)].slice(0, 8); })); }, [id]);
+  useEffect(() => { const t = setTimeout(() => setOpened(true), ms('slow') + 60); return () => clearTimeout(t); }, []);
+  // Kyle: Up / Down on the card re-rank the player, so the neighbours come from the live order, not a snapshot.
+  const order = seq === 'board' ? S.boardIds(s, s.board) : seq && seq.list ? (S.listById(s, seq.list) || { players: [] }).players : seq;
+  const at = order ? order.indexOf(id) : -1;
+  const idxs = at < 0 ? [] : [at - 2, at - 1, at, at + 1, at + 2].filter(i => i >= 0 && i < order.length);
+  const units = useRef({});                         // player id -> unit element
+  const L = useRef({ f: 0, fq: 0, run: 0, busy: false, leaving: null, s0: 0, g: null });
+  const layerOf = () => { const u = Object.values(units.current).find(el => el && el.isConnected); return u && u.parentElement; };
+  const geom = () => {
+    const layer = layerOf(); if (!layer) return null;
+    if (!L.current.g || L.current.g.vh !== layer.clientHeight || L.current.g.W !== layer.clientWidth) {
+      const pr = document.createElement('div'); pr.style.cssText = 'position:absolute;visibility:hidden;height:var(--sat);width:var(--sab)'; layer.appendChild(pr);
+      const sat = pr.offsetHeight, sab = pr.offsetWidth; pr.remove();
+      L.current.g = { vh: layer.clientHeight, W: layer.clientWidth, sat, sab, Ht: sat + 62, Hb: sab + 72, Tf: sat + 28 };
+    }
+    return L.current.g;
+  };
+  // Where the expanded card sits when player i is the current one (fq blends toward the single-player view).
+  const topAt = (G, i, fq) => lerp(order && i > 0 ? G.Ht + CU_GAP : G.Tf, G.Tf, fq);
+  const botAt = (G, i, fq) => lerp(order && i < order.length - 1 ? G.Hb + CU_GAP : 0, 0, fq);
+  const measure = () => {
+    for (const [pid, el] of Object.entries(units.current)) {
+      if (!el || !el.isConnected) { delete units.current[pid]; continue; }
+      const body = el.querySelector('.scroll.body'), ur = el.getBoundingClientRect(), st = body ? body.scrollTop : 0;
+      const parts = MM_PARTS.map(q => el.querySelector(q)), more = [...el.querySelectorAll('.pcid .kchip, .pcid dl')];
+      [...parts, ...more].forEach(n => { if (n) n.style.transform = ''; });
+      el._mm = { body, nav: el.querySelector('.pcnav'), abar: el.querySelector('.abar'), more,
+        parts: parts.map(n => { if (!n) return null; const r = n.getBoundingClientRect(); return { n, l: r.left - ur.left, t: r.top - ur.top + st, w: r.width, h: r.height }; }),
+        fs: parseFloat(getComputedStyle(parts[1] || el).fontSize) || 22 };
+    }
+  };
+  // Lay every card out from the one shared value. Called on each frame of a transition or drag, and after renders.
+  const apply = () => {
+    const G = geom(); if (!G) return;
+    const { f, fq } = L.current;
+    if (at < 0) {   // opened on its own (no list around it): just the one card
+      const el = units.current[id]; if (!el) return;
+      Object.assign(el.style, { top: G.Tf + 'px', height: (G.vh - G.Tf) + 'px', borderRadius: '14px 14px 0 0' }); return;
+    }
+    const k = Math.max(0, Math.min(order.length - 1, Math.floor(f + 1e-6))), p = k + 1 < order.length ? Math.max(0, f - k) : 0;
+    const T = lerp(topAt(G, k, fq), topAt(G, Math.min(k + 1, order.length - 1), fq), p);
+    const B = lerp(botAt(G, k, fq), botAt(G, Math.min(k + 1, order.length - 1), fq), p);
+    const He = G.vh - T - B;
+    const hOf = i => { const e = Math.max(0, 1 - Math.abs(i - f)); return [lerp(i < f ? G.Ht : G.Hb, He, e), e]; };
+    const tops = {}; tops[k] = lerp(topAt(G, k, fq), 0, p);
+    for (let i = k + 1; i <= at + 2 && i < order.length; i++) tops[i] = tops[i - 1] + hOf(i - 1)[0] + CU_GAP;
+    for (let i = k - 1; i >= at - 2 && i >= 0; i--) tops[i] = tops[i + 1] - CU_GAP - hOf(i)[0];
+    for (const i of idxs) {
+      const el = units.current[order[i]]; if (!el || tops[i] == null) continue;
+      const [h, e] = hOf(i), c = 1 - e, above = i < f;
+      const shove = i < at ? -fq * (G.Ht + CU_GAP + 30) : i > at ? fq * (G.Hb + CU_GAP + 30) : 0;   // single-player view parks the peeks off screen
+      const rt = above ? 14 * e : 14, rb = !above && i !== k ? 14 * e : (i === k && B < 1 ? 0 : 14);
+      Object.assign(el.style, { top: (tops[i] + shove) + 'px', height: h + 'px', borderRadius: `${rt}px ${rt}px ${rb}px ${rb}px` });
+      const mm = el._mm; if (!mm) continue;
+      const st = L.current.leaving === order[i] ? L.current.s0 * e : 0;   // a scrolled card eases back to its top as it leaves
+      if (mm.body && L.current.leaving === order[i]) mm.body.scrollTop = st;
+      const box = above ? G.Ht : G.Hb, sN = 19 / mm.fs;
+      const [rk, name, meta, ph] = mm.parts;
+      const tgt = [];   // compact spot for each part: [left, top, scale]
+      if (name && meta) {
+        const nH = name.h * sN;
+        const nameT = above ? box - 10 - meta.h - 2 - nH : 12, metaT = above ? box - 10 - meta.h : 12 + nH + 2;
+        tgt[1] = [52, nameT, sN]; tgt[2] = [52, metaT, 1];
+        if (rk) tgt[0] = [16 + (24 - rk.w) / 2, above ? box - 18 - rk.h : nameT + (nH - rk.h) / 2, 1];
+      }
+      if (ph) { const kk = 66 / ph.h; tgt[3] = [G.W - 12 - ph.w * kk, above ? box - ph.h * kk : 6, kk]; }
+      mm.parts.forEach((pt, j) => {
+        if (!pt) return;
+        if (!c || !tgt[j]) { pt.n.style.transform = ''; pt.n.style.transformOrigin = ''; return; }
+        const [tl, tt, sc] = tgt[j];
+        pt.n.style.transformOrigin = '0 0';
+        pt.n.style.transform = `translate(${(tl - pt.l) * c}px, ${(tt - pt.t + st) * c}px) scale(${1 + (sc - 1) * c})`;
+      });
+      if (mm.nav) mm.nav.style.transform = c ? `translateY(${-c * 64}px)` : '';
+      if (mm.abar) mm.abar.style.transform = c ? `translateY(${c * (mm.abar.offsetHeight + 12)}px)` : '';
+    }
+  };
+  const run = (toF, toFq, dur, ease, done) => {
+    cancelAnimationFrame(L.current.run);
+    const a = { f: L.current.f, fq: L.current.fq }, t0 = performance.now();
+    const tick = now => {
+      const t = dur > 1 ? Math.min(1, (now - t0) / dur) : 1, k = ease(t);
+      L.current.f = lerp(a.f, toF, k); L.current.fq = lerp(a.fq, toFq, k); apply();
+      if (t < 1) L.current.run = requestAnimationFrame(tick); else { L.current.run = 0; done && done(); }
+    };
+    L.current.run = requestAnimationFrame(tick);
+  };
+  const settle = i => {   // the transition finished on player i
+    L.current.busy = false; L.current.leaving = null;
+    if (i !== at && order[i]) setId(order[i]); else apply();
+  };
+  const begin = () => {
+    L.current.busy = true;
+    const cur = units.current[id], body = cur && cur.querySelector('.scroll.body');
+    L.current.leaving = id; L.current.s0 = body ? body.scrollTop : 0;
+  };
+  const goTo = i => {
+    if (L.current.busy || full || i < 0 || !order || i >= order.length || i === at) return;
+    begin();
+    run(i, L.current.fq, ms('slow') * Math.max(.4, Math.abs(i - L.current.f)), bezier(motion().move), () => settle(i));
+  };
+  // Drag a peek: it follows the finger, and on release the same transition completes or reverses.
+  const grab = (e, i) => {
+    if (L.current.busy || full || i === at || e.button > 0) return;
+    const dir = i > at ? 1 : -1, y0 = e.clientY, t0 = e.timeStamp, el = e.currentTarget;
+    let moved = false, prog = 0, lastY = y0, lastT = t0, vy = 0;
+    const span = () => { const G = geom(); return G ? G.vh - topAt(G, at, 0) - botAt(G, at, 0) + CU_GAP : 600; };
+    const mv = ev => {
+      const dy = ev.clientY - y0;
+      if (!moved && Math.abs(dy) < 6) return;
+      if (!moved) { moved = true; begin(); cancelAnimationFrame(L.current.run); try { el.setPointerCapture(ev.pointerId); } catch (er) { } }
+      vy = (ev.clientY - lastY) / Math.max(1, ev.timeStamp - lastT); lastY = ev.clientY; lastT = ev.timeStamp;
+      prog = Math.max(0, Math.min(1, (dir > 0 ? -dy : dy) / span()));
+      L.current.f = at + dir * prog; apply();
+    };
+    const upx = () => {
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', upx); removeEventListener('pointercancel', upx);
+      if (!moved) { goTo(i); return; }
+      const eat = ev => { ev.stopPropagation(); ev.preventDefault(); };   // the drag's release is not a tap on the backdrop
+      addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 0);
+      const fling = (dir > 0 ? -vy : vy) > 0.5, back = (dir > 0 ? vy : -vy) > 0.5;
+      const done = !back && (prog > 0.35 || fling), to = done ? at + dir : at;
+      run(to, L.current.fq, ms('slow') * Math.max(.25, done ? 1 - prog : prog), bezier(motion().enter), () => settle(to));
+    };
+    addEventListener('pointermove', mv); addEventListener('pointerup', upx); addEventListener('pointercancel', upx);   // window: a quick flick leaves the peek before capture
+  };
+  const toggleFull = () => { if (L.current.busy) return; const nf = !full; setFull(nf); L.current.busy = true; run(L.current.f, nf ? 1 : 0, ms('slow'), bezier(motion().move), () => { L.current.busy = false; }); };
+  useLayoutEffect(() => {
+    if (!L.current.busy) L.current.f = at < 0 ? 0 : at;
+    measure(); apply();
+  });
+  useEffect(() => { const r = () => { L.current.g = null; measure(); apply(); }; addEventListener('resize', r); return () => { removeEventListener('resize', r); cancelAnimationFrame(L.current.run); }; }, []);
+  useEffect(() => {   // Kyle (Dec 19): pull the card down to send it back to the list
+    const layer = layerOf(); if (!layer) return;
+    let el = null, y0 = null, x0 = 0, t0 = 0, d = 0, live = false;
+    const scrolled = n => { for (; n && n !== el; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
+    const paint = v => { el.style.transform = v ? `translateY(${v}px)` : ''; layer.style.backgroundColor = v ? `rgba(0,1,0,${(0.53 * Math.max(0, 1 - v / el.offsetHeight)).toFixed(3)})` : ''; };
+    const start = e => { el = e.target.closest && e.target.closest('.cu.main');
+      if (!el || L.current.busy || e.touches.length !== 1 || scrolled(e.target) || e.target.closest('input,select,.abar')) { y0 = null; return; }
+      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = e.timeStamp; d = 0; live = false; };
+    const move = e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0;
+      if (!live) { if (Math.abs(dy) + Math.abs(dx) < 8) return; if (dy <= 0 || Math.abs(dx) > dy) { y0 = null; return; } live = true; el.style.transition = 'none'; }
+      e.cancelable && e.preventDefault(); d = Math.max(0, dy); paint(d); };
+    const end = e => { if (y0 == null || !live) { y0 = null; return; }
+      const fast = d / Math.max(1, e.timeStamp - t0) > 0.6; y0 = null; live = false;
+      if (d > 120 || (fast && d > 30)) { el.style.setProperty('--dy', d + 'px'); layer.style.backgroundColor = ''; ui.pop(); }
+      else { const m = el; m.style.transition = `transform ${ms('base')}ms ${cb(motion().enter)}`; layer.style.transition = `background-color ${ms('base')}ms ${cb(motion().enter)}`; paint(0); setTimeout(() => { m.style.transition = ''; layer.style.transition = ''; }, ms('base')); } };
+    layer.addEventListener('touchstart', start, { passive: true }); layer.addEventListener('touchmove', move, { passive: false });
+    layer.addEventListener('touchend', end); layer.addEventListener('touchcancel', end);
+    return () => { layer.removeEventListener('touchstart', start); layer.removeEventListener('touchmove', move); layer.removeEventListener('touchend', end); layer.removeEventListener('touchcancel', end); };
+  }, []);
+  const nav = !!order && order.length > 1;
+  const unit = (pid, i) => {
+    const role = at < 0 || i === at ? 'main' : i < at ? 'above' : 'below', q = BY_ID[pid];
+    return html`<div class=${cx('screen pcard cu', role, opened && 'settled', role === 'main' && !full && order && at < order.length - 1 && 'pk-down', Math.abs(i - at) > 1 && 'far')} key=${'cu-' + pid}
+      ref=${el => { if (el) units.current[pid] = el; }} aria-hidden=${role !== 'main'} role=${role === 'main' ? null : 'button'} aria-label=${role === 'main' ? null : `Show ${nm(q)}`}
+      onPointerDown=${role === 'main' ? null : e => grab(e, i)}>
+      <${CardFace} s=${s} set=${set} ui=${ui} id=${pid} main=${role === 'main'} nav=${nav || full} full=${full} onFull=${toggleFull} />
+    </div>`;
+  };
+  return at < 0 ? unit(id, -1) : html`${idxs.map(i => unit(order[i], i))}`;
 }
 
 // ---------------------------------------------------------------- Lists

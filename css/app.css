@@ -1296,3 +1296,13 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .app.night .atp:after{background:linear-gradient(#03102E00,#03102E)}
 .app.night .dk{background:color-mix(in srgb,#15223D calc(100% - var(--i) * 30%),#010713)}
 .app.night .atx{background:#15223D}
+
+/* Kyle (Dec 20): player card stack. Each card is one clipped unit; JS lays out top/height from one shared progress value. */
+.pushed.card>.pcard.cu{transition:none;bottom:auto;left:0;right:0;overflow:hidden;will-change:top,height}
+.pushed.card>.pcard.cu.above{animation-name:peekdown}
+.pushed.card.leaving>.pcard.pcard.cu.above{animation:peekup var(--m-base) var(--e-exit) both}
+.pushed.card>.pcard.cu:not(.main){touch-action:none;cursor:pointer;box-shadow:0 2px 14px #0003}
+.pushed.card>.pcard.cu:not(.main) *{pointer-events:none!important}
+.pushed.card>.pcard.cu .pchead>*,.pushed.card>.pcard.cu .pcid>*{will-change:transform}
+.pushed.card>.pcard.cu{background:var(--bg)}
+.pushed.card>.pcard.cu .pcid .pcrkt{width:max-content}
