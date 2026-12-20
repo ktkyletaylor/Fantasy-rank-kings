@@ -1388,3 +1388,19 @@ a.xrow{color:inherit;text-decoration:none}
 .xtag{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--blue);border:1px solid currentColor;border-radius:4px;padding:1px 4px;margin-left:4px;vertical-align:2px}
 .xnote{margin:0;font-size:12px;line-height:1.45;color:var(--mid)}
 .xnote .smp{margin-right:4px}
+/* Tab bar back to edge to edge (Kyle, Dec 20): full width, square corners, fills the home-indicator area */
+.app{--tabgap:0px;--tabspace:calc(60px + var(--sab))}
+.tabbar{left:0;right:0;bottom:0;height:calc(60px + var(--sab));padding:0 4px var(--sab);border-radius:0;box-shadow:none;align-items:flex-start}
+.tabbar a{padding:8px 4px 4px;gap:3px}
+.app.inlist .tabbar{transform:translateY(100%)}
+.app.inlist{--tabspace:calc(var(--sab) + 8px)}
+.stage>.screen .fab,.stage>.pushed:not(.up):not(.card)>.screen .fab{bottom:calc(var(--tabspace) + 16px)}
+.stage::after{display:none}
+/* Kyle (Dec 20): tab bar back to full width, edge to edge and flush with the bottom (no float, no radius, no shadow).
+   --tabgap = the home indicator area, so --tabspace, the ads banner and the hide-in-list slide still line up. */
+.app{--tabgap:var(--sab);--tabspace:calc(64px + var(--sab))}
+.app.adsup{--tabspace:calc(64px + var(--sab) + 8px + 64px)}
+.tabbar{left:0;right:0;bottom:0;height:calc(64px + var(--sab));padding:0 4px var(--sab);border-radius:0;box-shadow:none}
+/* Ad banner lines up with the edge-to-edge tab bar (banner 56 + 8 gap above it) */
+.app.app.adsup{--tabspace:calc(60px + var(--sab) + 64px)}
+.app .adbanner{bottom:calc(60px + var(--sab) + 8px)}
