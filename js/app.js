@@ -1378,6 +1378,8 @@ const photoCx = th => { const r = th.getBoundingClientRect(), im = th.querySelec
 // category they relate to. Hitters: rates/alternates, hit types, volume and discipline. Pitchers: alternates/ratios, workload, allowed.
 // Kyle (Dec 20): the card's stats come in two pages you swipe between, 5x5 row and its related row first, extras on
 // page 2, with page dots. Native horizontal scroll-snap, so the card's vertical drag and scroll stay untouched.
+// Kyle (Dec 20): the Compare hero starts ranking on a tap or a swipe up (no button over the faces).
+const heroSwipe = { y: null, t: 0 };
 function StatPages({ children }) {
   const cells = [].concat(children || []).filter(Boolean), per = 10, pages = [];
   for (let i = 0; i < cells.length; i += per) pages.push(cells.slice(i, i + per));
@@ -2372,10 +2374,11 @@ function CompareHome({ s, set, ui }) {
     ${!edit && ids.length >= 2 && html`<div class="pullhint" aria-hidden="true"><${Icon} n="down" s=${20} /><span class="ph1">Pull to start ranking</span><span class="ph2">Release to start</span></div>`}
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tblRef}>
       ${edit ? html`<button class="cclear" disabled=${!ids.length} onClick=${clearAll}><${Icon} n="trash" s=${24} /><b>Clear all ${g}</b><small>${ids.length} in Compare</small></button>`
-      : html`<button class="chero" disabled=${ids.length < 2} onClick=${() => ui.startDuel(g, ids, heroFrom())} aria-label="Start ranking">
+      : html`<button class="chero" disabled=${ids.length < 2} onClick=${() => { if (Date.now() - (heroSwipe.t || 0) > 600) ui.startDuel(g, ids, heroFrom()); }} aria-label=${`Start ranking ${ids.length} ${g}`}
+        onPointerDown=${e => { heroSwipe.y = e.clientY; }} onPointerUp=${e => { if (heroSwipe.y != null && heroSwipe.y - e.clientY > 40 && ids.length >= 2) { heroSwipe.t = Date.now(); ui.startDuel(g, ids, heroFrom()); } heroSwipe.y = null; }}>
         ${hero.length === 2 ? hero.map(id => html`<div style=${`--tc:${S.teamColor(BY_ID[id].team)}`}><${Portrait} p=${BY_ID[id]} /></div>`)
           : html`<div class="cempty"><p>Add at least two ${g} to start ranking.</p></div>`}
-        ${hero.length === 2 && html`<span class="play"><${Icon} n="play" s=${24} /><b>Start ranking</b><small>${ids.length} ${g}</small></span>`}
+        ${hero.length === 2 && html`<span class="chint">Tap a player to start · ${ids.length} ${g}</span>`}
       </button>`}
       <${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: g })} />
       ${ids.map(id => html`<${PlayerRow} key=${id} s=${s} id=${id} rank=${S.overallRank(s, id)} onOpen=${x => ui.push({ type: 'player', id: x, seq: ids })}
