@@ -10,7 +10,7 @@
 .otrack{flex:1;overflow:hidden;position:relative;min-height:0}
 .orail{display:flex;height:100%;transition:transform var(--m-base) var(--e-move);will-change:transform}
 .orail.drag{transition:none}
-.oslide{min-width:100%;display:flex;flex-direction:column;align-items:center;text-align:center;padding:30px 32px 0;box-sizing:border-box}
+.oslide{min-width:100%;display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 32px 0;box-sizing:border-box}
 .oslide h2{margin:40px 0 0;font-size:22px;font-weight:700;line-height:30px}
 .oslide p{margin:10px 0 0;font-size:16px;font-weight:500;line-height:24px;max-width:310px}
 .obot{flex:none;display:flex;flex-direction:column;align-items:center;gap:22px;padding:12px 16px calc(var(--sab) + 14px)}
@@ -202,3 +202,19 @@
 .wiz.in .wcopy,.wiz.in .wvis,.wiz.in .wd{transform:none;transition-timing-function:var(--e-enter)}
 .wiz.in .wclose{translate:0 0;transition-timing-function:var(--e-move),var(--e-enter)}
 .wiz:not(.in) .wcta{transform:translateY(105%)}
+
+/* Kyle (Dec 20): on the Lists and League slides the card's top rises above and outside the circle.
+   The clip shows the circle plus everything above its middle, so only the bottom is cut by the circle. */
+.ocirc.pop{overflow:visible;-webkit-mask-image:none;background:none;--cw:min(295px,72vw)}
+.ocirc.pop::before{content:"";position:absolute;inset:0;border-radius:50%;background:#03122F}
+.occlip{position:absolute;left:0;right:0;bottom:0;top:-60px;
+  -webkit-mask-image:radial-gradient(circle calc(var(--cw) / 2) at 50% calc(60px + var(--cw) / 2),#000 99.5%,transparent 100%),linear-gradient(#000 calc(60px + var(--cw) / 2),transparent 0);
+  mask-image:radial-gradient(circle calc(var(--cw) / 2) at 50% calc(60px + var(--cw) / 2),#000 99.5%,transparent 100%),linear-gradient(#000 calc(60px + var(--cw) / 2),transparent 0)}
+.ocirc.pop .olist{top:28px;left:14%;right:14%;bottom:-6%;border-radius:12px 12px 0 0;box-shadow:0 -6px 20px #0003}
+
+/* Kyle (Dec 20): no dark gaps or lines between the stats in the tip rows: solid white rows with light dividers */
+.wmain{gap:0;background:#fff}
+.wmain .twho{margin-left:0}
+.wmain .wc{box-shadow:inset 1px 0 #EBEEEF}
+.wband>.wrow+.wslide,.wband>.wslide+.wrow,.tierdemo .tdn .wrow{box-shadow:inset 0 1px #EBEEEF}
+.wslide .wrow.pull .wmain{box-shadow:-8px 0 16px #0004}

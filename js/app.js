@@ -734,7 +734,7 @@ function holdLift(e, table, onDrop) {
     try { el.setPointerCapture(st.id); } catch (_) {}
     haptic();
     H = el.offsetHeight; top0 = el.offsetTop; sc0 = table.scrollTop;
-    items = [...table.querySelectorAll('[data-k]')].map(r => ({ el: r, k: +r.dataset.k, mid: r.offsetTop + r.offsetHeight / 2 })).sort((a, b) => a.k - b.k);
+    items = [...table.querySelectorAll(':scope > [data-k]')].map(r => ({ el: r, k: +r.dataset.k, mid: r.offsetTop + r.offsetHeight / 2 })).sort((a, b) => a.k - b.k);
     items.forEach(r => { if (r.el !== el) r.el.style.transition = `transform var(--m-fast) var(--e-move)`; });
     el.classList.add('lifting'); el.style.transition = 'none';
     raf = requestAnimationFrame(edge);
@@ -1584,9 +1584,9 @@ function Find({ s, set, ui }) {
   const row = (id, removable) => {
     const p = BY_ID[id];
     return html`<div class="srow" key=${id}>
-      <span class="kcol">${S.inList(s, 'keepers', id) && html`<${KeeperLock} s=${s} id=${id} />`}</span>
+      <span class="kcol frk">${S.overallRank(s, id) || '–'}</span>
       <button class="srowmain" onClick=${() => ui.push({ type: 'player', id })}><${Thumb} p=${p} size=${60} />
-        <span class="who"><b><span class="nmt">${p.first[0]}. ${p.last}</span><${Marks} s=${s} id=${id} nokeep /></b><${Meta} p=${p} sep="dash" /></span>
+        <span class="who"><b><span class="nmt">${p.first[0]}. ${p.last}</span><${Marks} s=${s} id=${id} /></b><${Meta} p=${p} sep="dash" /></span>
         ${stats && FIND_KEYS(p.group).map(k => html`<span class="cv">${p.s[k] ?? '–'}</span>`)}</button>
       ${removable ? html`<button class="ibtn sm mute" aria-label="Remove from recent" onClick=${() => set(S.update(s, x => { x.recent = x.recent.filter(r => r !== id); }))}><${Icon} n="x" s=${24} /></button>`
         : html`<button class="selc" aria-label="Select" aria-pressed=${sel.includes(id)} onClick=${() => tog(id)}><${Icon} n=${sel.includes(id) ? 'selected' : 'ring'} s=${32} /></button>`}
@@ -1597,7 +1597,7 @@ function Find({ s, set, ui }) {
   const block = (title, ids, removable) => {
     if (!stats) return html`<h3 class="sect">${title}</h3>${ids.map(id => row(id, removable))}`;
     const gs = ['hitters', 'pitchers'].map(g => [g, ids.filter(id => BY_ID[id].group === g)]).filter(([, a]) => a.length);
-    return gs.map(([g, a]) => html`<div class="srow fhead" key=${title + g}><span class="kcol"></span>
+    return gs.map(([g, a]) => html`<div class="srow fhead" key=${title + g}><span class="kcol frk"></span>
       <div class="srowmain"><span class="who">${title}${gs.length > 1 ? ` · ${S.boardLabel(g)}` : ''}</span>${FIND_KEYS(g).map(k => html`<span class="cv">${statLabel(g, k)}</span>`)}</div><span class="trail"></span></div>
       ${a.map(id => row(id, removable))}`);
   };
@@ -2214,7 +2214,7 @@ function Results({ s, set, ui, group, sess, before, from, onAgain, onUndo }) {
 
 // ---------------------------------------------------------------- shell
 
-const TABS = [['rankings', 'Rankings', 'rankings'], ['lists', 'List', 'list'], ['compare', 'Compare', 'compare'], ['find', 'Find', 'find'], ['profile', 'Profile', 'profile']];
+const TABS = [['rankings', 'Rankings', 'rankings'], ['lists', 'Lists', 'list'], ['compare', 'Compare', 'compare'], ['find', 'Find', 'find'], ['profile', 'Profile', 'profile']];
 
 function App({ boot }) {
   const [s, setS] = useState(boot);

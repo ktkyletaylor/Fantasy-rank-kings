@@ -91,19 +91,19 @@ function OnbCompare({ s }) {
 }
 function OnbLists({ s }) {
   const ls = s.lists.filter(l => l.id !== 'compare').slice(0, 5);
-  return html`<div class="ocirc olists"><div class="olist">
+  return html`<div class="ocirc olists pop"><div class="occlip"><div class="olist">
     <div class="ohd">Lists</div>
     ${ls.map((l, i) => html`<div class="lrw" style=${`--i:${i}`}><span class="li" style=${`color:${l.color}`}><${Icon} n=${l.icon} s=${22} /></span><span>${l.name}</span><em>${l.players.length}</em></div>`)}
-  </div></div>`;
+  </div></div></div>`;
 }
 function OnbLeague({ s }) {
   const teams = s.keeperTeams || [];
   const mine = teams.find(t => /brody/i.test(t.name)) || teams[0];
   const ids = mine ? S.teamKeepers(s, mine.id).slice(0, 4) : (S.listById(s, 'keepers')?.players || []).slice(0, 4);
-  return html`<div class="ocirc oleague"><div class="olist">
+  return html`<div class="ocirc oleague pop"><div class="occlip"><div class="olist">
     <div class="ohd sm">${mine ? mine.name : 'My Team'}<small>${ids.length} keepers</small></div>
     ${ids.map((id, i) => { const p = BY_ID[id]; return p && html`<div class="lrw" style=${`--i:${i}`}><span class="li lock"><${Icon} n="lock" s=${18} /></span><span>${p.first} ${p.last}<small>${meta(p)}</small></span></div>`; })}
-  </div></div>`;
+  </div></div></div>`;
 }
 const OnbCrown = () => html`<div class="ocirc ocrown"><span class="cr"><${Icon} n="crown" s=${120} /></span><i class="sp1"></i><i class="sp2"></i><i class="sp3"></i></div>`;
 
