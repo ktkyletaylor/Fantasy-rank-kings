@@ -491,7 +491,7 @@ function Sheet({ onClose, dark, blue, title, children, full, cls, expand }) {
     let y0 = null, x0 = 0, t0 = 0, d = 0, live = false;
     const scrolledDown = target => { for (let n = target; n && n !== el; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
     const start = e => {
-      if (e.touches.length !== 1 || e.target.closest('input:not([type=checkbox]),textarea,.grip') || scrolledDown(e.target)) { y0 = null; return; }
+      if (e.touches.length !== 1 || e.target.closest('input:not([type=checkbox]),textarea,.grip,.pwheel') || scrolledDown(e.target)) { y0 = null; return; }
       y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = e.timeStamp; d = 0; live = false;
     };
     const move = e => {
@@ -2153,6 +2153,26 @@ function KeeperSheet({ s, set, ui, ids, onClose }) {
   </${Sheet}>`;
 }
 
+// Kyle (Dec 20): one Profile link opens everything for previewing the app's flows: account, onboarding, tips, ads.
+function Previews({ s, set, ui }) {
+  return html`<div class="screen">
+    <div class="pcnav"><button class="iback" aria-label="Back" onClick=${ui.pop}><${Icon} n="chevl" s=${32} /></button><b>App previews</b><span style="width:32px"></span></div>
+    <div class="scroll body">
+      <p class="hint left">Try the flows a new player would see. Nothing here changes your rankings.</p>
+      <h3 class="sect">Account</h3>
+      <${AccountRows} ui=${ui} />
+      <h3 class="sect">Getting started</h3>
+      <div class="card flush"><button class="lrow" onClick=${() => ui.onboard()}>
+        <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="play" s=${17} /></span><b>Replay onboarding</b><span class="cnt">New user tour</span><${Icon} n="chevr" s=${24} cls="mute" /></button>
+        ${TIPS.map(([id, l, d, ic]) => html`<button class="lrow" key=${id} onClick=${() => ui.tip(id)}>
+          <span class="lbadge" style="--lc:#2172D1;--sz:28px"><${Icon} n=${ic} s=${17} /></span><b>${l} tips</b><span class="cnt">${d}</span><${Icon} n="chevr" s=${24} cls="mute" /></button>`)}</div>
+      <h3 class="sect">Ads preview</h3>
+      <div class="card flush"><div class="adpref"><span><b>Show sample ads</b><small>Made-up sponsors, to preview an ad-supported version</small></span>
+        <button role="switch" aria-checked=${!!s.ads} aria-label="Show sample ads" class=${cx('switch', s.ads && 'on')} onClick=${() => set(S.update(s, x => { x.ads = !s.ads; }))}><i></i></button></div></div>
+    </div>
+  </div>`;
+}
+
 function KeeperTeams({ s, set, ui }) {
   const [name, setName] = useState('');
   const teams = s.keeperTeams || [];
@@ -2210,19 +2230,12 @@ function Profile({ s, set, ui }) {
       <div class="seg">${['Roto', 'H2H Categories', 'Points', 'Auction'].map(f => html`<button class=${cx(s.format === f && 'on')} onClick=${() => set(S.update(s, x => { x.format = f; }))}>${f === 'H2H Categories' ? 'H2H' : f}</button>`)}</div>
       <h3 class="sect">Appearance</h3>
       <div class="seg">${[['day', 'Day', 'sun'], ['night', 'Night', 'moon']].map(([k, l, i]) => html`<button class=${cx(s.theme === k && 'on')} onClick=${() => set(S.update(s, x => { x.theme = k; }))}><${Icon} n=${i} s=${16} />${l}</button>`)}</div>
-      <h3 class="sect">Ads preview</h3>
-      <div class="card flush"><div class="adpref"><span><b>Show sample ads</b><small>Made-up sponsors, to preview an ad-supported version</small></span>
-        <button role="switch" aria-checked=${!!s.ads} aria-label="Show sample ads" class=${cx('switch', s.ads && 'on')} onClick=${() => set(S.update(s, x => { x.ads = !s.ads; }))}><i></i></button></div></div>
       <h3 class="sect">League</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'keepteams', k: 'keepteams' })}>
         <span class="lbadge" style="--lc:#6B767A;--sz:28px"><${Icon} n="lock" s=${17} /></span><b>Keeper teams</b><span class="cnt">${(s.keeperTeams || []).length} ${(s.keeperTeams || []).length === 1 ? 'team' : 'teams'}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
-      <h3 class="sect">Account</h3>
-      <${AccountRows} ui=${ui} />
-      <h3 class="sect">Getting started</h3>
-      <div class="card flush"><button class="lrow" onClick=${() => ui.onboard()}>
-        <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="play" s=${17} /></span><b>Replay onboarding</b><span class="cnt">New user tour</span><${Icon} n="chevr" s=${24} cls="mute" /></button>
-        ${TIPS.map(([id, l, d, ic]) => html`<button class="lrow" key=${id} onClick=${() => ui.tip(id)}>
-          <span class="lbadge" style="--lc:#2172D1;--sz:28px"><${Icon} n=${ic} s=${17} /></span><b>${l} tips</b><span class="cnt">${d}</span><${Icon} n="chevr" s=${24} cls="mute" /></button>`)}</div>
+      <h3 class="sect">App previews</h3>
+      <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'previews', k: 'previews' })}>
+        <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="play" s=${17} /></span><b>Preview the app</b><span class="cnt">Onboarding, sign-up, tips, ads</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
       <h3 class="sect">Motion</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'motion', k: 'motion' })}>
         <span class="lbadge" style="--lc:#111B30;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Motion controller</b><span class="cnt">Ease and timing</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
@@ -2721,6 +2734,7 @@ function App({ boot }) {
         ${v.type === 'duel' && html`<${Duel} ...${props} group=${v.group} ids=${v.ids} from=${v.from} />`}
         ${v.type === 'motion' && html`<${MotionLab} ...${props} />`}
         ${v.type === 'keepteams' && html`<${KeeperTeams} ...${props} />`}
+        ${v.type === 'previews' && html`<${Previews} ...${props} />`}
       </div>`)}
     </div>
     <${AdBanner} show=${adsUp} ui=${ui} />

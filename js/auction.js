@@ -46,6 +46,14 @@ const W = 72, PUSH = 34;   // cell width, and how far the neighbours step aside 
 function PriceWheel({ value, was, onPick }) {
   const ref = useRef(null), cur = useRef(value);
   const vals = []; for (let v = PRICE_MIN; v <= PRICE_MAX; v++) vals.push(v);
+  const raf = useRef(0);
+  // Once the wheel has come to rest, make sure it rests on a whole dollar (snapping alone can stop a hair off).
+  const idle = useRef(0);
+  const settle = () => { const el = ref.current; if (!el) return; const x = (cur.current - PRICE_MIN) * W; if (Math.abs(el.scrollLeft - x) > 0.5) el.scrollTo({ left: x, behavior: 'smooth' }); };
+  const onScroll = () => {
+    if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; paint(); });
+    clearTimeout(idle.current); idle.current = setTimeout(settle, 180);
+  };
   const paint = () => {
     const el = ref.current; if (!el) return;
     const c = el.scrollLeft / W;
@@ -59,12 +67,21 @@ function PriceWheel({ value, was, onPick }) {
   };
   useLayoutEffect(() => { const el = ref.current; el.scrollLeft = (value - PRICE_MIN) * W; paint(); }, []);
   const go = v => { const el = ref.current; v = Math.max(PRICE_MIN, Math.min(PRICE_MAX, v)); el.scrollTo({ left: (v - PRICE_MIN) * W, behavior: 'smooth' }); };
-  // Mouse wheels scroll up/down: turn that into sideways steps on desktop.
-  const wheel = e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); ref.current.scrollLeft += e.deltaY; } };
+  // Mouse wheels scroll up/down: one notch = one dollar, glided with scrollTo (writing scrollLeft directly fought
+  // scroll snapping and made the wheel jitter, Kyle Dec 20). Sideways trackpad swipes stay native.
+  const acc = useRef({ sum: 0, t: 0, to: null });
+  const wheel = e => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    const a = acc.current; if (e.timeStamp - a.t > 200) a.sum = 0; a.t = e.timeStamp; a.sum += e.deltaY;
+    const steps = Math.trunc(a.sum / 40); if (!steps) return; a.sum -= steps * 40;
+    a.to = Math.max(PRICE_MIN, Math.min(PRICE_MAX, (e.timeStamp - (a.last || 0) < 300 && a.to != null ? a.to : cur.current) + steps)); a.last = e.timeStamp;
+    go(a.to);
+  };
   const key = e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); go(cur.current - 1); } if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); go(cur.current + 1); } };
-  return html`<div class="pwheel" ref=${ref} onScroll=${paint} onWheel=${wheel} onKeyDown=${key} tabindex="0" role="slider"
+  return html`<div class="pwheel" ref=${ref} onScroll=${onScroll} onWheel=${wheel} onKeyDown=${key} tabindex="0" role="slider"
       aria-label="Auction value" aria-valuemin=${PRICE_MIN} aria-valuemax=${PRICE_MAX} aria-valuenow=${value} aria-valuetext=${'$' + value}>
-    ${vals.map(v => html`<button class="pwn" key=${v} tabindex="-1" onClick=${() => go(v)}>${v === was && html`<i class="pwdot" aria-hidden="true"></i>`}<sup>$</sup>${v}</button>`)}
+    ${vals.map(v => html`<button class="pwn" key=${v} tabindex="-1" onClick=${() => go(v)}>${v === was && html`<i class="pwdot" aria-hidden="true"></i>`}<span class="pwv"><sup>$</sup>${v}</span></button>`)}
   </div>`;
 }
 
