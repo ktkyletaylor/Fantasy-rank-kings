@@ -1393,3 +1393,8 @@ a.xrow{color:inherit;text-decoration:none}
 .app{--tabgap:var(--sab);--tabspace:calc(64px + var(--sab))}
 .app.adsup{--tabspace:calc(64px + var(--sab) + 8px + 64px)}
 .tabbar{left:0;right:0;bottom:0;height:calc(64px + var(--sab));padding:0 4px var(--sab);border-radius:0;box-shadow:none}
+/* Ranks bar tightened back up (Kyle, Dec 20): shorter bar, label tight to the number, ADP cell same height as the rest */
+.ranksbar{height:54px}
+.ranksbar>div,.ranksbar .rbadp{gap:1px}
+.ranksbar .rbadp small{height:14px;line-height:14px}
+.ranksbar .rbadp small .ic{margin:-2px 0}

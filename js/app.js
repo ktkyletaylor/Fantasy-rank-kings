@@ -667,7 +667,8 @@ function usePullDown(ref, onPull, enabled = true) {
       if (y0 == null) return; y0 = null;
       const fire = live && armed;
       settle();
-      if (fire) onPullRef.current();
+      // Kyle (Dec 20): open the sheet once the list has eased back, so it slides in at the same pace as a tap on the title.
+      if (fire) setTimeout(() => requestAnimationFrame(() => onPullRef.current()), ms('fast'));
     };
     el.addEventListener('scroll', onScroll, { passive: true });
     el.addEventListener('touchstart', start, { passive: true });
