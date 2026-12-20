@@ -1,4 +1,4 @@
-import { html, render, useState, useEffect, useRef, useMemo } from './vendor/preact-htm.js';
+import { html, render, useState, useEffect, useLayoutEffect, useRef, useMemo } from './vendor/preact-htm.js';
 import { Icon, Silhouette, TinyLock, TinyNote, TinyTarget, TinyAvoid } from './icons.js';
 
 // Player photos are hidden in ranking/list rows for now (Kyle, Dec 18); the
@@ -1281,6 +1281,10 @@ function AdpSheet({ s, ui, id, onClose }) {
   </${Sheet}>`;
 }
 
+// Magic move between the player card and its peeks: the parts that match (rank, name, team line, photo).
+const MM_PEEK = ['.pcrk', '.who b', '.who .meta', '.thumb'];
+const MM_CARD = ['.pcrkt', '.pcid h2', '.pcid .meta', '.pcphoto .thumb'];
+const mmRects = (root, sels) => sels.map(q => { const n = root.querySelector(q); return n ? n.getBoundingClientRect() : null; });
 function PlayerCard({ s, set, ui, id: id0, seq }) {
   // Kyle (Dec 19): opened from a ranking or list, the cards above and below peek out; tap one to move to that player.
   const [id, setId] = useState(id0);
@@ -1337,20 +1341,73 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
   const order = seq === 'board' ? S.boardIds(s, board) : seq && seq.list ? (S.listById(s, seq.list) || { players: [] }).players : seq;
   const at = order ? order.indexOf(id) : -1;
   const prevId = at > 0 ? order[at - 1] : null, nextId = at >= 0 && at < order.length - 1 ? order[at + 1] : null;
-  // Kyle (Dec 19): tapping a peek grows that small card into the big one in place (no slide off, no refresh), then the
-  // new neighbours slide in behind it.
-  const growing = useRef(false);
+  // Kyle (Dec 20): tapping the player above or below is a magic move. Nothing is swapped out: the tapped peek grows into
+  // the card, the card shrinks into the peek slot on the other side (its rank, name, team and photo glide to their new
+  // places), the far peek slides off and a new one slides in. Smooth, not fast.
+  const pend = useRef(null), busy = useRef(false);
   const go = (x, dir, el) => {
     const card = cardRef.current;
-    if (!el || !card || growing.current) { setSwap(dir); setId(x); return; }
-    growing.current = true;
-    const lay = el.parentElement.getBoundingClientRect(), r = card.getBoundingClientRect(), p = el.getBoundingClientRect();
-    Object.assign(el.style, { top: (p.top - lay.top) + 'px', bottom: 'auto', height: p.height + 'px', animation: 'none' });
-    el.getBoundingClientRect();
-    el.classList.add('growing');
-    Object.assign(el.style, { top: (r.top - lay.top) + 'px', height: r.height + 'px' });
-    setTimeout(() => { growing.current = false; setSwap(null); setId(x); }, ms('base'));
+    if (busy.current) return;
+    if (!el || !card || matchMedia('(prefers-reduced-motion: reduce)').matches) { setId(x); return; }
+    busy.current = true;
+    const layer = card.parentElement, lr = layer.getBoundingClientRect();
+    const other = layer.querySelector(`:scope > .pcpeek.${dir === 'up' ? 'down' : 'up'}`);
+    const mk = n => { const r = n.getBoundingClientRect(), c = n.cloneNode(true); c.classList.add('mmclone');
+      Object.assign(c.style, { position: 'absolute', top: (r.top - lr.top) + 'px', left: (r.left - lr.left) + 'px', width: r.width + 'px', height: r.height + 'px', right: 'auto', bottom: 'auto', margin: '0', animation: 'none', transition: 'none', transform: 'none', pointerEvents: 'none', zIndex: '3' });
+      c.removeAttribute('inert'); layer.appendChild(c); return c; };
+    const sc = card.querySelector('.scroll.body'), cardR = card.getBoundingClientRect();
+    const cardClone = mk(card), cs = cardClone.querySelector('.scroll.body'); if (cs && sc) cs.scrollTop = sc.scrollTop;
+    pend.current = { dir, cardClone, cardR, peekR: el.getBoundingClientRect(), peekParts: mmRects(el, MM_PEEK),
+      other: other ? mk(other) : null, otherR: other && other.getBoundingClientRect(), lr };
+    setId(x);
   };
+  useLayoutEffect(() => {
+    const P = pend.current; if (!P) return; pend.current = null;
+    const card = cardRef.current, layer = card.parentElement;
+    const D = ms('slow') + 140, E = cb(motion().move), T = `transform ${D}ms ${E}, clip-path ${D}ms ${E}`;
+    const R = card.getBoundingClientRect();
+    const slot = layer.querySelector(`:scope > .pcpeek.${P.dir === 'up' ? 'down' : 'up'}:not(.mmclone)`);
+    const far = layer.querySelector(`:scope > .pcpeek.${P.dir}:not(.mmclone)`);
+    const moved = [];   // [element, start transform, end transform]
+    // 1. the new card grows out of the tapped peek
+    const dy = P.peekR.top - R.top, kids = MM_CARD.map(q => card.querySelector(q)), now = kids.map(n => n && n.getBoundingClientRect());
+    card.style.clipPath = `inset(0 0 ${Math.max(0, R.height - P.peekR.height)}px 0 round 14px)`;
+    moved.push([card, `translateY(${dy}px)`, 'none']);
+    kids.forEach((n, i) => { const o = P.peekParts[i], m = now[i]; if (!n || !o || !m || !m.height) return;
+      const k = i === 3 ? Math.min(o.width / m.width, o.height / m.height) : o.height / m.height;
+      moved.push([n, `translate(${o.left - m.left}px, ${o.top - m.top - dy}px) scale(${k})`, 'none']); });
+    // 2. the old card shrinks into the peek slot on the other side
+    const C = P.cardClone;
+    if (slot) {
+      slot.style.animation = 'none'; slot.style.visibility = 'hidden';
+      const S = slot.getBoundingClientRect(), dyc = S.top - P.cardR.top, sp = mmRects(slot, MM_PEEK);
+      C.style.clipPath = 'inset(0 0 0 0 round 14px)';
+      moved.push([C, 'none', `translateY(${dyc}px)`]);
+      C._clip = `inset(0 0 ${Math.max(0, P.cardR.height - S.height)}px 0 round 14px)`;
+      MM_CARD.forEach((q, i) => { const n = C.querySelector(q), o = n && n.getBoundingClientRect(), t = sp[i]; if (!n || !o || !t || !o.height) return;
+        const k = i === 3 ? Math.min(t.width / o.width, t.height / o.height) : t.height / o.height;
+        moved.push([n, 'none', `translate(${t.left - o.left}px, ${t.top - o.top - dyc}px) scale(${k})`]); });
+    }
+    // 3. the far peek slides off its edge; the new far peek slides in at the same pace
+    if (P.other) moved.push([P.other, 'none', P.dir === 'down' ? `translateY(${-(P.otherR.bottom - P.lr.top) - 12}px)` : `translateY(${P.lr.bottom - P.otherR.top + 12}px)`]);
+    if (far) { far.style.animationDuration = D + 'ms'; far.style.animationTimingFunction = E; }
+    moved.forEach(([n, a]) => { n.style.transition = 'none'; n.style.transformOrigin = '0 0'; n.style.transform = a; });
+    card.style.transformOrigin = '';
+    card.getBoundingClientRect();
+    requestAnimationFrame(() => {
+      moved.forEach(([n, , b]) => { n.style.transition = T; n.style.transform = b; });
+      card.style.clipPath = 'inset(0 0 0px 0 round 14px)';
+      if (C._clip) C.style.clipPath = C._clip;
+    });
+    const done = () => {
+      C.remove(); P.other && P.other.remove();
+      if (slot) { slot.style.visibility = ''; }
+      moved.forEach(([n]) => { if (n.isConnected) { n.style.transition = ''; n.style.transform = ''; n.style.transformOrigin = ''; } });
+      card.style.clipPath = ''; busy.current = false;
+    };
+    const tm = setTimeout(done, D + 60);
+    return () => { clearTimeout(tm); done(); };
+  }, [id]);
   const peek = (x, dir) => { const q = BY_ID[x]; return html`<button class=${cx('pcpeek', dir, full && 'hid')} key=${'peek-' + dir + x} inert=${full} aria-hidden=${full} aria-label=${`Show ${nm(q)}`} onClick=${e => go(x, dir, e.currentTarget)}>
     <span class="pcrk">${S.boardRank(s, S.boardIds(s, board).includes(x) ? board : 'overall', x)}</span><span class="who"><b>${nm(q)}</b><small class="meta">${q.team}<i class="sp"></i>${posLabel(q)}</small></span>
     <${Thumb} p=${q} size=${66} /></button>`; };
