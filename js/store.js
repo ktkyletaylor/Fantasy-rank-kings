@@ -29,7 +29,8 @@ export function load() {
       // Check raw, not s: the fresh base already carries the flag.
       if ((raw.leagueImport || 0) < LEAGUE_IMPORT) { const m = importLeague(s); save(m); return m; }
       // Kyle (Dec 20): Scouting Report replaced Classic as the default tier names. Once, rename preset-named tiers to it.
-      if (!raw.tierNames2) { const m = (s.tierSys || {})[s.sport] && s.tierSys[s.sport] !== 'classic' ? copy(s) : setTierSystem(s, 'scouting'); m.tierNames2 = 1; save(m); return m; }
+      // Kyle (Dec 20, "Update our tier names"): re-apply the Scouting Report ladder to every saved board once.
+      if (!raw.tierNames3) { const m = setTierSystem(s, 'scouting'); m.tierNames2 = m.tierNames3 = 1; save(m); return m; }
       return s;
     }
   } catch (e) { /* storage unavailable: start fresh */ }
@@ -165,7 +166,17 @@ export function setTiers(s0, board, tiers) {
 // when picked, renames the tiers that still have a preset name. Names you typed yourself are never touched.
 export const tierSystems = s => TIER_SYSTEMS[s.sport] || TIER_SYSTEMS.baseball;
 export const tierSystem = s => { const all = tierSystems(s), id = (s.tierSys || {})[s.sport]; return all.find(x => x.id === id) || all[0]; };
-export const presetName = (sys, i, total) => sys.num ? `Tier ${i + 1}` : ((sys.three && total <= 3 ? sys.three : sys.names)[i] || `Tier ${i + 1}`);
+// Kyle (Dec 20): named systems with in-between names (Scouting Report) fill a board of any size from one ladder:
+// 3 = the short set, 4 = drop the 4th level, 5 = the five levels, 6+ = in-between names slot in under their level
+// in the order Super Stars, Rising Stars, Solid Contributors, Sleepers, Deep Cuts; past that, Tier N.
+export function tierLadder(sys, total) {
+  if (sys.three && total <= 3) return sys.three;
+  if (!sys.under || total === sys.names.length) return sys.names;
+  if (total < sys.names.length) return sys.names.filter((_, i) => i !== 3);
+  const extra = Object.values(sys.under).slice(0, total - sys.names.length);
+  return sys.names.flatMap(n => sys.under[n] && extra.includes(sys.under[n]) ? [n, sys.under[n]] : [n]);
+}
+export const presetName = (sys, i, total) => sys.num ? `Tier ${i + 1}` : (tierLadder(sys, total)[i] || `Tier ${i + 1}`);
 const isPreset = (s, name) => /^Tier \d+$/.test(name) || /^(Fringe|Lower) /.test(name) || tierSystems(s).some(x => (x.names && x.names.includes(name)) || x.top === name || (x.under && Object.values(x.under).includes(name)));
 // Numbered names go by order, so they re-flow when a tier is added, moved or removed. Named systems keep their
 // names; a tier slipped in between gets a name built from the one above it (see suggestTier in app.js).

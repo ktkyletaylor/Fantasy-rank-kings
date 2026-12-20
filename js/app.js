@@ -392,7 +392,10 @@ function StatCells({ s, p, c }) {
 // One player row (Figma "Player List Full"): rank, photo, name, then stats that
 // scroll sideways. Pull the name area to the right for Avoid / Target / Add.
 // Kyle (Dec 19): on position rank, the player's primary position sits under the number.
-const rkCell = (n, pos) => pos ? html`<span class="rkn">${n}</span><small class="rkp">${pos}</small>` : n;
+// Kyle (Dec 20): in position-rank mode, tapping the position under the rank cycles through the player's positions.
+const rkCell = (n, pos, cyc) => pos ? html`<span class="rkn">${n}</span><small class=${cx('rkp', cyc && 'cyc')} onClick=${cyc ? e => { e.stopPropagation(); cyc(); } : null}>${pos}</small>` : n;
+const posPick = (s, id) => { const ps = BY_ID[id].pos, k = s.posPick && s.posPick[id]; return ps.includes(k) ? k : ps[0]; };
+const posCycler = (s, set, id) => BY_ID[id].pos.length > 1 ? () => set(S.update(s, x => { const ps = BY_ID[id].pos; x.posPick = { ...(x.posPick || {}), [id]: ps[(ps.indexOf(posPick(x, id)) + 1) % ps.length] }; })) : null;
 
 // Kyle (Dec 19): swipe the Photo view stat sideways to step through the stats one by one.
 let ONEDIR = 0, ONET = 0;   // slide direction only right after a swipe, so rows never slide in on first paint
@@ -916,7 +919,7 @@ function Rankings({ s, set, ui }) {
   const brm = s.boardRankMode === 'pos' ? 'pos' : 'overall';
   const nextBrm = () => set(S.update(s, x => { x.boardRankMode = brm === 'pos' ? 'overall' : 'pos'; }));
   const isPosBoard = !['overall', 'hitters', 'pitchers'].includes(board);
-  const boardRankOf = id => brm === 'pos' ? S.boardRank(s, isPosBoard ? board : BY_ID[id].pos[0], id) : S.overallRank(s, id);
+  const boardRankOf = id => brm === 'pos' ? S.boardRank(s, isPosBoard ? board : posPick(s, id), id) : S.overallRank(s, id);
   usePullDown(tableRef, () => ui.sheet({ type: 'boards' }), !edit);
   const [seam, setSeam] = useTierSpread(tableRef, !edit && !S.activeFilterChips(s.filters).length && !sort);
   const [fresh, setFresh] = useState(null);
@@ -1064,7 +1067,7 @@ function Rankings({ s, set, ui }) {
               <button class="ibtn sm" aria-label="Delete tier" onClick=${() => dropTier(it.key)}><${Icon} n="trash" s=${18} /></button>${ro.handle(k)}`
               : html`<span>${it.name}</span>`}
           </div>`
-        : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} s=${s} id=${it.id} rank=${rkCell(boardRankOf(it.id), brm === 'pos' && (isPosBoard ? board : BY_ID[it.id].pos[0]))} c=${edit || photo ? null : c}
+        : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} s=${s} id=${it.id} rank=${rkCell(boardRankOf(it.id), brm === 'pos' && (isPosBoard ? board : posPick(s, it.id)), brm === 'pos' && !isPosBoard && !edit && posCycler(s, set, it.id))} c=${edit || photo ? null : c}
             photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], key: k, lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: null }; })()}
             onOne=${photo && (dir => cycleOne(BY_ID[it.id].group, dir))}
             rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit || filtered) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = it.key; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
@@ -1353,6 +1356,12 @@ const photoCx = th => { const r = th.getBoundingClientRect(), im = th.querySelec
   return { r, cx: r.width - cw / 2 }; };
 
 // Kyle (Dec 20): tap a stat on the player card to see what it means.
+// Player card stat grid, five per row. Row 1 = the 5x5 roto categories; each row below keeps its stats under the
+// category they relate to. Hitters: rates/alternates, hit types, volume and discipline. Pitchers: alternates/ratios, workload, allowed.
+const CARD_STAT_ORDER = {
+  hitters: ['r', 'hr', 'rbi', 'sb', 'avg', 'obp', 'slg', 'ops', 'nsb', 'wrc', 'h', 'b2', 'b3', 'xbh', 'tb', 'g', 'pa', 'bb', 'so'],
+  pitchers: ['w', 'sv', 'k', 'era', 'whip', 'qs', 'svh', 'k9', 'kbb', 'bb9', 'g', 'gs', 'ip', 'l', 'hld', 'bb', 'hra']
+};
 const STAT_INFO = {
   'hitters.age': 'Age on Opening Day', 'hitters.g': 'Games played', 'hitters.pa': 'Plate appearances', 'hitters.r': 'Runs scored',
   'hitters.h': 'Hits', 'hitters.hr': 'Home runs', 'hitters.rbi': 'Runs batted in', 'hitters.sb': 'Stolen bases',
@@ -1456,10 +1465,10 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
       <div class="ptabs">${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => setTab(t)}>${t === 'News' && news && hasHot(news.items) && html`<i class="ndot"></i>`}${t}</button>`)}</div>
       ${tab === 'Stats' && html`<div class="sdrop"><label><b>2026</b><select class="ovl" aria-label="Season"><option>2026</option></select><${Icon} n="down" s=${24} /></label>
           <label><b>Season</b><select class="ovl" aria-label="Splits"><option>Season</option></select><${Icon} n="down" s=${24} /></label></div>
-        <div class="sgrid">${(() => {   // Kyle (Dec 19): first row = the traditional 5x5 roto categories
+        <div class="sgrid">${(() => {   // Kyle (Dec 20): like stats together, rows line up under the 5x5 column they relate to; no Age (it's in the header)
           cardLead = s.highlight !== false ? leadersOf(S.boardIds(s, 'overall'), { sections: [{ group: p.group, keys: g.stats.map(x => x[1]) }] }) : null;
-          const five = p.group === 'pitchers' ? ['era', 'whip', 'w', 'sv', 'k'] : ['avg', 'r', 'hr', 'rbi', 'sb'];
-          return [...five.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !five.includes(x[1]))];
+          const ord = CARD_STAT_ORDER[p.group] || [];
+          return [...ord.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !ord.includes(x[1]) && x[1] !== 'age')];
         })().map(([l, k]) => { const L = cardLead && cardLead[p.group], lead = L && L[k] != null && parseFloat(p.s[k]) === L[k];   // Kyle (Dec 20): same leader highlight as the boards
           const info = STAT_INFO[p.group + '.' + k];
           return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${info ? () => ui.toast(`${l} · ${info}`) : null}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${p.s[k]}</em>` : p.s[k] ?? '–'}</b><small>${l}</small></div>`; })}</div>
@@ -1546,8 +1555,9 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
       if (name && meta) {
         const nH = name.h * sN;
         const nameT = above ? box - 10 - meta.h - 2 - nH : 12, metaT = above ? box - 10 - meta.h : 12 + nH + 2;
-        tgt[1] = [52, nameT, sN]; tgt[2] = [52, metaT, 1];
-        if (rk) tgt[0] = [16 + (24 - rk.w) / 2, above ? box - 18 - rk.h : nameT + (nH - rk.h) / 2, 1];
+        const nx = rk ? Math.max(52, 16 + rk.w * sN + 10) : 52;   // Kyle (Dec 20): rank sits left of the name; 100+ pushes the name over
+        tgt[1] = [nx, nameT, sN]; tgt[2] = [nx, metaT, 1];
+        if (rk) tgt[0] = [16, nameT + (nH - rk.h * sN) / 2, sN];
       }
       if (ph) { const kk = 66 / ph.h; tgt[3] = [Math.min(G.W - ph.w * kk, ph.l + ph.cx * (1 - kk) + 48), above ? box - ph.h * kk : 6, kk]; }   // Kyle (Dec 20): peek photo 48px right of the big photo's centre
       mm.parts.forEach((pt, j) => {
@@ -1773,7 +1783,7 @@ function ListDetail({ s, set, ui, id }) {
     out.sort((a, b) => (b[0].mine ? 1 : 0) - (a[0].mine ? 1 : 0));
     return none.length ? [...out, [{ id: 'none', name: 'No team' }, none]] : out;
   })() : null;
-  const rankOf = (pid, k) => rm[0] === 'overall' ? S.overallRank(s, pid) : rm[0] === 'pos' ? S.boardRank(s, BY_ID[pid].pos[0], pid) : k + 1;
+  const rankOf = (pid, k) => rm[0] === 'overall' ? S.overallRank(s, pid) : rm[0] === 'pos' ? S.boardRank(s, posPick(s, pid), pid) : k + 1;
   return html`<div class="screen">
     <${Header} title=${back}
       right=${html`<${IconBtn} n="filter" label="Filter" active=${S.activeFilterChips(s.filters).length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
@@ -1786,9 +1796,9 @@ function ListDetail({ s, set, ui, id }) {
       ${edit && rounds.length > 0 && html`<div class="rstyle"><span>Round names</span><div class="seg" role="group" aria-label="Round names">${ROUND_STYLES.map(x => html`<button class=${cx(rstyle.id === x.id && 'on')} aria-pressed=${rstyle.id === x.id} onClick=${() => setRoundStyle(x.id)}>${x.label}</button>`)}</div></div>`}
       ${!l.players.length && html`<div class="empty"><${ListBadge} l=${l} size=${54} /><p>No players yet. Add a few, then rank them here or in Compare.</p></div>`}
       ${teamSecs ? teamSecs.map(([t, ids]) => html`<div class="tier kthead" key=${'kt-' + t.id}><span>${t.name}</span>${t.id !== 'none' && html`<small>${S.teamCounts(s, t.id).reg}/${S.KEEP_LIMIT.reg}${S.teamCounts(s, t.id).na ? ` · NA ${S.teamCounts(s, t.id).na}/${S.KEEP_LIMIT.na}` : ''}</small>`}</div>
-        ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && BY_ID[pid].pos[0])} c=${c}
+        ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${c}
           onOpen=${x => ui.push({ type: 'player', id: x, seq: teamSecs.flatMap(t => t[1]) })} actions=${rowActions(s, set, ui)} />`)}`)
-      : l.players.map((pid, k) => html`${roundsAt(k)}${seamAt(k)}<${PlayerRow} key=${pid} n=${k} s=${s} id=${pid} rank=${edit ? k + 1 : rkCell(rankOf(pid, k), rm[0] === 'pos' && BY_ID[pid].pos[0])} c=${edit ? null : c}
+      : l.players.map((pid, k) => html`${roundsAt(k)}${seamAt(k)}<${PlayerRow} key=${pid} n=${k} s=${s} id=${pid} rank=${edit ? k + 1 : rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${edit ? null : c}
         rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
         onOpen=${edit ? null : x => ui.push({ type: 'player', id: x, seq: { list: l.id } })} actions=${edit ? null : rowActions(s, set, ui)}
         trailing=${edit && html`<button class="ibtn sm danger" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(k)}`} />${(k + 1) % adEvery(s) === 0 && html`<${AdRow} key=${'ad-' + k} show=${!!s.ads && !edit} ui=${ui} seed=${(k + 1) / adEvery(s)} />`}`)}

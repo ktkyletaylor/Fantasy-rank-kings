@@ -1,0 +1,21 @@
+/* Auction mode (Kyle, Dec 20): Figma "10.0 - Player Detail Auction - Set Price Value". */
+.pricesheet{text-align:center;padding-bottom:calc(12px + var(--sab))}
+.pricesheet .pstitle{margin:10px 0 0;font-size:13px;font-weight:700;letter-spacing:.01em}
+.pricesheet .psname{margin:2px 0 0;font-size:13px;font-weight:500;opacity:.75}
+.pwheel{display:flex;margin:6px -23px 0;padding:22px calc(50% - 36px) 10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;outline:none;height:132px;box-sizing:border-box;align-items:center}
+.pwheel::-webkit-scrollbar{display:none}
+.pwn{flex:none;width:72px;scroll-snap-align:center;background:none;border:0;padding:0;color:#fff;font:inherit;font-weight:700;font-size:34px;
+  line-height:1;font-variant-numeric:tabular-nums;position:relative;display:flex;justify-content:center;align-items:flex-start;
+  transform:translateX(var(--dx,0)) scale(calc(1 + 1.55 * var(--c,0)));opacity:calc(.5 + .5 * var(--c,0));will-change:transform;
+  -webkit-tap-highlight-color:transparent}
+.pwn sup{font-size:.42em;margin:.12em .04em 0 0;line-height:1;opacity:var(--c,0);width:calc(.55em * var(--c,0));overflow:hidden;display:inline-block}
+.pwdot{position:absolute;top:-10px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#fff;
+  transform:scale(calc(1 / (1 + 1.55 * var(--c,0))));transform-origin:center}
+.pricesheet .psset{display:block;width:100%;margin:6px 0 0;padding:14px;background:none;border:0;color:#fff;font:inherit;font-size:18px;font-weight:600}
+.pricesheet .psreset{display:block;width:100%;padding:6px;background:none;border:0;color:#fff;font:inherit;font-size:13px;opacity:.7}
+/* Price in the rank column of a board, tap to set it. */
+.rk .pricebtn{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;
+  display:inline-flex;align-items:flex-start;cursor:pointer}
+.rk .pricebtn sup,.pcrkt sup{font-size:.6em;margin-top:.1em}
+.rk .pricebtn.set{color:var(--blue)}

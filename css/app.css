@@ -1398,3 +1398,13 @@ a.xrow{color:inherit;text-decoration:none}
 .ranksbar>div,.ranksbar .rbadp{gap:1px}
 .ranksbar .rbadp small{height:14px;line-height:14px}
 .ranksbar .rbadp small .ic{margin:-2px 0}
+/* Kyle (Dec 20): card rank goes back to the LEFT of the name (room for 100+), and the photo sits further right so the
+   name, team and position get more width. Rank column is as wide as the rank and lines up with the name's first line. */
+.pchead .pcid{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-content:start;padding-right:104px}
+.pchead .pcid>*{grid-column:2}
+.pchead .pcid .pcrkt{grid-column:1;grid-row:1;align-self:start;margin:0;font-size:22px;line-height:29px;min-width:1ch}
+.pchead .pcid>.kchip{justify-self:start}
+.pchead .pcphoto{right:-24px}
+/* position under the rank cycles on tap when the player has more than one position: a bigger tap target */
+.rk .rkp.cyc{cursor:pointer;padding:4px 8px;margin:-4px -8px;-webkit-tap-highlight-color:transparent}
+.rk .rkp.cyc:active{color:var(--blue)}
