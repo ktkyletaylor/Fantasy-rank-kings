@@ -1312,3 +1312,5 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .pushed.card>.pcard.cu>.scroll.body{position:absolute;inset:0;padding-top:22px;padding-bottom:var(--abh,64px)}
 .pushed.card>.pcard.cu>.abar{position:absolute;left:0;right:0;bottom:0;z-index:2}
 .pushed.card>.pcard.cu:not(.main)>.scroll.body{overflow:hidden}
+/* Card stack: no shadows on the main card or the peeks (Kyle, Dec 20) */
+.pushed.card>.pcard,.pushed.card>.pcard.cu,.pushed.card>.pcard.cu:not(.main){box-shadow:none}
