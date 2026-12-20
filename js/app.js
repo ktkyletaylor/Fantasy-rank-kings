@@ -204,12 +204,17 @@ const snapV = (t, vel) => { const room = roomOf(t), v = getV(t); animateV(t, Mat
 const animateV = (t, to) => {
   cancelAnimationFrame(HX.raf);
   const from = getV(t), t0 = performance.now(), D = ms('base'), f = ease('move');
-  const step = now => { const k = Math.min(1, (now - t0) / D), e = f(k); applyV(t, from + (to - from) * e); if (k < 1) HX.raf = requestAnimationFrame(step); };
+  HX.anim = { t, to };
+  const step = now => { const k = Math.min(1, (now - t0) / D), e = f(k); applyV(t, from + (to - from) * e); if (k < 1) HX.raf = requestAnimationFrame(step); else HX.anim = null; };
   HX.raf = requestAnimationFrame(step);
 };
+// Kyle (Dec 20): a jump to hitters/pitchers (or a condense snap) that gets interrupted by a new touch used to stop
+// halfway, leaving the stats stranded between the two sections. Now an interrupted jump lands at its end at once;
+// only a free glide (momentum) simply stops where it is.
+const stopH = () => { cancelAnimationFrame(HX.raf); const a = HX.anim; HX.anim = null; if (a && a.t.isConnected) applyV(a.t, a.to); };
 document.addEventListener('touchstart', e => {
   const t = e.target.closest && e.target.closest('.rtable');
-  cancelAnimationFrame(HX.raf);
+  stopH();
   if (!t || e.touches.length !== 1 || e.target.closest('.rmain>.lp') || e.target.closest('.tier') || TIERDRAG.on) { HX.t = null; return; }   // name column keeps its swipe drawer
   const p = e.touches[0];
   Object.assign(HX, { t, x0: p.clientX, y0: p.clientY, v0: getV(t), mode: null, vx: 0, lx: p.clientX, lt: e.timeStamp, b: vBounds(t) });
@@ -218,14 +223,19 @@ document.addEventListener('touchmove', e => {
   const t = HX.t; if (!t) return;
   const p = e.touches[0], dx = p.clientX - HX.x0, dy = p.clientY - HX.y0;
   if (!HX.mode) {
-    if (Math.abs(dx) + Math.abs(dy) < 8) return;
-    HX.mode = Math.abs(dx) > Math.abs(dy) * 1.1 ? 'x' : 'y';
+    // Kyle (Dec 20): one axis at a time, decided early. iPhone Safari starts its own vertical scroll after a few
+    // pixels, and once it has, a sideways swipe can no longer stop it, so both axes moved together. Decide at 5px,
+    // and if Safari has already taken the gesture (the event can't be cancelled), leave it as a vertical scroll.
+    if (Math.abs(dx) + Math.abs(dy) < 5) return;
+    HX.mode = Math.abs(dx) > Math.abs(dy) && e.cancelable ? 'x' : 'y';
     if (HX.mode === 'x') { HX.x0 = p.clientX; HX.v0 = getV(t); const ph = phaseBounds(t, dx < 0); HX.b = ph.b; HX.snap = ph.snap; }
+    else { HX.t = null; return; }
   }
   if (TIERDRAG.on) { HX.t = null; return; }
   if (HX.mode === 'done') { e.cancelable && e.preventDefault(); return; }
   if (HX.mode !== 'x') return;
-  e.cancelable && e.preventDefault();
+  if (!e.cancelable) { endH(); return; }        // the browser took over mid-swipe: settle where we are, don't fight it
+  e.preventDefault();
   applyV(t, Math.max(HX.b[0], Math.min(HX.b[1], HX.v0 - (p.clientX - HX.x0))));
   const dt = Math.max(1, e.timeStamp - HX.lt); HX.vx = 0.8 * ((HX.lx - p.clientX) / dt) + 0.2 * HX.vx; HX.lx = p.clientX; HX.lt = e.timeStamp;
 }, { capture: true, passive: false });
@@ -260,7 +270,7 @@ document.addEventListener('wheel', e => {               // trackpads / mice: sid
     const fresh = !w.p || now - w.at > 120 || Math.sign(dx) !== Math.sign(w.dx) || (w.fade >= 3 && a > w.a * 1.4 + 2);
     w.fade = a <= w.a ? (w.fade || 0) + 1 : 0; w.a = a; w.at = now; w.dx = dx;
     if (fresh) {
-      cancelAnimationFrame(HX.raf);
+      stopH();
       const room = roomOf(t), v = getV(t);
       if (v > 0.5 && v < room - 0.5) applyV(t, dx > 0 ? room : 0);   // finish a half-done condense before the next phase
       w.p = phaseBounds(t, dx > 0); w.done = false;
@@ -1321,7 +1331,9 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
     const ids = S.boardIds(s, board), i = ids.indexOf(id), other = BY_ID[ids[i + d]];
     if (i < 0 || !other) return;
     set(S.moveInBoard(s, board, id, d));
-    ui.toast(`Moved ${sn(p)} ${d < 0 ? 'above' : 'below'} ${sn(other)}`, d < 0 ? 'green' : 'red');
+    // Kyle (Dec 20): navy toast, white text, a small green ▲ by whoever went up and a red ▼ by whoever went down.
+    const tri = up => html`<i class=${cx('mvtri', up ? 'up' : 'dn')} aria-label=${up ? 'up' : 'down'}></i>`;
+    ui.toast(html`Moved ${sn(p)}${tri(d < 0)} ${d < 0 ? 'above' : 'below'} ${sn(other)}${tri(d > 0)}`);
   };
   // Kyle: the name stays on one line and is never cut off: shrink its type to fit (down to 17px), and only wrap past that.
   const nameRef = useRef(null);
