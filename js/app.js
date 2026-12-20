@@ -226,7 +226,7 @@ const secWidths = t => {
 };
 const vBounds = t => {
   const room = roomOf(t), cw = t.clientWidth, { H, all, mixed } = secWidths(t);
-  const end = w => room + Math.max(0, w + LPW - cw);
+  const end = w => room + Math.max(0, w + LPW - cw + 16);   // Kyle (Dec 20): 16px gutter after the last column so it (and its leader chip) isn't cut off
   if (!mixed) return [0, end(all)];
   return getV(t) >= room + H - 2 ? [room + H, Math.max(room + H, end(all))] : [0, end(H)];
 };
