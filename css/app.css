@@ -1166,3 +1166,11 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .findlist .srow.fhead .who{letter-spacing:.05em;text-overflow:clip}
 /* night: "Double tap" cue in translucent white so it takes on the midnight (Kyle, Dec 20) */
 .app.night .tapfor{color:#ffffff73}.app.night .tapfor .ic{color:#ffffff59}
+
+/* Kyle (Dec 19): tighter rank digits; position under the rank on position rank; bigger row tags */
+.rk{letter-spacing:-.04em}
+.rtable .rmain>.lp .rk:has(.rkp){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.05}
+.rk .rkp{font-size:10px;font-weight:700;letter-spacing:.02em;color:var(--mid)}
+.who b .tiny{height:20px;width:auto}
+.who b .tiny.tag{height:20px}
+.who b .klock .tiny{height:20px}

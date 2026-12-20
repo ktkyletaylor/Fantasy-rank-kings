@@ -310,6 +310,9 @@ function StatCells({ s, p, c }) {
 
 // One player row (Figma "Player List Full"): rank, photo, name, then stats that
 // scroll sideways. Pull the name area to the right for Avoid / Target / Add.
+// Kyle (Dec 19): on position rank, the player's primary position sits under the number.
+const rkCell = (n, pos) => pos ? html`<span class="rkn">${n}</span><small class="rkp">${pos}</small>` : n;
+
 // Kyle (Dec 19): swipe the Photo view stat sideways to step through the stats one by one.
 let ONEDIR = 0, ONET = 0;   // slide direction only right after a swipe, so rows never slide in on first paint
 function OneStat({ one, onSwipe }) {
@@ -964,8 +967,8 @@ function Rankings({ s, set, ui }) {
               <button class="ibtn sm" aria-label="Delete tier" onClick=${() => dropTier(it.key)}><${Icon} n="trash" s=${18} /></button>${ro.handle(k)}`
               : html`<span>${it.name}</span>`}
           </div>`
-        : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} s=${s} id=${it.id} rank=${boardRankOf(it.id)} c=${edit || photo ? null : c}
-            photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], key: k, lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: c.mixed && statLabel(p.group, k) }; })()}
+        : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} s=${s} id=${it.id} rank=${rkCell(boardRankOf(it.id), brm === 'pos' && (isPosBoard ? board : BY_ID[it.id].pos[0]))} c=${edit || photo ? null : c}
+            photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], key: k, lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: null }; })()}   /* Kyle: the stat name is in the header, so no label under the value */
             onOne=${photo && (dir => cycleOne(BY_ID[it.id].group, dir))}
             rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit || filtered) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = it.key; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
             onOpen=${edit ? toggleSel : id => ui.push({ type: 'player', id, seq: sort ? ids : 'board' })}
@@ -1405,9 +1408,9 @@ function ListDetail({ s, set, ui, id }) {
         label=${edit ? 'Player' : html`<button class="rmode" onClick=${nextRm} aria-label=${`Showing ${rm[1]}. Tap to switch.`}>${rm[1]}</button>`} />
       ${!l.players.length && html`<div class="empty"><${ListBadge} l=${l} size=${54} /><p>No players yet. Add a few, then rank them here or in Compare.</p></div>`}
       ${teamSecs ? teamSecs.map(([t, ids]) => html`<div class="tier kthead" key=${'kt-' + t.id}><span>${t.name}</span>${t.id !== 'none' && html`<small>${S.teamCounts(s, t.id).reg}/${S.KEEP_LIMIT.reg}${S.teamCounts(s, t.id).na ? ` · NA ${S.teamCounts(s, t.id).na}/${S.KEEP_LIMIT.na}` : ''}</small>`}</div>
-        ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rankOf(pid, k)} c=${c}
+        ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && BY_ID[pid].pos[0])} c=${c}
           onOpen=${x => ui.push({ type: 'player', id: x, seq: teamSecs.flatMap(t => t[1]) })} actions=${rowActions(s, set, ui)} />`)}`)
-      : l.players.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${edit ? k + 1 : rankOf(pid, k)} c=${edit ? null : c}
+      : l.players.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${edit ? k + 1 : rkCell(rankOf(pid, k), rm[0] === 'pos' && BY_ID[pid].pos[0])} c=${edit ? null : c}
         rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
         onOpen=${edit ? null : x => ui.push({ type: 'player', id: x, seq: { list: l.id } })} actions=${edit ? null : rowActions(s, set, ui)}
         trailing=${edit && html`<button class="ibtn sm danger" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(k)}`} />`)}
