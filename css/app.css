@@ -1275,3 +1275,7 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .rtable .rmain>.lp:not(.full),.rtable .colhead>.lp{flex:none}
 .rtable .tapfor{position:relative;left:clamp(0px, calc(var(--sx,0px) - var(--st,0px)), calc(var(--sw,0px) - var(--statw,160px)))}
 .rtable .tapfor.fwd{left:clamp(0px, calc(var(--sx,0px) - var(--st,0px) - 4px), calc(var(--sw,0px) - var(--statw,160px) - 4px))}
+/* card ranks bar: ADP cell with an info icon (Kyle, Dec 20) */
+.ranksbar .rbadp{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:48px;color:#fff}
+.ranksbar .rbadp small{display:flex;align-items:center;gap:3px}
+.ranksbar .rbadp small .ic{color:var(--mid2)}

@@ -1437,13 +1437,10 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
         <div><b>${S.boardRank(s, posBoard, id)}</b><small>${posBoard}</small></div>
         <div><b>${S.boardRank(s, p.group, id)}</b><small>${p.group === 'hitters' ? 'Hitter' : 'Pitcher'}</small></div>
         <div><b>${p.expert ? p.rank : '–'}</b><small>Expert</small></div>
-        <div><b>${myLists.length}</b><small>Lists</small></div>
+        ${adp.meta.id !== 'off' ? html`<button class="rbadp" onClick=${() => ui.sheet({ type: 'adp', id })} aria-label="ADP details"><b>${ao ? Math.round(ao.overall) : '–'}</b><small>${adp.meta.sample ? 'ADP*' : 'ADP'}<${Icon} n="info" s=${14} /></small></button>`
+          : html`<div><b>${myLists.length}</b><small>Lists</small></div>`}
       </div>
-      ${/* Kyle's ADP plan: a quiet row right under your ranks. Tap for source, format and date. */ ''}
-      ${adp.meta.id !== 'off' && html`<button class="adprow" onClick=${() => ui.sheet({ type: 'adp', id })} aria-label="ADP details">
-        <span class="adpl"><b>${adp.meta.short} ${ao ? ao.overall.toFixed(1) : '–'}</b>${adp.meta.sample && html`<i class="smp">Sample</i>`}</span>
-        <small>${ao ? `${gapText(gap)} · ${adp.meta.sample ? 'not real drafts' : `${adp.meta.teams}-team ${adp.meta.scoring}`}` : 'Not drafted in this sample'}</small>
-        <${Icon} n="chevr" s=${20} cls="mute" /></button>`}
+      ${/* Kyle (Dec 20): ADP now lives in the ranks bar (in place of Lists); its i opens the ADP details sheet. */ ''}
       <div class="ptabs">${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => setTab(t)}>${t === 'News' && news && hasHot(news.items) && html`<i class="ndot"></i>`}${t}</button>`)}</div>
       ${tab === 'Stats' && html`<div class="sdrop"><label><b>2026</b><select class="ovl" aria-label="Season"><option>2026</option></select><${Icon} n="down" s=${24} /></label>
           <label><b>Season</b><select class="ovl" aria-label="Splits"><option>Season</option></select><${Icon} n="down" s=${24} /></label></div>
