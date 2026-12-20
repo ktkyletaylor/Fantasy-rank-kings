@@ -50,29 +50,25 @@ function ExpertsTab({ s, ui, p, adp, ao, gap }) {
   const rs = ex ? ex.experts.filter(e => e.rank != null) : [];
   const lo = rs.length ? Math.min(ex.best, mine, p.expert ? p.rank : Infinity) : 0, hi = rs.length ? Math.max(ex.worst, mine, p.expert ? p.rank : 0) : 1;
   const at = r => hi > lo ? ((r - lo) / (hi - lo) * 100).toFixed(1) + '%' : '50%';
+  // Kyle (Dec 20): condensed. Your rank and ADP already sit in the ranks bar, so they fold into the summary strip and
+  // the range bar here; the real Pouliot board leads the one expert list, marked Published.
+  const off = (s.expertSource || 'sample') === 'off';
+  const pub = html`<a class="xer pub" href=${SOURCES.ranksUrl} target="_blank" rel="noopener"><span><b>Matthew Pouliot <i class="xtag">Published</i></b><small>NBC Sports · Dec 6${p.expert ? ' · ' + vs(p.rank) : ''}</small></span><b>${p.expert ? '#' + p.rank : '–'}</b></a>`;
+  if (off || !ex) return html`<div class="experts"><div class="card flush xlist">${pub}</div>
+    <p class="hint">${off ? 'The expert panel is off. Turn it on in Profile › Data sources.' : 'Loading experts…'}</p></div>`;
   return html`<div class="experts">
-    <div class="xrow"><span>Your rank</span><b>#${mine}</b></div>
-    ${adp.meta.id !== 'off' && html`<button class="xrow" onClick=${() => ui.sheet({ type: 'adp', id })}><span>${adp.meta.short}<small>${adp.meta.sample ? 'Sample data, not real drafts' : `${adp.meta.teams}-team ${adp.meta.scoring}`}${ao ? ' · ' + gapText(gap) : ''}</small></span><b>${ao ? ao.overall.toFixed(1) : '–'}</b></button>`}
-    <h3 class="xsect">Published board</h3>
-    <a class="xrow xlink" href=${SOURCES.ranksUrl} target="_blank" rel="noopener"><span>Matthew Pouliot<small>NBC Sports · Early 2027 top 300 · Dec 6${p.expert ? ' · ' + vs(p.rank) : ''}</small></span><b>${p.expert ? '#' + p.rank : '–'}</b></a>
-    ${(s.expertSource || 'sample') === 'off' ? html`<p class="hint">The expert panel is off. Turn it on in Profile › Data sources.</p>`
-      : !ex ? html`<p class="hint">Loading experts…</p>`
-      : html`
-      <h3 class="xsect">Expert panel ${ex.source.sample && html`<i class="smp">Sample</i>`}</h3>
-      ${ex.source.sample && html`<p class="nsample"><b>Sample panel.</b> Made-up analysts and ranks that show how a real expert feed will look. None of these is a real opinion about ${p.first} ${p.last}.</p>`}
-      ${rs.length ? html`<div class="xsum">
-          <div><b>${ex.consensus.toFixed(1)}</b><small>Consensus</small></div><div><b>#${ex.best}</b><small>Best</small></div><div><b>#${ex.worst}</b><small>Worst</small></div><div><b>${ex.count}/${ex.total}</b><small>Ranked</small></div></div>
-        <div class="xrange" aria-label=${`Expert ranks run from ${ex.best} to ${ex.worst}; you have him at ${mine}.`}>
-          <i class="xband" style=${`left:${at(ex.best)};right:calc(100% - ${at(ex.worst)})`}></i>
-          ${rs.map(e => html`<i class="xdot" style=${`left:${at(e.rank)}`}></i>`)}
-          <i class="xcons" style=${`left:${at(ex.consensus)}`}></i>
-          <i class="xme" style=${`left:${at(mine)}`}><em>You</em></i>
-          <span class="xends"><small>#${lo}</small><small>#${hi}</small></span></div>
-        <p class=${cx('verdict', mine < ex.consensus - 0.5 && 'hi', mine > ex.consensus + 0.5 && 'lo')}>${Math.abs(mine - ex.consensus) <= 0.5 ? 'You match the panel consensus.' : mine < ex.consensus ? `You're ${Math.round(ex.consensus - mine)} spots higher than the panel.` : `You're ${Math.round(mine - ex.consensus)} spots lower than the panel.`}</p>`
-        : html`<p class="hint">No one on this panel ranks ${p.last}.</p>`}
-      <div class="card flush xlist">${ex.experts.slice().sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9)).map(e => html`<div class="xer" key=${e.id}>
-        <span><b>${e.name}</b><small>${e.outlet}${e.rank != null ? ' · ' + vs(e.rank) : ''}</small></span><b class=${cx(e.rank === ex.best && 'best', e.rank === ex.worst && 'worst')}>${e.rank != null ? '#' + e.rank : 'Unranked'}</b></div>`)}</div>`}
-    <p class="hint">A licensed rankings feed (for example FantasyPros expert consensus) can replace the sample panel later.</p></div>`;
+    ${rs.length ? html`<div class="xsum">
+        <div class="xyou"><b>#${mine}</b><small>You</small></div><div><b>${ex.consensus.toFixed(1)}</b><small>Consensus</small></div><div><b>#${ex.best}</b><small>Best</small></div><div><b>#${ex.worst}</b><small>Worst</small></div></div>
+      <div class="xrange" aria-label=${`Expert ranks run from ${ex.best} to ${ex.worst}; you have him at ${mine}.`}>
+        <i class="xband" style=${`left:${at(ex.best)};right:calc(100% - ${at(ex.worst)})`}></i>
+        ${rs.map(e => html`<i class="xdot" style=${`left:${at(e.rank)}`}></i>`)}
+        <i class="xcons" style=${`left:${at(ex.consensus)}`}></i>
+        <i class="xme" style=${`left:${at(mine)}`}></i>
+        <span class="xends"><small>#${lo}</small><small class=${cx('xv', mine < ex.consensus - 0.5 && 'hi', mine > ex.consensus + 0.5 && 'lo')}>${Math.abs(mine - ex.consensus) <= 0.5 ? 'You match the consensus' : mine < ex.consensus ? `You're ${Math.round(ex.consensus - mine)} higher than consensus` : `You're ${Math.round(mine - ex.consensus)} lower than consensus`}</small><small>#${hi}</small></span></div>`
+      : html`<p class="hint">No one on this panel ranks ${p.last}.</p>`}
+    <div class="card flush xlist">${pub}${ex.experts.slice().sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9)).map(e => html`<div class="xer" key=${e.id}>
+      <span><b>${e.name}</b><small>${e.outlet}${e.rank != null ? ' · ' + vs(e.rank) : ''}</small></span><b class=${cx(e.rank === ex.best && 'best', e.rank === ex.worst && 'worst')}>${e.rank != null ? '#' + e.rank : 'Unranked'}</b></div>`)}</div>
+    ${ex.source.sample && html`<p class="xnote"><i class="smp">Sample</i> Analysts A to H and their ranks are made up to show the layout. Consensus, best and worst come from them only. Pouliot's rank is real.</p>`}</div>`;
 }
 function useNews(s, id) {
   const src = s.newsSource || 'sample', links = (s.newsLinks || {})[id] || [];
@@ -1497,7 +1493,7 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
     if (!L.current.g || L.current.g.vh !== layer.clientHeight || L.current.g.W !== layer.clientWidth) {
       const pr = document.createElement('div'); pr.style.cssText = 'position:absolute;visibility:hidden;height:var(--sat);width:var(--sab)'; layer.appendChild(pr);
       const sat = pr.offsetHeight, sab = pr.offsetWidth; pr.remove();
-      L.current.g = { vh: layer.clientHeight, W: layer.clientWidth, sat, sab, Ht: sat + 62, Hb: sab + 72, Tf: sat + 28 };
+      L.current.g = { vh: layer.clientHeight, W: layer.clientWidth, sat, sab, Ht: sat + 72, Hb: sab + 72, Tf: sat + 28 };
     }
     return L.current.g;
   };
