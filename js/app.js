@@ -1398,14 +1398,18 @@ function suggestSet(s, g, adp) {
 }
 // Kyle (Dec 20): the Compare hero starts ranking on a tap or a swipe up (no button over the faces).
 const heroSwipe = { y: null, t: 0 };
-function StatPages({ children }) {
+// Kyle (Dec 20, premium): free users see page 2 blurred behind "Unlock with Premium"; Premium (no ads) unlocks it.
+function StatPages({ children, locked, onUnlock }) {
   const cells = [].concat(children || []).filter(Boolean), per = 10, pages = [];
   for (let i = 0; i < cells.length; i += per) pages.push(cells.slice(i, i + per));
   const [pg, setPg] = useState(0), ref = useRef(null);
   if (pages.length < 2) return html`<div class="sgrid">${cells}</div>`;
   const go = i => { const el = ref.current; el && el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' }); };
   return html`<div class="spages" ref=${ref} onScroll=${e => { const el = e.currentTarget, i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)); if (i !== pg) setPg(i); }}>
-      ${pages.map((cs, i) => html`<div class="sgrid spage" key=${i} aria-label=${`Stats page ${i + 1} of ${pages.length}`}>${cs}</div>`)}</div>
+      ${pages.map((cs, i) => i > 0 && locked
+        ? html`<div class="spage slock" key=${i} aria-label=${`Stats page ${i + 1}: Premium`}><div class="sgrid" aria-hidden="true" inert>${cs}</div>
+            <button class="sunlock" onClick=${onUnlock}><${Icon} n="crown" s=${20} /><b>Unlock with Premium</b><small>Extra stats and no ads</small></button></div>`
+        : html`<div class="sgrid spage" key=${i} aria-label=${`Stats page ${i + 1} of ${pages.length}`}>${cs}</div>`)}</div>
     <div class="sdots" role="tablist">${pages.map((_, i) => html`<button key=${i} role="tab" aria-selected=${i === pg} aria-label=${`Stats page ${i + 1}`} class=${cx(i === pg && 'on')} onClick=${() => go(i)}><i></i></button>`)}</div>`;
 }
 const CARD_STAT_ORDER = {
@@ -1516,7 +1520,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
       <div class="ptabs">${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => setTab(t)}>${t === 'News' && news && hasHot(news.items) && html`<i class="ndot"></i>`}${t}</button>`)}</div>
       ${tab === 'Stats' && html`<div class="sdrop"><label><b>2026</b><select class="ovl" aria-label="Season"><option>2026</option></select><${Icon} n="down" s=${24} /></label>
           <label><b>Season</b><select class="ovl" aria-label="Splits"><option>Season</option></select><${Icon} n="down" s=${24} /></label></div>
-        <${StatPages}>${(() => {   // Kyle (Dec 20): like stats together, rows line up under the 5x5 column they relate to; no Age (it's in the header)
+        <${StatPages} locked=${!s.premium} onUnlock=${() => ui.toast('Premium preview: turn it on in Profile › App previews.')}>${(() => {   // Kyle (Dec 20): like stats together, rows line up under the 5x5 column they relate to; no Age (it's in the header)
           cardLead = s.highlight !== false ? leadersOf(S.boardIds(s, 'overall'), { sections: [{ group: p.group, keys: g.stats.map(x => x[1]) }] }) : null;
           const ord = CARD_STAT_ORDER[p.group] || [];
           return [...ord.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !ord.includes(x[1]) && x[1] !== 'age')];
