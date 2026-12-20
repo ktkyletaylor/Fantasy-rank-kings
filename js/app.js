@@ -151,6 +151,15 @@ const applyV = (t, v) => {
   if (t._sx !== (v > 4)) { t._sx = v > 4; t.classList.toggle('sx', t._sx); }
   t.scrollLeft = Math.max(0, v - tuck);
 };
+// Kyle (Dec 19): scrolling up or down in pitcher stats kept snapping back to hitters. While rows scroll in and out
+// of view (content-visibility), the table's scroll width can dip for a moment and the browser clamps scrollLeft
+// back toward 0. The sideways position lives in t._v, so put scrollLeft back whenever the table scrolls.
+document.addEventListener('scroll', e => {
+  const t = e.target;
+  if (!t || !t.classList || !t.classList.contains('rtable') || t._v == null) return;
+  const want = Math.max(0, t._v - Math.min(Math.max(0, t._v), roomOf(t)));
+  if (Math.abs(t.scrollLeft - want) > 1) t.scrollLeft = want;
+}, { capture: true, passive: true });
 // Kyle: hitter and pitcher stats scroll separately. A swipe stays inside the section you're in (even over the "Double tap" cell); only a double tap on that cell switches.
 const secWidths = t => {
   const h = t.querySelector('.colhead [data-sec="hitters"]'), p = t.querySelector('.colhead [data-sec="pitchers"]');
