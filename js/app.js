@@ -2211,7 +2211,10 @@ function Previews({ s, set, ui }) {
           <span class="lbadge" style="--lc:#2172D1;--sz:28px"><${Icon} n=${ic} s=${17} /></span><b>${l} tips</b><${Icon} n="chevr" s=${24} cls="mute" /></button>`)}</div>
       <h3 class="sect">Ads preview</h3>
       <div class="card flush"><div class="adpref"><span><b>Show sample ads</b><small>Made-up sponsors, to preview an ad-supported version</small></span>
-        <button role="switch" aria-checked=${!!s.ads} aria-label="Show sample ads" class=${cx('switch', s.ads && 'on')} onClick=${() => set(S.update(s, x => { x.ads = !s.ads; }))}><i></i></button></div></div>
+        <button role="switch" aria-checked=${!!s.ads} aria-label="Show sample ads" class=${cx('switch', s.ads && 'on')} onClick=${() => set(S.update(s, x => { x.ads = !s.ads; if (x.ads) x.premium = false; }))}><i></i></button></div></div>
+      <h3 class="sect">Premium preview</h3>
+      <div class="card flush"><div class="adpref"><span><b>Preview as Premium</b><small>No ads, and the extra stats page unlocks. A preview only: nothing is charged.</small></span>
+        <button role="switch" aria-checked=${!!s.premium} aria-label="Preview as Premium" class=${cx('switch', s.premium && 'on')} onClick=${() => { const on = !s.premium; set(S.update(s, x => { x.premium = on; if (on) x.ads = false; })); ui.toast(on ? 'Previewing Premium: ads off, extra stats unlocked' : 'Back to the free version'); }}><i></i></button></div></div>
       <h3 class="sect">Motion</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'motion', k: 'motion' })}>
         <span class="lbadge" style="--lc:#111B30;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Motion controller</b><span class="cnt">Ease and timing</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
