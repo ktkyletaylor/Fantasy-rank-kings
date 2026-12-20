@@ -1499,7 +1499,7 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
   const [id, setId] = useState(id0);
   const [full, setFull] = useState(false);   // Kyle: expand icon = single player detail view, no peeks
   const [opened, setOpened] = useState(false);
-  useEffect(() => { set(S.update(s, x => { x.recent = [id, ...x.recent.filter(r => r !== id)].slice(0, 8); })); }, [id]);
+  useEffect(() => { set(S.update(s, x => { x.recent = [id, ...x.recent.filter(r => r !== id)].slice(0, 5); })); }, [id]);
   useEffect(() => { const t = setTimeout(() => setOpened(true), ms('slow') + 60); return () => clearTimeout(t); }, []);
   // Kyle: Up / Down on the card re-rank the player, so the neighbours come from the live order, not a snapshot.
   const order = seq === 'board' ? (isAuction(s) ? byPrice(s, S.applyFilters(s, S.boardIds(s, s.board))) : S.boardIds(s, s.board)) : seq && seq.list ? (S.listById(s, seq.list) || { players: [] }).players : seq;
