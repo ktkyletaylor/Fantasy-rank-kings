@@ -136,16 +136,25 @@ export const SOURCES = SNAP.sources;
 export const PLAYERS = normalise(SNAP);
 export const BY_ID = Object.fromEntries(PLAYERS.map(p => [p.id, p]));
 export const SEED_ORDER = PLAYERS.slice().sort((a, b) => a.rank - b.rank).map(p => p.id);
-export const SEED_TIERS = { overall: [[0, 'The Unmatched'], [3, 'The Elite'], [12, 'The Near Elite'], [30, 'Every Day Starters'], [75, 'Upside Plays']] };
+export const SEED_TIERS = { overall: [[0, 'Game Changers'], [3, 'Stars'], [12, 'Reliable Starters'], [30, 'Useful Pieces'], [75, 'Long Shots']] };
 // Kyle (Dec 19): tier systems to start from. Per sport, so football etc. can swap their own labels in.
 // Classic names follow how deep the tier starts (see TIER_LADDER in app.js); the others go by tier order.
 export const TIER_SYSTEMS = {
   baseball: [
+    // Kyle (Dec 20): Scouting Report is the default. With three tiers or fewer it uses the short set; the other names slot in between.
+    { id: 'scouting', label: 'Scouting Report', names: ['Game Changers', 'Stars', 'Reliable Starters', 'Useful Pieces', 'Long Shots'], three: ['Game Changers', 'Reliable Starters', 'Long Shots'],
+      // Suggested name for a tier added just below each level (top = above Game Changers). Kyle may adjust; always editable.
+      top: 'The Unmatched', under: { 'Game Changers': 'Difference Makers', 'Stars': 'Rising Stars', 'Reliable Starters': 'Solid Contributors', 'Useful Pieces': 'Sleepers', 'Long Shots': 'Deep Cuts' } },
     { id: 'classic', label: 'Classic', names: ['The Unmatched', 'The Elite', 'The Near Elite', 'Every Day Starters', 'Solid Contributors', 'Upside Plays', 'Late-Round Values', 'Bench Depth'] },
     { id: 'numbered', label: 'Numbered', num: true },
     { id: 'clubhouse', label: 'Clubhouse', names: ['Hall of Famers', 'All-Stars', 'Everyday Starters', 'Role Players', 'Bench', 'Waiver Wire'] }
   ]
 };
+// Kyle (Dec 20): how a list's round dividers are named. Draft Board suits draft lists; past five it falls back to Round N.
+export const ROUND_STYLES = [
+  { id: 'rounds', label: 'Rounds', names: [] },
+  { id: 'draft', label: 'Draft Board', names: ['Franchise Picks', 'Priority Picks', 'Core Picks', 'Depth Picks', 'Final Fliers'] }
+];
 export const TRENDING = ['konnor-griffin', 'kevin-mcgonigle', 'cam-schlittler', 'nick-kurtz', 'payton-tolle', 'sal-stewart', 'zack-gelof'];
 
 export const LIST_ICONS = ['crown', 'flame', 'zzz', 'swap', 'trophy', 'star', 'bolt', 'gem', 'rocket', 'shield', 'heart', 'flag'];

@@ -4,7 +4,7 @@ import { Icon, Silhouette, TinyLock, TinyNote, TinyTarget, TinyAvoid } from './i
 // Player photos are hidden in ranking/list rows for now (Kyle, Dec 18); the
 // player card still shows them. Flip to true to bring them back.
 const ROW_PHOTOS = false;
-import { TEAM_NAME, SPORTS, PLAYERS, BY_ID, TRENDING, LIST_ICONS, LIST_COLORS, LIST_TEMPLATES, SEASON_LABEL, SOURCES, LEAGUE } from './data.js';
+import { TEAM_NAME, SPORTS, PLAYERS, BY_ID, TRENDING, LIST_ICONS, LIST_COLORS, LIST_TEMPLATES, SEASON_LABEL, SOURCES, LEAGUE, ROUND_STYLES } from './data.js';
 import * as S from './store.js';
 import * as E from './engine.js';
 import { Onboarding, Wizard, TIPS, tipSeen, markTip, tipsAuto, armTips, setTipsAuto } from './tour.js';
@@ -920,7 +920,7 @@ function Rankings({ s, set, ui }) {
   const ro = useReorder(items.length, commit);
   const tsys = S.tierSystem(s);
   // Numbered / Clubhouse: name by where the tier sits among the others (re-flowed on save anyway).
-  const orderName = n => S.presetName(tsys, tiers.filter(t => t[0] < n).length);
+  const orderName = n => S.presetName(tsys, tiers.filter(t => t[0] < n).length, tiers.length + 1);
   const putTiers = list => S.setTiers(s, board, S.reflowTiers(s, list));
 
   const addTier = () => {
@@ -938,6 +938,14 @@ function Rankings({ s, set, ui }) {
     if (tsys.id !== 'classic') {
       // Kyle: a tier added below the last one takes the next name; one slipped in between is "Fringe <tier above>".
       const above = tiers.filter(t => t[0] <= n).pop(), below = tiers.some(t => t[0] > n);
+      if (tsys.under) {   // Kyle (Dec 20): Scouting Report. A missing level slots back in first; otherwise each gap has its own suggestion.
+        const nx = tiers.find(t => t[0] > n), a = above ? tsys.names.indexOf(above[1]) : -1, z = nx ? tsys.names.indexOf(nx[1]) : tsys.names.length;
+        if (!above) return !used.has(tsys.names[0]) && (!nx || z > 0) ? tsys.names[0] : !used.has(tsys.top) ? tsys.top : `Tier ${tiers.length + 1}`;
+        const mid = a >= 0 && z > a ? tsys.names.slice(a + 1, z).find(x => !used.has(x)) : null;
+        if (mid) return mid;
+        const sub = tsys.under[above[1]];
+        return sub && !used.has(sub) ? sub : `Tier ${tiers.length + 1}`;
+      }
       const nextName = tsys.names.find(x => !used.has(x)) || `Tier ${tiers.length + 1}`;
       if (!below || !above) return !above && !used.has(tsys.names[0]) ? tsys.names[0] : nextName;
       const f = 'Fringe ' + above[1].replace(/^Fringe /, '');
@@ -1603,10 +1611,13 @@ function Lists({ s, set, ui }) {
 }
 
 // List rounds: sort, drop doubles and rounds past the end, and number every "Round N" by its place (custom names keep theirs).
-function numberRounds(list, len) {
-  const seen = new Set(), out = [];
+// Auto names (Round N, or a Draft Board name) follow the list's round style; names typed by hand stay.
+const roundStyle = l => ROUND_STYLES.find(x => x.id === (l && l.roundStyle)) || ROUND_STYLES[0];
+const autoRound = name => /^Round \d+$/.test(name) || ROUND_STYLES.some(x => x.names.includes(name));
+function numberRounds(list, len, style) {
+  const seen = new Set(), out = [], names = (style || ROUND_STYLES[0]).names;
   for (const t of [...list].sort((a, b) => a[0] - b[0])) { const n = Math.max(0, Math.min(len, t[0])); if (seen.has(n)) continue; seen.add(n); out.push([n, t[1]]); }
-  return out.map((t, i) => /^Round \d+$/.test(t[1]) ? [t[0], 'Round ' + (i + 1)] : t);
+  return out.map((t, i) => autoRound(t[1]) ? [t[0], names[i] || 'Round ' + (i + 1)] : t);
 }
 
 function ListDetail({ s, set, ui, id }) {
@@ -1626,14 +1637,16 @@ function ListDetail({ s, set, ui, id }) {
   const [seam, setSeam] = useTierSpread(tblRef, !edit && id !== 'keepers' && !!l && l.players.length > 1);
   const seamText = useRef(null), [fresh, setFresh] = useState(null);
   const rounds = (l && l.tiers) || [];
-  const putRounds = list => set(S.update(s, x => { const ll = S.listById(x, id); ll.tiers = numberRounds(list, ll.players.length); }));
-  const withRound = (n, name) => numberRounds([...(n > 0 && !rounds.some(t => t[0] === 0) ? [[0, 'Round 1']] : []), ...rounds, [n, name]], l.players.length);
-  const suggestRound = n => (withRound(n, 'Round 0').find(t => t[0] === n && /^Round \d+$/.test(t[1])) || [n, 'Round'])[1];
+  const rstyle = roundStyle(l);
+  const putRounds = list => set(S.update(s, x => { const ll = S.listById(x, id); ll.tiers = numberRounds(list, ll.players.length, roundStyle(ll)); }));
+  const setRoundStyle = sid => set(S.update(s, x => { const ll = S.listById(x, id); ll.roundStyle = sid; ll.tiers = numberRounds(ll.tiers || [], ll.players.length, roundStyle(ll)); }));
+  const withRound = (n, name) => numberRounds([...(n > 0 && !rounds.some(t => t[0] === 0) ? [[0, 'Round 1']] : []), ...rounds, [n, name]], l.players.length, rstyle);
+  const suggestRound = n => (withRound(n, 'Round 0').find(t => t[0] === n && autoRound(t[1])) || [n, 'Round'])[1];
   const saveSeam = name => {
     const n = seam.n; setSeam(null); seamText.current = null;
     const isAuto = name === suggestRound(n), next = withRound(n, isAuto ? 'Round 0' : name);
     set(S.update(s, x => { S.listById(x, id).tiers = next; }));
-    const nm = (next.find(t => t[0] === n && (isAuto ? /^Round \d+$/.test(t[1]) : t[1] === name)) || [n, name])[1];
+    const nm = (next.find(t => t[0] === n && (isAuto ? autoRound(t[1]) : t[1] === name)) || [n, name])[1];
     setFresh('r' + n + nm); setTimeout(() => setFresh(null), ms('slow') + 200);
   };
   const shutSeam = () => { seamText.current = null; setSeam(x => x && { ...x, h: 0, phase: 'shut' }); setTimeout(() => setSeam(null), ms('base')); };
@@ -1672,6 +1685,7 @@ function ListDetail({ s, set, ui, id }) {
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tblRef}>
       <${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: 'hitters' })}
         label=${edit ? 'Player' : html`<button class="rmode" onClick=${nextRm} aria-label=${`Showing ${rm[1]}. Tap to switch.`}>${rm[1]}</button>`} />
+      ${edit && rounds.length > 0 && html`<div class="rstyle"><span>Round names</span><div class="seg" role="group" aria-label="Round names">${ROUND_STYLES.map(x => html`<button class=${cx(rstyle.id === x.id && 'on')} aria-pressed=${rstyle.id === x.id} onClick=${() => setRoundStyle(x.id)}>${x.label}</button>`)}</div></div>`}
       ${!l.players.length && html`<div class="empty"><${ListBadge} l=${l} size=${54} /><p>No players yet. Add a few, then rank them here or in Compare.</p></div>`}
       ${teamSecs ? teamSecs.map(([t, ids]) => html`<div class="tier kthead" key=${'kt-' + t.id}><span>${t.name}</span>${t.id !== 'none' && html`<small>${S.teamCounts(s, t.id).reg}/${S.KEEP_LIMIT.reg}${S.teamCounts(s, t.id).na ? ` · NA ${S.teamCounts(s, t.id).na}/${S.KEEP_LIMIT.na}` : ''}</small>`}</div>
         ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && BY_ID[pid].pos[0])} c=${c}

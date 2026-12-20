@@ -28,6 +28,8 @@ export function load() {
       s.order.baseball = s.order.baseball.filter(id => BY_ID[id]);
       // Check raw, not s: the fresh base already carries the flag.
       if ((raw.leagueImport || 0) < LEAGUE_IMPORT) { const m = importLeague(s); save(m); return m; }
+      // Kyle (Dec 20): Scouting Report replaced Classic as the default tier names. Once, rename preset-named tiers to it.
+      if (!raw.tierNames2) { const m = (s.tierSys || {})[s.sport] && s.tierSys[s.sport] !== 'classic' ? copy(s) : setTierSystem(s, 'scouting'); m.tierNames2 = 1; save(m); return m; }
       return s;
     }
   } catch (e) { /* storage unavailable: start fresh */ }
@@ -163,14 +165,14 @@ export function setTiers(s0, board, tiers) {
 // when picked, renames the tiers that still have a preset name. Names you typed yourself are never touched.
 export const tierSystems = s => TIER_SYSTEMS[s.sport] || TIER_SYSTEMS.baseball;
 export const tierSystem = s => { const all = tierSystems(s), id = (s.tierSys || {})[s.sport]; return all.find(x => x.id === id) || all[0]; };
-export const presetName = (sys, i) => sys.num ? `Tier ${i + 1}` : (sys.names[i] || `Tier ${i + 1}`);
-const isPreset = (s, name) => /^Tier \d+$/.test(name) || /^(Fringe|Lower) /.test(name) || tierSystems(s).some(x => x.names && x.names.includes(name));
+export const presetName = (sys, i, total) => sys.num ? `Tier ${i + 1}` : ((sys.three && total <= 3 ? sys.three : sys.names)[i] || `Tier ${i + 1}`);
+const isPreset = (s, name) => /^Tier \d+$/.test(name) || /^(Fringe|Lower) /.test(name) || tierSystems(s).some(x => (x.names && x.names.includes(name)) || x.top === name || (x.under && Object.values(x.under).includes(name)));
 // Numbered names go by order, so they re-flow when a tier is added, moved or removed. Named systems keep their
 // names; a tier slipped in between gets a name built from the one above it (see suggestTier in app.js).
 export function reflowTiers(s, list, force) {
   const sys = tierSystem(s), sorted = list.slice().sort((a, b) => a[0] - b[0]);
   if (!sys.num && !force) return sorted;
-  return sorted.map((t, i) => isPreset(s, t[1]) ? [t[0], presetName(sys, i)] : t);
+  return sorted.map((t, i) => isPreset(s, t[1]) ? [t[0], presetName(sys, i, sorted.length)] : t);
 }
 export function setTierSystem(s0, id) {
   const s = copy(s0);

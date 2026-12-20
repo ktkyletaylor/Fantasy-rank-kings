@@ -1314,3 +1314,7 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .pushed.card>.pcard.cu:not(.main)>.scroll.body{overflow:hidden}
 /* Card stack: no shadows on the main card or the peeks (Kyle, Dec 20) */
 .pushed.card>.pcard,.pushed.card>.pcard.cu,.pushed.card>.pcard.cu:not(.main){box-shadow:none}
+/* Kyle (Dec 20): list round names (Rounds / Draft Board), shown in Edit once a list has rounds */
+.rstyle{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--bg)}
+.rstyle>span{font-size:13px;font-weight:600;color:var(--mid);white-space:nowrap}
+.rstyle .seg{flex:1;margin:0}
