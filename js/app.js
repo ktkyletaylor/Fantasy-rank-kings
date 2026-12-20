@@ -1528,8 +1528,17 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
           return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${info ? () => ui.toast(`${l} · ${info}`) : null}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${p.s[k]}</em>` : p.s[k] ?? '–'}</b><small>${l}</small></div>`; })}</${StatPages}>
         ${p.prospect && html`<p class="foot">No 2026 major league stats yet.</p>`}`}
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
-      ${tab === 'Lists' && html`<div class="card">${s.lists.map(l => html`<button class="lrow" onClick=${() => l.id === 'keepers' && !l.players.includes(id) ? ui.sheet({ type: 'keeper', ids: [id] }) : set(S.toggleInList(s, l.id, [id]))}>
-          <${ListBadge} l=${l} /><b>${l.name}</b><${Icon} n=${l.players.includes(id) ? 'checkc' : 'pluso'} s=${32} cls=${l.players.includes(id) ? '' : 'mute'} /></button>`)}</div>`}
+      ${tab === 'Lists' && (() => {   // Kyle (Dec 20): the lists this player is on come first, then the rest to add to, then a new list starting with him
+        const lrow = l => { const on = l.players.includes(id);
+          return html`<button key=${l.id} class="lrow" onClick=${() => l.id === 'keepers' && !on ? ui.sheet({ type: 'keeper', ids: [id] }) : set(S.toggleInList(s, l.id, [id]))}>
+            <${ListBadge} l=${l} /><b>${l.name}</b>${on && html`<span class="cnt lpos">#${l.players.indexOf(id) + 1} of ${l.players.length}</span>`}<${Icon} n=${on ? 'checkc' : 'pluso'} s=${32} cls=${on ? '' : 'mute'} /></button>`; };
+        const mine = s.lists.filter(l => l.players.includes(id)), rest = s.lists.filter(l => !l.players.includes(id));
+        const startNew = () => ui.sheet({ type: 'newlist', then: (ns, nid) => { set(S.toggleInList(ns, nid, [id], true)); ui.toast(`New list started with ${sn(p)}`, 'green'); } });
+        return html`<div class="card ltab">
+          <h4 class="lsec">${mine.length ? `On ${mine.length} list${mine.length > 1 ? 's' : ''}` : 'Not on any list yet'}</h4>${mine.map(lrow)}
+          ${rest.length > 0 && html`<h4 class="lsec">Add to a list</h4>${rest.map(lrow)}`}
+          <button class="lrow addlist" onClick=${startNew}><span class="lbadge addb"><${Icon} n="plus" s=${20} /></span><b>New list starting with ${sn(p)}</b></button>
+        </div>`; })()}
       ${tab === 'Experts' && html`<${ExpertsTab} s=${s} ui=${ui} p=${p} adp=${adp} ao=${ao} gap=${gap} />`}
     </div>
     <nav class="abar">

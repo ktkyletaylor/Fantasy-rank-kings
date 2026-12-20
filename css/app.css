@@ -1480,3 +1480,9 @@ a.xrow{color:inherit;text-decoration:none}
 .pcard .scroll.body>.spages{flex:1 0 auto;align-items:stretch}
 .pcard .spages>.sgrid.spage,.pcard .spages>.slock>.sgrid{align-content:space-evenly}
 .pcard .spages>.slock>.sgrid{height:100%;box-sizing:border-box}
+
+/* Kyle (Dec 20): card Lists tab: lists he's on first, then the rest, then a new list starting with him */
+.ltab .lsec{margin:0;padding:16px 16px 6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mid)}
+.ltab .lrow>.lpos{font-size:13px;font-weight:600;color:var(--mid);padding-right:10px;white-space:nowrap}
+.ltab .lrow>.lpos+.ic{padding-left:0}
+.ltab .lrow.addlist{margin-bottom:8px}
