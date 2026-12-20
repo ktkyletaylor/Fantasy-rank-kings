@@ -1608,12 +1608,13 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
       const tgt = [];   // compact spot for each part: [left, top, scale]
       if (name && meta) {
         const nH = name.h * sN;
-        const nameT = above ? box - 10 - meta.h - 2 - nH : 12, metaT = above ? box - 10 - meta.h : 12 + nH + 2;
+        const midB = box - 33 - (nH + 2 + meta.h) / 2;   // Kyle (Dec 20): bottom peek's name and team are centred on its photo
+        const nameT = above ? box - 10 - meta.h - 2 - nH : midB, metaT = above ? box - 10 - meta.h : midB + nH + 2;
         const nx = rk ? Math.max(52, 16 + rk.w * sN + 10) : 52;   // Kyle (Dec 20): rank sits left of the name; 100+ pushes the name over
         tgt[1] = [nx, nameT, sN]; tgt[2] = [nx, metaT, 1];
         if (rk) tgt[0] = [16, nameT + (nH - rk.h * sN) / 2, sN];
       }
-      if (ph) { const kk = 66 / ph.h; tgt[3] = [ph.l + ph.cx * (1 - kk), above ? box - ph.h * kk : 6, kk]; }   // Kyle (Dec 20, later): every card's photo shares one vertical centre line, so photos only move up and down
+      if (ph) { const kk = 66 / ph.h; tgt[3] = [ph.l + ph.cx * (1 - kk), box - ph.h * kk, kk]; }   // Kyle (Dec 20, later): every card's photo shares one vertical centre line, so photos only move up and down
       mm.parts.forEach((pt, j) => {
         if (!pt) return;
         // Kyle (Dec 20): the big photo stays put until the card's bottom edge reaches the photo's bottom, then rides that edge

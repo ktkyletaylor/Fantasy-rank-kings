@@ -1473,3 +1473,10 @@ a.xrow{color:inherit;text-decoration:none}
 .chero:active .cplay{transform:translateX(-50%) scale(.92)}
 .ftile b{text-align:center;padding:0 4px}
 .ftile b{min-height:32px;display:flex;align-items:center;justify-content:center}
+
+/* Kyle (Dec 20): card stats spread evenly through the space above the action bar, not stacked at the top */
+.pcard .scroll.body:has(>.spages){display:flex;flex-direction:column}
+.pcard .scroll.body:has(>.spages)>*{flex-shrink:0}
+.pcard .scroll.body>.spages{flex:1 0 auto;align-items:stretch}
+.pcard .spages>.sgrid.spage,.pcard .spages>.slock>.sgrid{align-content:space-evenly}
+.pcard .spages>.slock>.sgrid{height:100%;box-sizing:border-box}
