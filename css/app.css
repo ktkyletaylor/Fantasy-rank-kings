@@ -1255,3 +1255,8 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .colhead .onehead button.cv,.colhead .onehead button.cv.on{color:var(--ink);font-weight:700;background:none;border-radius:0;height:auto;position:relative;padding-right:10px}
 .colhead .onehead button.cv:after,.colhead .onehead button.cv.on:after{content:"";position:absolute;right:0;top:50%;margin-top:-2px;width:0;height:0;border:3.5px solid transparent;border-top:4.5px solid currentColor;border-bottom:0;left:auto;bottom:auto}
 .app.night .colhead .onehead button.cv{color:var(--ink)}
+
+/* Kyle (Dec 20): the swipe drawer fills the full height of its row (photo rows too), and the drawer colour is always
+   darker and deeper than the main background: navy on white by day, near-black under the navy page at night. */
+.ractions{top:0;bottom:0;height:auto}
+.app.night{--drawer:#000613}
