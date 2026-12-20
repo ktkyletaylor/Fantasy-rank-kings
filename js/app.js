@@ -2165,10 +2165,13 @@ function Previews({ s, set, ui }) {
       <div class="card flush"><button class="lrow" onClick=${() => ui.onboard()}>
         <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="play" s=${17} /></span><b>Replay onboarding</b><span class="cnt">New user tour</span><${Icon} n="chevr" s=${24} cls="mute" /></button>
         ${TIPS.map(([id, l, d, ic]) => html`<button class="lrow" key=${id} onClick=${() => ui.tip(id)}>
-          <span class="lbadge" style="--lc:#2172D1;--sz:28px"><${Icon} n=${ic} s=${17} /></span><b>${l} tips</b><span class="cnt">${d}</span><${Icon} n="chevr" s=${24} cls="mute" /></button>`)}</div>
+          <span class="lbadge" style="--lc:#2172D1;--sz:28px"><${Icon} n=${ic} s=${17} /></span><b>${l} tips</b><${Icon} n="chevr" s=${24} cls="mute" /></button>`)}</div>
       <h3 class="sect">Ads preview</h3>
       <div class="card flush"><div class="adpref"><span><b>Show sample ads</b><small>Made-up sponsors, to preview an ad-supported version</small></span>
         <button role="switch" aria-checked=${!!s.ads} aria-label="Show sample ads" class=${cx('switch', s.ads && 'on')} onClick=${() => set(S.update(s, x => { x.ads = !s.ads; }))}><i></i></button></div></div>
+      <h3 class="sect">Motion</h3>
+      <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'motion', k: 'motion' })}>
+        <span class="lbadge" style="--lc:#111B30;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Motion controller</b><span class="cnt">Ease and timing</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
     </div>
   </div>`;
 }
@@ -2204,9 +2207,9 @@ function KeeperTeams({ s, set, ui }) {
 function AccountRows({ ui }) {   // mock account (js/account.js): no backend, lives on this phone
   const a = getAccount();
   if (!a) return html`<div class="card flush"><button class="lrow" onClick=${() => ui.account('create')}>
-      <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="crown" s=${17} /></span><b>Create account</b><span class="cnt">Sign-up preview</span><${Icon} n="chevr" s=${24} cls="mute" /></button>
+      <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="crown" s=${17} /></span><b>Create account</b><${Icon} n="chevr" s=${24} cls="mute" /></button>
     <button class="lrow" onClick=${() => ui.account('login')}>
-      <span class="lbadge" style="--lc:#020B1F;--sz:28px"><${Icon} n="lock" s=${17} /></span><b>Log in</b><span class="cnt">Log-in preview</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>`;
+      <span class="lbadge" style="--lc:#020B1F;--sz:28px"><${Icon} n="lock" s=${17} /></span><b>Log in</b><${Icon} n="chevr" s=${24} cls="mute" /></button></div>`;
   return html`<div class="card flush"><div class="lrow"><span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="crown" s=${17} /></span><b>${a.username}</b><span class="cnt">${a.email || `via ${a.via}`}</span></div>
     <button class="lrow" onClick=${() => { signOut(); ui.toast('Signed out. Your board stays on this phone.'); }}>
       <span class="lbadge" style="--lc:#6B767A;--sz:28px"><${Icon} n="undo" s=${17} /></span><b>Sign out</b><span class="cnt">Preview only</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>`;
@@ -2235,10 +2238,7 @@ function Profile({ s, set, ui }) {
         <span class="lbadge" style="--lc:#6B767A;--sz:28px"><${Icon} n="lock" s=${17} /></span><b>Keeper teams</b><span class="cnt">${(s.keeperTeams || []).length} ${(s.keeperTeams || []).length === 1 ? 'team' : 'teams'}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
       <h3 class="sect">App previews</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'previews', k: 'previews' })}>
-        <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="play" s=${17} /></span><b>Preview the app</b><span class="cnt">Onboarding, sign-up, tips, ads</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
-      <h3 class="sect">Motion</h3>
-      <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'motion', k: 'motion' })}>
-        <span class="lbadge" style="--lc:#111B30;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Motion controller</b><span class="cnt">Ease and timing</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
+        <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="play" s=${17} /></span><b>Preview the app</b><span class="cnt">Sign-up, tips, ads</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
       <h3 class="sect">Data sources</h3>
       <p class="hint left">Player news and ADP each come through their own source, so a licensed feed can replace the samples without changing anything else.</p>
       <div class="dsrc"><b>Player news</b><div class="seg">${NEWS_CHOICES.map(([k, l]) => html`<button class=${cx((s.newsSource || 'sample') === k && 'on')} onClick=${() => set(S.update(s, x => { x.newsSource = k; }))}>${l}</button>`)}</div>
