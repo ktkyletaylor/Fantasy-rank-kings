@@ -1138,7 +1138,7 @@ function FilterSheet({ s, set, ui, onClose }) {
       <div class=${cx('frow', lead && 'set')}><span>Stat leaders</span><span class="tog"><small>${lead ? 'Show' : 'Hide'}</small>
         <button role="switch" aria-checked=${lead} aria-label="Highlight stat leaders" class=${cx('switch', lead && 'on')} onClick=${() => set(S.update(s, x => { x.highlight = !lead; }))}><i></i></button></span></div>
       <div class=${cx('frow', s.adpCol && 'set')}><span>ADP column<small class="fsub">${(s.adpSource || 'sample') === 'off' ? 'ADP is off in Profile' : adpMeta(s.adpSource).sample ? 'Sample data, not real drafts' : adpMeta(s.adpSource).name}</small></span><span class="tog"><small>${s.adpCol ? 'Show' : 'Hide'}</small>
-        <button role="switch" aria-checked=${!!s.adpCol} aria-label="Show ADP column" class=${cx('switch', s.adpCol && 'on')} onClick=${() => { set(S.update(s, x => { x.adpCol = !s.adpCol; })); if (!s.adpCol && adpMeta(s.adpSource).sample) ui.toast(`ADP column on. Sample numbers for now, not real drafts.'); }}><i></i></button></span></div>
+        <button role="switch" aria-checked=${!!s.adpCol} aria-label="Show ADP column" class=${cx('switch', s.adpCol && 'on')} onClick=${() => { set(S.update(s, x => { x.adpCol = !s.adpCol; })); if (!s.adpCol && adpMeta(s.adpSource).sample) ui.toast('ADP column on. Sample numbers for now, not real drafts.'); }}><i></i></button></span></div>
       <div class=${cx('frow', photoV && 'set')}><span>Player photos</span><span class="tog"><small>${photoV ? 'Show' : 'Hide'}</small>
         <button role="switch" aria-checked=${photoV} aria-label="Photo view" class=${cx('switch', photoV && 'on')} onClick=${() => set(S.update(s, x => { x.rowView = photoV ? 'stats' : 'photo'; }))}><i></i></button></span></div>
       <${FBlock} open=${open} onTog=${tog} k="age" label="Age" value=${ageVal} isSet=${!!S.ageLabel(f.age)}>
@@ -1230,6 +1230,56 @@ function ColsSheet({ s, set, group: g0, onClose }) {
 
 // ---------------------------------------------------------------- Player card
 
+// Player card News tab (Kyle's news plan): what changed, when, how it matters, and where it came from.
+// Every item shows its source, time, category and status; sample items are labelled and never claim anything real.
+function NewsTab({ s, set, ui, p, news }) {
+  const src = s.newsSource || 'sample';
+  const [adding, setAdding] = useState(false), [url, setUrl] = useState(''), [title, setTitle] = useState('');
+  const okUrl = (() => { try { const u = new URL(url.trim()); return u.protocol === 'https:' || u.protocol === 'http:'; } catch (e) { return false; } })();
+  const save = e => { e.preventDefault(); if (!okUrl) return;
+    set(S.update(s, x => { x.newsLinks = { ...(x.newsLinks || {}) }; x.newsLinks[p.id] = [{ url: url.trim(), title: title.trim(), at: Date.now() }, ...(x.newsLinks[p.id] || [])].slice(0, 30); }));
+    setUrl(''); setTitle(''); setAdding(false); ui.toast('Link saved on this device.', 'green'); };
+  const drop = i => set(S.update(s, x => { x.newsLinks = { ...(x.newsLinks || {}) }; x.newsLinks[p.id] = (x.newsLinks[p.id] || []).filter((_, j) => j !== i); }));
+  if (src === 'off') return html`<div class="empty"><${Icon} n="news" s=${34} /><p>Player news is turned off. Turn it back on in Profile › Data sources.</p></div>`;
+  const items = news ? news.items : null;
+  return html`<div class="news">
+    ${news && news.source.sample && html`<p class="nsample"><b>Sample news.</b> These are placeholders that show how updates will look. None of them is a real report about ${p.first} ${p.last}.</p>`}
+    ${!items ? html`<p class="hint">Loading news…</p>`
+      : news.error ? html`<div class="empty"><p>${news.error} Nothing here is out of date: try again in a moment.</p></div>`
+      : !items.length ? html`<div class="empty"><${Icon} n="news" s=${34} /><p>No recent updates for ${p.last}. Injuries, transactions and role changes show here with their source and time.</p></div>`
+      : items.map(it => html`<article class=${cx('nitem', it.sample && 'sample', 'c-' + it.category)} key=${it.event_id}>
+          <div class="nhd"><b>${CATEGORY[it.category] || it.category}</b><i class=${'nst ' + it.status}>${STATUS[it.status] || it.status}</i><time datetime=${it.published_at}>${ago(it.published_at)}</time></div>
+          <h4>${it.headline}</h4>
+          ${it.short_note && html`<p>${it.short_note}</p>`}
+          <div class="nft"><span class="nsrc">${it.provider}</span>
+            ${it.source_url ? html`<a href=${it.source_url} target="_blank" rel="noopener noreferrer">${it.mine ? 'Open link' : 'Read full update'}</a>` : html`<span class="nnolink">No source link (sample)</span>`}
+            ${it.mine && html`<button class="nrm" onClick=${() => drop(it.idx)}>Remove</button>`}</div>
+        </article>`)}
+    ${adding ? html`<form class="naddf" onSubmit=${save}>
+        <input type="url" inputmode="url" placeholder="Paste an article link" aria-label="Article link" value=${url} onInput=${e => setUrl(e.target.value)} />
+        <input placeholder="Headline (optional)" aria-label="Headline" value=${title} onInput=${e => setTitle(e.target.value)} />
+        <div class="btnrow"><button type="button" class="ghost" onClick=${() => setAdding(false)}>Cancel</button><button class="primary" type="submit" disabled=${!okUrl}>Save link</button></div></form>`
+      : html`<button class="ghost wide nadd" onClick=${() => setAdding(true)}><${Icon} n="pluso" s=${20} />Save a news link</button>`}
+    <p class="foot">${news && news.source.sample ? 'A licensed news feed (RotoWire or FantasyPros) replaces the samples later. ' : ''}Links you save stay on this phone and open the publisher's own page.</p>
+  </div>`;
+}
+
+// ADP details: source, format, league size, date window and sample, so the number is never read without context.
+function AdpSheet({ s, ui, id, onClose }) {
+  const adp = useAdp(s), m = adp.meta, o = adp.rows[id], p = BY_ID[id], mine = S.overallRank(s, id);
+  const rows = [['Overall ADP', o ? o.overall.toFixed(1) : 'Not drafted'], ['Average round', o ? o.avgRound.toFixed(1) : '–'], ['Drafted in', o ? o.pctDrafted + '% of drafts' : '–'],
+    ['Your rank', '#' + mine], ['Source', m.name], ['Drafts', m.draftType || 'Unknown format'], ['League size', m.teams ? m.teams + ' teams' : 'Unknown'], ['Scoring', m.scoring || 'Unknown'],
+    ['Date window', m.window || 'Unknown'], ['Sample size', m.sampleSize ? m.sampleSize + ' drafts' : m.sample ? 'None (sample)' : 'Unknown'], ['Updated', m.retrievedAt || (m.sample ? 'Never (sample)' : 'Unknown')]];
+  return html`<${Sheet} title="ADP" onClose=${onClose}>${close => html`
+    <div class="shead light"><span></span><b>${nm(p)} · ADP</b><button class="tbtn" onClick=${close}>Done</button></div>
+    ${m.sample && html`<p class="nsample in"><b>Sample data.</b> ${m.note}</p>`}
+    ${o && html`<p class=${cx('verdict', adpGap(o, mine) >= 1 && 'hi', adpGap(o, mine) <= -1 && 'lo')}>${gapText(adpGap(o, mine))}</p>`}
+    <div class="card flush adpdl">${rows.map(([k, v]) => html`<div class="adpdr"><span>${k}</span><b>${v}</b></div>`)}</div>
+    <p class="hint left">ADP is the average pick where other drafters take a player. It is not an expert rank or your rank, and it only means something with its source, dates and format. In a keeper league some players are gone before the draft starts.</p>
+    <div class="btnrow"></div>`}
+  </${Sheet}>`;
+}
+
 function PlayerCard({ s, set, ui, id: id0, seq }) {
   // Kyle (Dec 19): opened from a ranking or list, the cards above and below peek out; tap one to move to that player.
   const [id, setId] = useState(id0);
@@ -1238,6 +1288,8 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
   const p = BY_ID[id];
   const [tab, setTab] = useState('Stats');
   const g = SPORTS.baseball.groups[p.group];
+  const adp = useAdp(s), ao = adp.rows[id], mine = S.overallRank(s, id), gap = adpGap(ao, mine);
+  const news = useNews(s, id);
   const board = s.board;
   const inBoard = S.boardIds(s, board).includes(id);
   const myLists = s.lists.filter(l => l.players.includes(id));
@@ -1332,7 +1384,12 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
         <div><b>${p.expert ? p.rank : '–'}</b><small>Expert</small></div>
         <div><b>${myLists.length}</b><small>Lists</small></div>
       </div>
-      <div class="ptabs">${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => setTab(t)}>${t === 'News' && html`<i class="ndot"></i>`}${t}</button>`)}</div>
+      ${/* Kyle's ADP plan: a quiet row right under your ranks. Tap for source, format and date. */ ''}
+      ${adp.meta.id !== 'off' && html`<button class="adprow" onClick=${() => ui.sheet({ type: 'adp', id })} aria-label="ADP details">
+        <span class="adpl"><b>${adp.meta.short} ${ao ? ao.overall.toFixed(1) : '–'}</b>${adp.meta.sample && html`<i class="smp">Sample</i>`}</span>
+        <small>${ao ? `${gapText(gap)} · ${adp.meta.sample ? 'not real drafts' : `${adp.meta.teams}-team ${adp.meta.scoring}`}` : 'Not drafted in this sample'}</small>
+        <${Icon} n="chevr" s=${20} cls="mute" /></button>`}
+      <div class="ptabs">${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => setTab(t)}>${t === 'News' && news && hasHot(news.items) && html`<i class="ndot"></i>`}${t}</button>`)}</div>
       ${tab === 'Stats' && html`<div class="sdrop"><label><b>2026</b><select class="ovl" aria-label="Season"><option>2026</option></select><${Icon} n="down" s=${24} /></label>
           <label><b>Season</b><select class="ovl" aria-label="Splits"><option>Season</option></select><${Icon} n="down" s=${24} /></label></div>
         <div class="sgrid">${(() => {   // Kyle (Dec 19): first row = the traditional 5x5 roto categories
@@ -1340,11 +1397,12 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
           return [...five.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !five.includes(x[1]))];
         })().map(([l, k]) => html`<div><b>${p.s[k] ?? '–'}</b><small>${l}</small></div>`)}</div>
         <p class="foot">${p.prospect ? 'No 2026 major league stats yet.' : `2026 stats via ${SOURCES.stats}`}</p>`}
-      ${tab === 'News' && html`<div class="empty"><${Icon} n="news" s=${34} /><p>Player news shows here once a news source is connected.</p></div>`}
+      ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
       ${tab === 'Lists' && html`<div class="card">${s.lists.map(l => html`<button class="lrow" onClick=${() => l.id === 'keepers' && !l.players.includes(id) ? ui.sheet({ type: 'keeper', ids: [id] }) : set(S.toggleInList(s, l.id, [id]))}>
           <${ListBadge} l=${l} /><b>${l.name}</b><${Icon} n=${l.players.includes(id) ? 'checkc' : 'pluso'} s=${32} cls=${l.players.includes(id) ? '' : 'mute'} /></button>`)}</div>`}
       ${tab === 'Experts' && html`<div class="experts">
         <div class="xrow"><span>Your rank</span><b>#${S.overallRank(s, id)}</b></div>
+        ${adp.meta.id !== 'off' && html`<button class="xrow" onClick=${() => ui.sheet({ type: 'adp', id })}><span>${adp.meta.short}<small>${adp.meta.sample ? 'Sample data, not real drafts' : `${adp.meta.teams}-team ${adp.meta.scoring}`}${ao ? ' · ' + gapText(gap) : ''}</small></span><b>${ao ? ao.overall.toFixed(1) : '–'}</b></button>`}
         <div class="xrow"><span>Early 2027 top 300<small>Matthew Pouliot · NBC Sports</small></span><b>${p.expert ? '#' + p.rank : 'Not loaded'}</b></div>
         ${p.expert && html`<p class=${cx('verdict', S.overallRank(s, id) < p.rank ? 'hi' : S.overallRank(s, id) > p.rank ? 'lo' : '')}>${S.overallRank(s, id) === p.rank ? 'You agree with the expert board.' : S.overallRank(s, id) < p.rank ? `You're ${p.rank - S.overallRank(s, id)} spots higher than the experts.` : `You're ${S.overallRank(s, id) - p.rank} spots lower than the experts.`}</p>`}
         <a class="srclink" href=${SOURCES.ranksUrl} target="_blank" rel="noopener">Read the full rankings</a>
@@ -1850,6 +1908,12 @@ function Profile({ s, set, ui }) {
       <h3 class="sect">Motion</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'motion', k: 'motion' })}>
         <span class="lbadge" style="--lc:#111B30;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Motion controller</b><span class="cnt">Ease and timing</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
+      <h3 class="sect">Data sources</h3>
+      <p class="hint left">Player news and ADP each come through their own source, so a licensed feed can replace the samples without changing anything else.</p>
+      <div class="dsrc"><b>Player news</b><div class="seg">${NEWS_CHOICES.map(([k, l]) => html`<button class=${cx((s.newsSource || 'sample') === k && 'on')} onClick=${() => set(S.update(s, x => { x.newsSource = k; }))}>${l}</button>`)}</div>
+        <small>${{ sample: 'Labelled sample updates plus links you save on player cards.', links: 'Only links you save on player cards.', off: 'The News tab is turned off.' }[s.newsSource || 'sample']}</small></div>
+      <div class="dsrc"><b>ADP</b><div class="seg">${ADP_CHOICES.map(([k, l]) => html`<button class=${cx((s.adpSource || 'sample') === k && 'on')} onClick=${() => set(S.update(s, x => { x.adpSource = k; }))}>${l}</button>`)}</div>
+        <small>${(s.adpSource || 'sample') === 'off' ? 'ADP is hidden on player cards and Rankings.' : 'Made-up sample numbers, not real drafts. Yahoo, FantasyPros or NFBC can plug in once licensed.'}</small></div>
       <h3 class="sect">Data</h3>
       <div class="card note"><p><b>2026 stats</b> from ${SOURCES.stats}. <b>Starting order</b> from ${SOURCES.ranks}. Player photos are placeholders until licensed headshots are in place; a live data feed comes next.</p></div>
       <h3 class="sect">Backup</h3>
@@ -2358,6 +2422,7 @@ function App({ boot }) {
       ${sheet.type === 'newlist' && html`<${NewListSheet} ...${props} then=${sheet.then} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'pick' && html`<${PickSheet} ...${props} listId=${sheet.listId} group=${sheet.group} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'keeper' && html`<${KeeperSheet} ...${props} ids=${sheet.ids} onClose=${() => setSheet(null)} />`}
+      ${sheet.type === 'adp' && html`<${AdpSheet} ...${props} id=${sheet.id} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'restore' && html`<${RestoreSheet} ...${props} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'share' && html`<${ShareSheet} ...${props} title=${sheet.title} ids=${sheet.ids} poll=${sheet.poll} onClose=${() => setSheet(null)} />`}
     </div>`}

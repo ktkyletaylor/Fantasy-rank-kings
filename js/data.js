@@ -101,7 +101,7 @@ function normalise(snap) {
       const [age, throws, mlbam, g, gs, ip, w, k, bb, sv, era, whip] = d;
       const inn = innings(ip);
       return {
-        id, first, last, team, rank, mlbam, pos: [rankPos], age, bats: '', throws, group: 'pitchers', sport: 'baseball', img: CUTOUTS.has(id),
+        id, first, last, team, rank, mlbam, pos: [rankPos], age, bats: '', throws, group: 'pitchers', sport: 'baseball', img: CUTOUTS.has(id), expert: rank <= 300,
         s: { age, g, ip: ip.toFixed(1), w, k, sv, era: era.toFixed(2), whip: whip.toFixed(2), k9: (k * 9 / inn).toFixed(1), bb9: (bb * 9 / inn).toFixed(1), kbb: (k / Math.max(bb, 1)).toFixed(2),
           ...pitExtra(X.pit[mlbam], gs, sv, bb) }
       };
@@ -109,7 +109,7 @@ function normalise(snap) {
     const [age, bats, mlbam, fgPos, g, r, hr, rbi, sb, avg, obp, slg, wrc] = d;
     const pos = [...new Set([rankPos, ...fgPos.split('/')])].filter(x => x !== 'DH' || rankPos === 'DH' || fgPos === 'DH');
     return {
-      id, first, last, team, rank, mlbam, pos, age, bats: bats === 'B' ? 'S' : bats, throws: TH[mlbam] || '', group: 'hitters', sport: 'baseball', img: CUTOUTS.has(id),
+      id, first, last, team, rank, mlbam, pos, age, bats: bats === 'B' ? 'S' : bats, throws: TH[mlbam] || '', group: 'hitters', sport: 'baseball', img: CUTOUTS.has(id), expert: rank <= 300,
       s: { age, g, r, hr, rbi, sb, avg: f3(avg), obp: f3(obp), slg: f3(slg), ops: f3(obp + slg), wrc, ...batExtra(X.bat[mlbam], hr, sb) }
     };
   });

@@ -19,7 +19,7 @@ function sampleAdp() {
     if (!p.expert) continue;                              // ranks 301+ (deep keepers, prospects): not drafted in the sample
     const spread = 2 + p.rank * 0.16;
     const v = Math.max(1, p.rank + (unit(p.id, 'adp') * 2 - 1) * spread);
-    out[p.id] = { overall: Math.round(v * 10) / 10, avgRound: Math.round((v / 12 + 0.5) * 10) / 10, pctDrafted: Math.round(Math.max(40, 100 - p.rank / 4)) };
+    out[p.id] = { overall: Math.round(v * 10) / 10, avgRound: Math.round(((v - 1) / 12 + 1) * 10) / 10, pctDrafted: Math.round(Math.max(40, 100 - p.rank / 4)) };
   }
   return out;
 }
