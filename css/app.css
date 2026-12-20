@@ -1435,3 +1435,17 @@ a.xrow{color:inherit;text-decoration:none}
 /* Kyle (Dec 20): no button over the faces; the whole hero starts ranking, with a small hint along the bottom */
 .chero .play{display:none}
 .chero .chint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);white-space:nowrap;font-size:12px;font-weight:600;color:#fff;background:#03102Ecc;padding:4px 10px;border-radius:12px;pointer-events:none}
+/* Kyle (Dec 20): Compare in sets: dock = Skip · progress ring · Toss-up; Suggest a set on an empty Compare */
+.dock.dset{justify-content:space-between;gap:8px;cursor:default;padding-top:8px;padding-bottom:calc(8px + var(--sab))}
+.dock .dact{flex:1;height:40px;border-radius:20px;border:0;background:var(--subtle);color:var(--ink);font-weight:600;font-size:15px}
+.dock .dact:active{transform:scale(.97)}
+.dock .dring{flex:none;display:flex;align-items:center;gap:8px;background:none;border:0;padding:0 6px;color:inherit}
+.dock .dring span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1}
+.dock .dring b{font-size:15px}
+.dring svg{transform:rotate(-90deg)}
+.dring .rbg{fill:none;stroke:var(--subtle);stroke-width:4}
+.dring .rfg{fill:none;stroke:var(--green);stroke-width:4;stroke-linecap:round;stroke-dasharray:94.25;transition:stroke-dashoffset var(--m-base) var(--e-move)}
+.app.night .dock .dact{background:#ffffff18;color:#fff}
+.csuggest{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 24px 8px;text-align:center}
+.csuggest .primary{display:inline-flex;align-items:center;gap:8px}
+.csuggest small{color:var(--mid);font-size:13px;line-height:1.35}

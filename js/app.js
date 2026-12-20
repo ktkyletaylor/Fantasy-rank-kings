@@ -1378,6 +1378,24 @@ const photoCx = th => { const r = th.getBoundingClientRect(), im = th.querySelec
 // category they relate to. Hitters: rates/alternates, hit types, volume and discipline. Pitchers: alternates/ratios, workload, allowed.
 // Kyle (Dec 20): the card's stats come in two pages you swipe between, 5x5 row and its related row first, extras on
 // page 2, with page dots. Native horizontal scroll-snap, so the card's vertical drag and scroll stay untouched.
+// Kyle (Dec 20): Compare in sets. SET_SIZE players in a suggested set, at most SET_MAX in any one set.
+const SET_SIZE = 6, SET_MAX = 8;   // about 10-15 calls a set
+// A suggested set: SET_SIZE neighbours on the board (top 200 of the group), skipping players settled in recent sets,
+// scored by how unsure the board is there: distance from ADP plus a bump when the window crosses a tier line.
+function suggestSet(s, g, adp) {
+  const recent = new Set(s.settled || []), tiers = (s.tiers[s.sport] || {})[g] || (s.tiers[s.sport] || {}).overall || [];
+  const ids = S.boardIds(s, g).slice(0, 200).filter(id => !recent.has(id) && !S.listById(s, 'compare').players.includes(id));
+  if (ids.length < 2) return [];
+  const all = S.boardIds(s, g), lines = new Set(tiers.map(t => all[t[0]]).filter(Boolean));
+  const unsure = id => { const o = adp && adp.rows && adp.rows[id], r = S.overallRank(s, id); return o && o.overall ? Math.min(60, Math.abs(o.overall - r)) : 6; };
+  let best = 0, score = -1;
+  for (let i = 0; i + SET_SIZE <= ids.length || i === 0; i++) {
+    const w = ids.slice(i, i + SET_SIZE), sc = w.reduce((a, id) => a + unsure(id), 0) + (w.slice(1).some(id => lines.has(id)) ? 25 : 0) - i * 0.15;
+    if (sc > score) { score = sc; best = i; }
+    if (i + SET_SIZE >= ids.length) break;
+  }
+  return ids.slice(best, best + SET_SIZE);
+}
 // Kyle (Dec 20): the Compare hero starts ranking on a tap or a swipe up (no button over the faces).
 const heroSwipe = { y: null, t: 0 };
 function StatPages({ children }) {
@@ -2353,14 +2371,20 @@ function CompareHome({ s, set, ui }) {
   const count = gg => bucket.filter(id => BY_ID[id].group === gg).length;
   const ids = s.order[s.sport].filter(id => bucket.includes(id) && BY_ID[id].group === g);
   const c = colsFor(s, g);
-  const hero = ids.slice(0, 2);
+  // Kyle (Dec 20): Compare runs in sets. A set is up to SET_MAX players from the bucket (board order); when it's saved
+  // they clear out of Compare and the next set is whoever is left.
+  const setIds = ids.slice(0, SET_MAX), more = ids.length - setIds.length;
+  const hero = setIds.slice(0, 2);
+  const adpS = useAdp(s);
   const scr = useRef(null), sRef = useRef(s); sRef.current = s;
   const [trash, setTrash] = useState(null);
   // Kyle (Dec 19): a strong pull down on Compare starts ranking (same resistance and tick as the boards' pull).
   const tblRef = useRef(null), idsRef = useRef(ids); idsRef.current = ids;
   // Kyle (744272a3): the duel grows out of the hero, so the first two players carry straight into it.
   const heroFrom = () => { const h = scr.current && scr.current.querySelector('.chero'); return h ? { hero: true } : undefined; };
-  usePullDown(tblRef, () => { if (idsRef.current.length >= 2) ui.startDuel(g, idsRef.current, heroFrom()); }, !edit && ids.length >= 2);
+  usePullDown(tblRef, () => { if (idsRef.current.length >= 2) ui.startDuel(g, idsRef.current.slice(0, SET_MAX), heroFrom()); }, !edit && ids.length >= 2);
+  const suggest = () => { const pick = suggestSet(sRef.current, g, adpS); if (!pick.length) { ui.toast('Every player near the top has been compared recently.'); return; }
+    set(S.toggleInList(sRef.current, 'compare', pick, true)); ui.toast(`Suggested set: ${pick.length} ${g} near each other`); };
   // Kyle: in Edit, the hero becomes "Clear all" for this group.
   const clearAll = () => ui.confirm({ text: `Remove all ${ids.length} ${g} from Compare? They stay in your rankings.`, action: `Clear all ${g}`, danger: true,
     onYes: () => { set(S.toggleInList(sRef.current, 'compare', ids, false)); setEdit(false); } });
@@ -2374,12 +2398,14 @@ function CompareHome({ s, set, ui }) {
     ${!edit && ids.length >= 2 && html`<div class="pullhint" aria-hidden="true"><${Icon} n="down" s=${20} /><span class="ph1">Pull to start ranking</span><span class="ph2">Release to start</span></div>`}
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tblRef}>
       ${edit ? html`<button class="cclear" disabled=${!ids.length} onClick=${clearAll}><${Icon} n="trash" s=${24} /><b>Clear all ${g}</b><small>${ids.length} in Compare</small></button>`
-      : html`<button class="chero" disabled=${ids.length < 2} onClick=${() => { if (Date.now() - (heroSwipe.t || 0) > 600) ui.startDuel(g, ids, heroFrom()); }} aria-label=${`Start ranking ${ids.length} ${g}`}
-        onPointerDown=${e => { heroSwipe.y = e.clientY; }} onPointerUp=${e => { if (heroSwipe.y != null && heroSwipe.y - e.clientY > 40 && ids.length >= 2) { heroSwipe.t = Date.now(); ui.startDuel(g, ids, heroFrom()); } heroSwipe.y = null; }}>
+      : html`<button class="chero" disabled=${ids.length < 2} onClick=${() => { if (Date.now() - (heroSwipe.t || 0) > 600) ui.startDuel(g, setIds, heroFrom()); }} aria-label=${`Start ranking a set of ${setIds.length} ${g}`}
+        onPointerDown=${e => { heroSwipe.y = e.clientY; }} onPointerUp=${e => { if (heroSwipe.y != null && heroSwipe.y - e.clientY > 40 && ids.length >= 2) { heroSwipe.t = Date.now(); ui.startDuel(g, setIds, heroFrom()); } heroSwipe.y = null; }}>
         ${hero.length === 2 ? hero.map(id => html`<div style=${`--tc:${S.teamColor(BY_ID[id].team)}`}><${Portrait} p=${BY_ID[id]} /></div>`)
           : html`<div class="cempty"><p>Add at least two ${g} to start ranking.</p></div>`}
-        ${hero.length === 2 && html`<span class="chint">Tap a player to start · ${ids.length} ${g}</span>`}
+        ${hero.length === 2 && html`<span class="chint">Tap a player to start · set of ${setIds.length}${more ? ` · ${more} more after` : ''}</span>`}
       </button>`}
+      ${!edit && ids.length < 2 && html`<div class="csuggest"><button class="primary" onClick=${suggest}><${Icon} n="sparkle" s=${18} />Suggest a set</button>
+        <small>Picks ${SET_SIZE} ${g} close together on your board where you're least settled: near a tier line, or far from ADP.</small></div>`}
       <${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: g })} />
       ${ids.map(id => html`<${PlayerRow} key=${id} s=${s} id=${id} rank=${S.overallRank(s, id)} onOpen=${x => ui.push({ type: 'player', id: x, seq: ids })}
         rowRef=${el => { if (el) el.onpointerdown = edit ? null : toss(id); }}
@@ -2503,7 +2529,15 @@ function Duel({ s, set, ui, group, ids, from }) {
     return ns[sink] && ns[sink] !== cur[sink] ? { side: sink, id: ns[sink] } : null;
   }, [sess, candSide, dragWin]);
 
-  function decide(side) {
+  // Kyle (Dec 20): Toss-up keeps them in your current order; Skip sets this player aside until a later set.
+  const tossUp = () => { if (!cur.left || !cur.right) return; decide(before.indexOf(cur.left) <= before.indexOf(cur.right) ? 'left' : 'right', true); };
+  const skipOne = () => {
+    if (busy.current || E.done(sess)) return;
+    const gone = sess.cand, next = E.skip(sess);
+    setHist(h => [...h, { sess, candSide }]); setSess(next);
+    setToast({ placed: `${BY_ID[gone].last} skipped for this set`, k: Date.now() });
+  };
+  function decide(side, toss) {
     if (busy.current || E.done(sess)) return;
     busy.current = true;
     const winner = cur[side], other = side === 'left' ? 'right' : 'left', loser = cur[other];
@@ -2525,7 +2559,7 @@ function Duel({ s, set, ui, group, ids, from }) {
     setHist(h => [...h, { sess, candSide }]);
     setSess(next); setCandSide(nCandSide);
     const placedMsg = placedNow.length ? placedNow.map(x => `${BY_ID[x.id].last} #${next.sorted.indexOf(x.id) + 1}`).join(' · ') : null;
-    setToast({ up: BY_ID[winner].last, down: BY_ID[loser].last, upSide: side, placed: placedMsg, k: Date.now() });
+    setToast(toss && !placedMsg ? { placed: `Toss-up · ${BY_ID[winner].last} stays ahead`, k: Date.now() } : { up: BY_ID[winner].last, down: BY_ID[loser].last, upSide: side, placed: placedMsg, k: Date.now() });
     if (tip) { setTip(false); set(S.update(s, x => { x.seenTip = true; })); }
     setTimeout(() => { setGhosts([]); setEnter({}); busy.current = false; }, ms('slow') + 30);
   }
@@ -2635,11 +2669,12 @@ function Duel({ s, set, ui, group, ids, from }) {
       ${tip && html`<div class="tip" onClick=${() => { setTip(false); set(S.update(s, x => { x.seenTip = true; })); }}>
         <div class="hand"></div><p><b>Swipe a player up</b> to rank them higher.<br />Swipe down to drop them.</p><small>Tap to start</small></div>`}
     </div>
-    <div class="dock" onClick=${() => setManage(true)}>
-      <${Icon} n="clist" s=${32} /><b>Compare</b>
-      <div class="dprog"><i style=${`width:${progress / sess.total * 100}%`}></i></div>
-      <small>${progress}/${sess.total}</small>
-      <button class="dopen" aria-label="Open Compare details"><${Icon} n="chevu" s=${24} /></button>
+    <div class="dock dset">
+      <button class="dact" onClick=${skipOne} aria-label="Skip this player for now">Skip</button>
+      <button class="dring" onClick=${() => setManage(true)} aria-label=${`Set progress: ${progress} of ${sess.total} placed. Open details`}>
+        <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="rbg" /><circle cx="18" cy="18" r="15" class="rfg" style=${`stroke-dashoffset:${94.25 * (1 - progress / Math.max(1, sess.total))}`} /></svg>
+        <span><b>Set</b><small>${progress}/${sess.total}</small></span></button>
+      <button class="dact" onClick=${tossUp} aria-label="Too close to call: keep your current order">Toss-up</button>
     </div>
     ${manage && html`<${Sheet} full title="Compare details" onClose=${() => setManage(false)}>${close => html`
       <div class="shead light"><span></span><b>${from || S.boardLabel(group)} · ${sess.asked} calls</b><button class="tbtn" onClick=${close}>Done</button></div>
@@ -2659,10 +2694,14 @@ function Duel({ s, set, ui, group, ids, from }) {
 function Results({ s, set, ui, group, sess, before, from, onAgain, onUndo }) {
   const [saved, setSaved] = useState(false);
   const order = sess.sorted;
+  const left = useMemo(() => S.listById(s, 'compare').players.filter(id => BY_ID[id].group === group && !order.includes(id)).length, [saved]);
   const boards = ['Overall', S.boardLabel(group), ...new Set(order.flatMap(id => BY_ID[id].pos))];
   const save = () => {
     let ns = S.writeBoardOrder(s, 'overall', order);
-    ns = S.update(ns, x => { x.rankedCount = (x.rankedCount || 0) + 1; });
+    // Kyle (Dec 20): a finished set clears out of Compare (skipped players stay for a later set), and is remembered
+    // so suggested sets move on to players you haven't settled yet.
+    ns = S.toggleInList(ns, 'compare', order, false);
+    ns = S.update(ns, x => { x.rankedCount = (x.rankedCount || 0) + 1; x.settled = [...order, ...(x.settled || []).filter(id => !order.includes(id))].slice(0, 300); });
     set(ns); setSaved(true); ui.toast('Rankings updated', 'green');
   };
   return html`<div class="results">
@@ -2671,11 +2710,11 @@ function Results({ s, set, ui, group, sess, before, from, onAgain, onUndo }) {
       ${onUndo && !saved && html`<button class="dbtn" aria-label="Undo last call" onClick=${onUndo}><${Icon} n="undo" s=${18} /></button>`}
     </div>
     <div class="crown"><${Icon} n="crown" s=${44} w=${1.8} /></div>
-    <h2>Ranked your way.</h2>
-    <p>${sess.asked} head-to-head calls${sess.inferred ? `. ${sess.inferred} more settled themselves` : ''}.</p>
+    <h2>${saved ? 'Set cleared.' : 'Set done.'}</h2>
+    <p>${sess.asked} head-to-head calls${sess.inferred ? `. ${sess.inferred} more settled themselves` : ''}${(sess.skipped || []).length ? `. ${sess.skipped.length} skipped for a later set` : ''}.</p>
     <div class="scroll rlist">
       ${order.map((id, i) => {
-        const was = before.indexOf(id), mv = was - i;
+        const was = before.filter(x => order.includes(x)).indexOf(id), mv = was - i;   // skipped players don't count
         return html`<div class="rrow" style=${`--tc:${S.teamColor(BY_ID[id].team)}`}><span class="rk">${i + 1}</span><${Thumb} p=${BY_ID[id]} size=${38} />
           <span class="who"><b>${nm(BY_ID[id])}</b><small>${BY_ID[id].team} · ${posLabel(BY_ID[id])}</small></span>
           <span class=${cx('mv', mv > 0 && 'up', mv < 0 && 'down')}>${mv > 0 ? `▲ ${mv}` : mv < 0 ? `▼ ${-mv}` : '–'}</span></div>`;
@@ -2683,8 +2722,9 @@ function Results({ s, set, ui, group, sess, before, from, onAgain, onUndo }) {
       <div class="updates"><b>The following rankings will be updated</b>${boards.map(b => html`<span><${Icon} n="check" s=${14} w=${3} />${b}</span>`)}</div>
     </div>
     <div class="ractions2">
-      ${saved ? html`<button class="primary wide" onClick=${() => { ui.pop(); ui.tab('rankings'); }}>View my rankings</button>`
-        : html`<button class="primary wide" onClick=${save}>Save to my rankings</button>`}
+      ${saved ? (left >= 2 ? html`<button class="primary wide" onClick=${ui.pop}>Next set · ${Math.min(left, SET_MAX)} ${group}</button>`
+          : html`<button class="primary wide" onClick=${() => { ui.pop(); ui.tab('rankings'); }}>View my rankings</button>`)
+        : html`<button class="primary wide" onClick=${save}>Save and clear this set</button>`}
       <div class="btnrow"><button class="ghost onDark" onClick=${() => ui.sheet({ type: 'share', poll: true, ids: order.slice(0, 2) })}><${Icon} n="share" s=${17} />Share as poll</button>
         <button class="ghost onDark" onClick=${onAgain}><${Icon} n="undo" s=${17} />Rank again</button></div>
     </div>

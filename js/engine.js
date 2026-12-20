@@ -91,3 +91,20 @@ export function choose(prev, winner) {
   s.lastChoice = { winner, loser, candWon };
   return s;
 }
+
+// Kyle (Dec 20): Skip sets the current player aside for this set. They keep their spot on the board and
+// return in a later set; whoever else is still unplaced carries on.
+export function skip(prev) {
+  const s = clone(prev);
+  s.placed = [];
+  const id = s.cand;
+  if (!id) return s;
+  s.skipped = [...(s.skipped || []), id];
+  delete s.bounds[id];
+  s.queue = s.queue.filter(x => x !== id);
+  s.cand = null; s.opp = null;
+  s.total--;
+  pick(s, null);
+  s.lastChoice = null;
+  return s;
+}
