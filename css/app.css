@@ -1266,3 +1266,12 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .app .switch.on,.app.night .switch.on{background:var(--blue)}
 .app .switch.on i{background:#fff}
 .app .sheet.dark .switch:not(.on),.app.night .switch:not(.on){background:#ffffff33;box-shadow:none}
+/* Kyle (Dec 20): sideways stats slide by transform, not by scrolling the table (iOS clamped scrollLeft and fought
+   vertical momentum). Rows and the header are exactly screen wide and clip; their stat sections move by --sx. */
+.rtable .prow{width:100%;min-width:100%}
+.rtable .rmain{width:max-content;min-width:100%}
+.rtable .colhead{width:100%;min-width:100%;overflow:clip}
+.rtable .rmain>.sec,.rtable .colhead>.sec{flex:none;transform:translateX(calc(-1 * var(--sx,0px)))}
+.rtable .rmain>.lp:not(.full),.rtable .colhead>.lp{flex:none}
+.rtable .tapfor{position:relative;left:clamp(0px, calc(var(--sx,0px) - var(--st,0px)), calc(var(--sw,0px) - var(--statw,160px)))}
+.rtable .tapfor.fwd{left:clamp(0px, calc(var(--sx,0px) - var(--st,0px) - 4px), calc(var(--sw,0px) - var(--statw,160px) - 4px))}

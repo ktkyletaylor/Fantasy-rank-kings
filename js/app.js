@@ -174,17 +174,12 @@ const applyV = (t, v) => {
   t.style.setProperty('--tk', (room ? 60 * tuck / room : 0) + 'px');
   t.style.setProperty('--tp', room ? (tuck / room).toFixed(3) : 0);     // 0..1 condense progress (rank column shrinks too)
   if (t._sx !== (v > 4)) { t._sx = v > 4; t.classList.toggle('sx', t._sx); }
-  t.scrollLeft = Math.max(0, v - tuck);
+  t.style.setProperty('--sx', Math.max(0, v - tuck) + 'px');   // stats slide by transform; the table itself never scrolls sideways
 };
-// Kyle (Dec 19): scrolling up or down in pitcher stats kept snapping back to hitters. While rows scroll in and out
-// of view (content-visibility), the table's scroll width can dip for a moment and the browser clamps scrollLeft
-// back toward 0. The sideways position lives in t._v, so put scrollLeft back whenever the table scrolls.
-document.addEventListener('scroll', e => {
-  const t = e.target;
-  if (!t || !t.classList || !t.classList.contains('rtable') || t._v == null) return;
-  const want = Math.max(0, t._v - Math.min(Math.max(0, t._v), roomOf(t)));
-  if (Math.abs(t.scrollLeft - want) > 1) t.scrollLeft = want;
-}, { capture: true, passive: true });
+// Kyle (Dec 19/20): scrolling up or down in pitcher stats kept snapping back to hitters, then felt buggy on iPhone.
+// The sideways position used to be the table's scrollLeft, which Safari clamps while rows paint in and out, and
+// writing it back during a vertical fling fights momentum. Now nothing in the table is wider than the screen: the
+// stat sections slide with a transform (--sx), so vertical scrolling is untouched and there is nothing to clamp.
 // Kyle: hitter and pitcher stats scroll separately. A swipe stays inside the section you're in (even over the "Double tap" cell); only a double tap on that cell switches.
 const secWidths = t => {
   const h = t.querySelector('.colhead [data-sec="hitters"]'), p = t.querySelector('.colhead [data-sec="pitchers"]');
@@ -337,13 +332,14 @@ function sortByV(ids, key, vk) {
 
 function StatCells({ s, p, c }) {
   const lead = k => { const b = c.leaders && c.leaders[p.group] && c.leaders[p.group][k]; return b != null && parseFloat(p.s[k]) === b; };
-  return c.sections.map(sec => sec.group === p.group
+  let st = 0;   // where each section starts in the stat strip (the "Double tap" cue uses it to stay in view)
+  return c.sections.map(sec => { const at = st; st += sec.keys.length * CW + 4; return sec.group === p.group
     ? html`<div class="sec" data-g=${sec.group}>${sec.keys.map(k => isV(k) ? vCell(c, p.id, k) : lead(k) ? html`<span class="cv lead" data-k=${k}><em>${p.s[k]}</em></span>` : html`<span class="cv" data-k=${k}>${p.s[k] ?? '–'}</span>`)}</div>`
-    : html`<div class="sec other" style=${`width:${sec.keys.length * CW + 4}px`}>
+    : html`<div class="sec other" style=${`width:${sec.keys.length * CW + 4}px;--st:${at}px;--sw:${sec.keys.length * CW + 4}px`}>
         <button class=${cx('tapfor', p.group === 'pitchers' && 'fwd')} data-go=${p.group} aria-label=${`Double tap for ${p.group === 'pitchers' ? 'pitcher' : 'hitter'} stats`} onClick=${e => dblJump(e, p.group)}>
           ${p.group === 'pitchers'
             ? html`<span>Double tap</span><${Icon} n="dblr" s=${20} />`
-            : html`<${Icon} n="dbll" s=${20} /><span>Double tap</span>`}</button></div>`);
+            : html`<${Icon} n="dbll" s=${20} /><span>Double tap</span>`}</button></div>`; });
 }
 
 // One player row (Figma "Player List Full"): rank, photo, name, then stats that
