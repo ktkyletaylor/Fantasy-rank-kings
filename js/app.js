@@ -1134,8 +1134,6 @@ function FilterSheet({ s, set, ui, onClose }) {
       ${/* Kyle (Dec 19): the stat-leader star and photo view moved here from the Rankings header */ ''}
       <div class=${cx('frow', lead && 'set')}><span>Stat leaders</span><span class="tog"><small>${lead ? 'Show' : 'Hide'}</small>
         <button role="switch" aria-checked=${lead} aria-label="Highlight stat leaders" class=${cx('switch', lead && 'on')} onClick=${() => set(S.update(s, x => { x.highlight = !lead; }))}><i></i></button></span></div>
-      <div class=${cx('frow', s.listLead && 'set')}><span>List leaders<small class="fsub">Best among only that list’s players</small></span><span class="tog"><small>${s.listLead ? 'Show' : 'Hide'}</small>
-        <button role="switch" aria-checked=${!!s.listLead} aria-label="Highlight list leaders" class=${cx('switch', s.listLead && 'on')} onClick=${() => set(S.update(s, x => { x.listLead = !s.listLead; }))}><i></i></button></span></div>
       <div class=${cx('frow', s.adpCol && 'set')}><span>ADP column<small class="fsub">${(s.adpSource || 'sample') === 'off' ? 'ADP is off in Profile' : adpMeta(s.adpSource).sample ? 'Sample data, not real drafts' : adpMeta(s.adpSource).name}</small></span><span class="tog"><small>${s.adpCol ? 'Show' : 'Hide'}</small>
         <button role="switch" aria-checked=${!!s.adpCol} aria-label="Show ADP column" class=${cx('switch', s.adpCol && 'on')} onClick=${() => { set(S.update(s, x => { x.adpCol = !s.adpCol; })); if (!s.adpCol && adpMeta(s.adpSource).sample) ui.toast('ADP column on. Sample numbers for now, not real drafts.'); }}><i></i></button></span></div>
       <div class=${cx('frow', photoV && 'set')}><span>Player photos</span><span class="tog"><small>${photoV ? 'Show' : 'Hide'}</small>
@@ -1575,7 +1573,7 @@ function ListDetail({ s, set, ui, id }) {
   // Kyle (Dec 20): List leaders = the same highlight, but only the players on this list compete. Otherwise the stat
   // leaders are the whole board's, so a star here means the best of everyone.
   const c = { ...colsFor(s, 'overall') };
-  c.leaders = s.listLead ? leadersOf(l.players, c) : s.highlight !== false ? leadersOf(S.boardIds(s, 'overall'), c) : null;
+  c.leaders = s.highlight !== false ? leadersOf(l.players, c) : null;   // Kyle (Dec 20): one switch; inside a list only its players compete
   const groups = { hitters: l.players.filter(p => BY_ID[p].group === 'hitters'), pitchers: l.players.filter(p => BY_ID[p].group === 'pitchers') };
   // Kyle (Dec 19): the rank column can show rank in this list, overall rank, or position rank. Tap the header to switch.
   const RM = [['list', 'List rank'], ['overall', 'Overall rank'], ['pos', 'Position rank']];

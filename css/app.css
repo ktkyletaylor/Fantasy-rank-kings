@@ -1115,9 +1115,9 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .app.night .cbtn:not(.danger){background:#ffffff14;color:#4F94E3}
 .app.night .dock{background:#15223D;color:#fff}
 /* Add to list sheet: dark deck */
-.app.night .athero,.app.night .atlists{background:#15223D}
-.app.night .atcard{background:#15223D}
-.app.night .atp:after{background:linear-gradient(#15223D00,#15223D)}
+
+
+
 .app.night .dk{background:color-mix(in srgb,#2A3754 calc(100% - var(--i) * 25%),#03102E)}
 .app.night .atrow{border-color:#ffffff14}
 .app.night .atrow:active{background:#ffffff10}
@@ -1285,3 +1285,14 @@ button.xrow{width:100%;text-align:left;color:inherit}
 
 /* Kyle (Dec 20): with Stat leaders on, the player card's stat grid marks league-leading values the same way the boards do. */
 .sgrid b.lead em{font-style:normal;display:inline-flex;align-items:center;justify-content:center;background:var(--gold);color:#03102E;border-radius:6px;padding:1px 6px;min-width:40px}
+
+/* Kyle (Dec 20): the incoming and leaving Compare cards must fill the whole column. An absolutely placed grid child
+   with grid-column set measures 50% of its own column (a quarter of the arena); span the arena so 50% is a column. */
+.panel.pghost.left,.panel.pghost.right{grid-column:1/-1}
+
+/* Night layering (Kyle, Dec 20): sheet background = darkest, the card/content on it = dark navy */
+.app.night .sheet.dark,.app.night .sheet.addto{background:#010713}
+.app.night .atcard,.app.night .athero,.app.night .atlists{background:#03102E}
+.app.night .atp:after{background:linear-gradient(#03102E00,#03102E)}
+.app.night .dk{background:color-mix(in srgb,#15223D calc(100% - var(--i) * 30%),#010713)}
+.app.night .atx{background:#15223D}

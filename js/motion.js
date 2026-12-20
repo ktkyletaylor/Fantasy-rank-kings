@@ -2,14 +2,15 @@
 // in CSS (as custom properties on .app) and in JS (ms() and ease()). Kyle tunes them in Profile › Motion.
 import { useState, useEffect } from './vendor/preact-htm.js';
 
-export const MOTION_KEY = 'frk:motion:v1';
+export const MOTION_KEY = 'frk:motion:v2';
+// Kyle (Dec 20): "I want gentle for my motion" — the Gentle preset is the default (key bumped so phones pick it up).
 export const MOTION_DEFAULT = {
-  fast: 160,                 // small things: buttons, toggles, rows settling
-  base: 300,                 // most things: sheets, bars, screens, toasts
-  slow: 460,                 // big moments: Compare cards, results
-  enter: [0.2, 0.8, 0.2, 1],  // ease-out: things arriving decelerate into place
-  exit: [0.4, 0, 1, 1],       // ease-in: things leaving accelerate away
-  move: [0.65, 0, 0.35, 1],   // ease-in-out: things moving from one place to another
+  fast: 220,                 // small things: buttons, toggles, rows settling
+  base: 420,                 // most things: sheets, bars, screens, toasts
+  slow: 620,                 // big moments: Compare cards, results
+  enter: [0.25, 0.46, 0.45, 0.94],  // ease-out: things arriving decelerate into place
+  exit: [0.55, 0.06, 0.68, 0.19],   // ease-in: things leaving accelerate away
+  move: [0.45, 0.05, 0.55, 0.95],   // ease-in-out: things moving from one place to another
 };
 export const MOTION_PRESETS = {
   Standard: { fast: 160, base: 300, slow: 460, enter: [0.2, 0.8, 0.2, 1], exit: [0.4, 0, 1, 1], move: [0.65, 0, 0.35, 1] },
