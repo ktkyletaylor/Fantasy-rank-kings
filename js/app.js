@@ -957,7 +957,7 @@ function Rankings({ s, set, ui }) {
   const seamText = useRef(null);
   const moveSeam = e => holdTierDrag(e, tableRef.current, seam.n, n => { setSeam(x => x && { ...x, n }); return null; });
   // Press and hold any row or tier to lift it and move it (commit is the same one Edit mode's grips use).
-  const lift = e => { if (seam || e.target.closest('.ractions, button, input')) return; holdLift(e, tableRef.current, (from, to) => { commit(from, to); return items[from].key === items[from].id ? items[from].id : null; }); };
+  const lift = e => { if (seam || e.target.closest('.ractions, button:not(.tapfor), input')) return; holdLift(e, tableRef.current, (from, to) => { commit(from, to); return items[from].key === items[from].id ? items[from].id : null; }); };
   const moveTier = (e, key, n0, name) => holdTierDrag(e, tableRef.current, n0, n => {
     if (n === n0) return key;
     const moved = tiers.map(t => ('t' + t[0] + t[1]) === key ? [n, name, 1] : t).sort((a, b) => a[0] - b[0]);
@@ -1534,11 +1534,14 @@ function Lists({ s, set, ui }) {
 function ListDetail({ s, set, ui, id }) {
   const l = S.listById(s, id);
   const [edit, setEdit] = useState(false);
-  const commit = (from, to) => set(S.update(s, x => { const ll = S.listById(x, id); const [m] = ll.players.splice(from, 1); ll.players.splice(to, 0, m); }));
+  // Kyle (Dec 20): after moving players in a list, offer to carry that order into the rankings everywhere.
+  const [offer, setOffer] = useState(false);
+  const commit = (from, to) => { set(S.update(s, x => { const ll = S.listById(x, id); const [m] = ll.players.splice(from, 1); ll.players.splice(to, 0, m); })); setOffer(true); };
   const ro = useReorder(l ? l.players.length : 0, commit);
+  const applyOrder = () => { set(S.writeBoardOrder(s, 'overall', l.players)); setOffer(false); ui.toast('Rankings updated to match this list', 'green'); };
   // Kyle (Dec 19): press and hold a player to lift and move them, like Rankings (Edit's grips do the same).
   const tblRef = useRef(null);
-  const lift = e => { if (e.target.closest('.ractions, button, input')) return; holdLift(e, tblRef.current, (from, to) => { const pid = l.players[from]; commit(from, to); return pid; }); };
+  const lift = e => { if (e.target.closest('.ractions, button:not(.tapfor), input')) return; holdLift(e, tblRef.current, (from, to) => { const pid = l.players[from]; commit(from, to); return pid; }); };
   const back = html`<button class="iback" aria-label="Back to Lists" onClick=${ui.pop}><${Icon} n="chevl" s=${32} /></button>`;
   if (!l) return html`<div class="screen"><${Header} title=${back} /></div>`;
   const c = colsFor(s, 'overall');
@@ -1578,7 +1581,10 @@ function ListDetail({ s, set, ui, id }) {
       </div>`}
       <div class="fabspace"></div>
     </div>
-    <${Presence} show=${!edit} render=${m => html`<button class=${cx('fab', m)} aria-label="Add players" onClick=${() => ui.sheet({ type: 'pick', listId: id })}><${Icon} n="plus" s=${28} /></button>`} />
+    <${Presence} show=${!edit && !offer} render=${m => html`<button class=${cx('fab', m)} aria-label="Add players" onClick=${() => ui.sheet({ type: 'pick', listId: id })}><${Icon} n="plus" s=${28} /></button>`} />
+    <${Presence} show=${offer && l.players.length > 1} render=${m => html`<div class=${cx('applybar', m)} role="status">
+      <span><b>Apply to your rankings?</b><small>Match this order everywhere</small></span>
+      <button class="ab-no" onClick=${() => setOffer(false)}>Not now</button><button class="ab-yes" onClick=${applyOrder}>Apply</button></div>`} />
   </div>`;
 }
 
