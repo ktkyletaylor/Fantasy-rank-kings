@@ -1406,7 +1406,6 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
   const myLists = s.lists.filter(l => l.players.includes(id));
   const actions = rowActions(s, set, ui);
   const posBoard = p.pos[0];
-  const [rkPts, setRkPts] = useState(false);
   const brd = inBoard ? board : 'overall';
   const on = l => S.inList(s, l, id);
   // Kyle (Dec 20): Up / Down say who the player passed: "Moved P. Skenes above C. Sale" in green, "below" in red.
@@ -1475,8 +1474,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
       </div>
       <div class="ranksbar">
         ${isAuction(s) ? html`<button class="rbadp" onClick=${() => ui.sheet({ type: 'price', id })} aria-label="Set auction value"><b>$${priceOf(s, id)}</b><small>Auction</small></button>`
-          : rkPts ? html`<button class="rbadp" onClick=${() => setRkPts(false)} aria-label="Points rank, estimated from 2026 stats. Tap for your rank"><b>${pointsRank(id)}</b><small>Points<${Icon} n="swap" s=${14} /></small></button>`
-          : html`<button class="rbadp" onClick=${() => setRkPts(true)} aria-label="Your rank. Tap for the points rank"><b>${S.overallRank(s, id)}</b><small>${s.format === 'H2H Categories' ? 'H2H' : s.format === 'Points' ? 'Yours' : s.format}<${Icon} n="swap" s=${14} /></small></button>`}
+          : html`<div><b>${s.format === 'Points' ? pointsRank(id) : S.overallRank(s, id)}</b><small>${s.format === 'H2H Categories' ? 'H2H' : s.format}</small></div>`}
         ${p.pos.map(ps => html`<div key=${ps}><b>${S.boardRank(s, ps, id)}</b><small>${ps}</small></div>`)}
         <div><b>${S.boardRank(s, p.group, id)}</b><small>${p.group === 'hitters' ? 'Hitter' : 'Pitcher'}</small></div>
         <div><b>${p.expert ? p.rank : '–'}</b><small>Expert</small></div>
