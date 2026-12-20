@@ -1319,6 +1319,13 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
   };
   // Kyle: the name stays on one line and is never cut off: shrink its type to fit (down to 17px), and only wrap past that.
   const nameRef = useRef(null);
+  // Kyle (Dec 20): once the card scrolls past the header, pin rank, name, team and position at the top so you know who it is.
+  const bodyRef = useRef(null), [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    const b = bodyRef.current; if (!b || !main) { setPinned(false); return; }
+    const chk = () => { const h = nameRef.current; setPinned(!!h && b.scrollTop > 0 && h.getBoundingClientRect().bottom < b.getBoundingClientRect().top + 30); };
+    chk(); b.addEventListener('scroll', chk, { passive: true }); return () => b.removeEventListener('scroll', chk);
+  }, [main, id]);
   useEffect(() => {
     const h = nameRef.current; if (!h) return;
     const fit = () => {
@@ -1339,7 +1346,9 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${full
           ? html`<path d="M8 3v5H3M12 17v-5h5M8 8 2.5 2.5M12 12l5.5 5.5" />`
           : html`<path d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6" />`}</svg></button>`}</div>
-    <div class="scroll body">
+    <div class=${cx('pcpin', pinned && 'on')} aria-hidden=${!pinned}><span class="pinrk">${S.boardRank(s, brd, id)}</span>
+      <span class="pinwho"><b>${nm(p)}</b><small>${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small></span></div>
+    <div class="scroll body" ref=${bodyRef}>
       <div class="pchead">
         <div class="pcid"><span class="pcrkt">${S.boardRank(s, brd, id)}</span><h2 ref=${nameRef}>${nm(p)}<${Marks} s=${s} id=${id} /></h2><small class="meta full">${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small>
           ${on('keepers') && html`<button class="kchip" onClick=${() => ui.sheet({ type: 'keeper', ids: [id] })}><${TinyLock} />${S.keeperTeam(s, id) ? S.keeperTeam(s, id).name : 'Pick a team'}${s.keeperOf?.[id]?.na ? html`<em>NA</em>` : ''}</button>`}

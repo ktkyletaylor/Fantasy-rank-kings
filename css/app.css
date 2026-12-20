@@ -1324,3 +1324,12 @@ button.xrow{width:100%;text-align:left;color:inherit}
   border-radius:14px;font-size:16px;animation:toastcard var(--m-base) var(--e-enter) both}
 .app.cardup .toast.out{animation:toastcardout var(--m-base) var(--e-exit) both}
 @keyframes toastcard{from{transform:translateY(100%)}}@keyframes toastcardout{to{transform:translateY(100%)}}
+/* Kyle (Dec 20): pinned header on the player card once it scrolls: rank, name, team and position. Slides down in, up out. */
+.pushed.card>.pcard.cu>.pcpin{position:absolute;top:0;left:0;right:0;z-index:1;display:flex;align-items:center;gap:12px;padding:26px 60px 10px 16px;background:var(--bg);
+  border-bottom:1px solid var(--line,#0000001a);transform:translateY(calc(-100% - 2px));transition:transform var(--m-base) var(--e-exit);pointer-events:none}
+.pushed.card>.pcard.cu>.pcpin.on{transform:none;transition-timing-function:var(--e-enter)}
+.pushed.card>.pcard.cu:not(.main)>.pcpin{transition:none;transform:translateY(calc(-100% - 2px))}
+.pcpin .pinrk{min-width:24px;text-align:center;font-size:18px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.pcpin .pinwho{display:flex;flex-direction:column;min-width:0}
+.pcpin .pinwho b{font-size:19px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcpin .pinwho small{font-size:13px;color:var(--mid);white-space:nowrap}
