@@ -1314,6 +1314,22 @@ const photoCx = th => { const r = th.getBoundingClientRect(), im = th.querySelec
   const ar = im.naturalWidth ? im.naturalWidth / im.naturalHeight : 0.9, cw = Math.min(r.width, r.height * ar);
   return { r, cx: r.width - cw / 2 }; };
 
+// Kyle (Dec 20): tap a stat on the player card to see what it means.
+const STAT_INFO = {
+  'hitters.age': 'Age on Opening Day', 'hitters.g': 'Games played', 'hitters.pa': 'Plate appearances', 'hitters.r': 'Runs scored',
+  'hitters.h': 'Hits', 'hitters.hr': 'Home runs', 'hitters.rbi': 'Runs batted in', 'hitters.sb': 'Stolen bases',
+  'hitters.nsb': 'Net stolen bases: steals minus times caught stealing', 'hitters.bb': 'Walks drawn', 'hitters.so': 'Strikeouts (lower is better)',
+  'hitters.tb': 'Total bases: 1 per single, 2 per double, 3 per triple, 4 per homer', 'hitters.xbh': 'Extra-base hits: doubles, triples and homers',
+  'hitters.b2': 'Doubles', 'hitters.b3': 'Triples', 'hitters.avg': 'Batting average: hits per at-bat', 'hitters.obp': 'On-base percentage: how often he reaches base',
+  'hitters.slg': 'Slugging: total bases per at-bat', 'hitters.ops': 'OPS: on-base plus slugging', 'hitters.wrc': 'wRC+: overall hitting, park-adjusted. 100 is league average; 150 is 50% better',
+  'pitchers.age': 'Age on Opening Day', 'pitchers.g': 'Games pitched', 'pitchers.gs': 'Games started', 'pitchers.ip': 'Innings pitched (.1 and .2 are thirds)',
+  'pitchers.w': 'Wins', 'pitchers.l': 'Losses (lower is better)', 'pitchers.qs': 'Quality starts: 6+ innings, 3 or fewer earned runs', 'pitchers.k': 'Strikeouts',
+  'pitchers.sv': 'Saves', 'pitchers.hld': 'Holds: protecting a lead in relief without finishing the game', 'pitchers.svh': 'Saves plus holds',
+  'pitchers.era': 'ERA: earned runs allowed per 9 innings (lower is better)', 'pitchers.whip': 'WHIP: walks plus hits per inning (lower is better)',
+  'pitchers.k9': 'Strikeouts per 9 innings', 'pitchers.bb9': 'Walks per 9 innings (lower is better)', 'pitchers.kbb': 'Strikeouts per walk',
+  'pitchers.bb': 'Walks allowed (lower is better)', 'pitchers.hra': 'Home runs allowed (lower is better)'
+};
+
 function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
   const p = BY_ID[id];
   const [tab, setTab] = useState('Stats');
@@ -1407,7 +1423,8 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
           const five = p.group === 'pitchers' ? ['era', 'whip', 'w', 'sv', 'k'] : ['avg', 'r', 'hr', 'rbi', 'sb'];
           return [...five.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !five.includes(x[1]))];
         })().map(([l, k]) => { const L = cardLead && cardLead[p.group], lead = L && L[k] != null && parseFloat(p.s[k]) === L[k];   // Kyle (Dec 20): same leader highlight as the boards
-          return html`<div><b class=${cx(lead && 'lead')}>${lead ? html`<em>${p.s[k]}</em>` : p.s[k] ?? '–'}</b><small>${l}</small></div>`; })}</div>
+          const info = STAT_INFO[p.group + '.' + k];
+          return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${info ? () => ui.toast(`${l} · ${info}`) : null}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${p.s[k]}</em>` : p.s[k] ?? '–'}</b><small>${l}</small></div>`; })}</div>
         <p class="foot">${p.prospect ? 'No 2026 major league stats yet.' : `2026 stats via ${SOURCES.stats}`}</p>`}
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
       ${tab === 'Lists' && html`<div class="card">${s.lists.map(l => html`<button class="lrow" onClick=${() => l.id === 'keepers' && !l.players.includes(id) ? ui.sheet({ type: 'keeper', ids: [id] }) : set(S.toggleInList(s, l.id, [id]))}>
