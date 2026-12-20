@@ -395,6 +395,16 @@ function StatCells({ s, p, c }) {
 // Kyle (Dec 19): on position rank, the player's primary position sits under the number.
 // Kyle (Dec 20): in position-rank mode, tapping the position under the rank cycles through the player's positions.
 const rkCell = (n, pos, cyc) => pos ? html`<span class="rkn">${n}</span><small class=${cx('rkp', cyc && 'cyc')} onClick=${cyc ? e => { e.stopPropagation(); cyc(); } : null}>${pos}</small>` : n;
+// Kyle (Dec 20): Roto vs Points. A points rank estimated from 2026 stats with ESPN standard scoring
+// (hitters TB, R, RBI, BB, SB +1, K -1; pitchers IP x3, K +1, W +2, L -2, SV +5, HLD +2, H -1, ER -2, BB -1).
+const num = v => { const n = parseFloat(v); return isNaN(n) ? 0 : n; };
+const outsIp = v => { const n = num(v), w = Math.trunc(n); return w + Math.round((n - w) * 10) / 3; };
+const ptsOf = p => { const x = p.s || {};
+  if (p.group === 'hitters') return num(x.tb) + num(x.r) + num(x.rbi) + num(x.bb) + num(x.sb) - num(x.so);
+  const ip = outsIp(x.ip), er = num(x.era) * ip / 9, h = Math.max(0, num(x.whip) * ip - num(x.bb));
+  return ip * 3 + num(x.k) + num(x.w) * 2 - num(x.l) * 2 + num(x.sv) * 5 + num(x.hld) * 2 - h - er * 2 - num(x.bb); };
+let PTS_RANK = null;
+const pointsRank = id => { if (!PTS_RANK) { PTS_RANK = {}; PLAYERS.filter(p => p.sport === 'baseball').map(p => [p.id, ptsOf(p)]).sort((a, b) => b[1] - a[1]).forEach(([k], i) => { PTS_RANK[k] = i + 1; }); } return PTS_RANK[id]; };
 const posPick = (s, id) => { const ps = BY_ID[id].pos, k = s.posPick && s.posPick[id]; return ps.includes(k) ? k : ps[0]; };
 const posCycler = (s, set, id) => BY_ID[id].pos.length > 1 ? () => set(S.update(s, x => { const ps = BY_ID[id].pos; x.posPick = { ...(x.posPick || {}), [id]: ps[(ps.indexOf(posPick(x, id)) + 1) % ps.length] }; })) : null;
 
@@ -1395,6 +1405,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
   const myLists = s.lists.filter(l => l.players.includes(id));
   const actions = rowActions(s, set, ui);
   const posBoard = p.pos[0];
+  const [rkPts, setRkPts] = useState(false);
   const brd = inBoard ? board : 'overall';
   const on = l => S.inList(s, l, id);
   // Kyle (Dec 20): Up / Down say who the player passed: "Moved P. Skenes above C. Sale" in green, "below" in red.
@@ -1463,8 +1474,9 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
       </div>
       <div class="ranksbar">
         ${isAuction(s) ? html`<button class="rbadp" onClick=${() => ui.sheet({ type: 'price', id })} aria-label="Set auction value"><b>$${priceOf(s, id)}</b><small>Auction</small></button>`
-          : html`<div><b>${S.overallRank(s, id)}</b><small>${s.format === 'H2H Categories' ? 'H2H' : s.format}</small></div>`}
-        <div><b>${S.boardRank(s, posBoard, id)}</b><small>${posBoard}</small></div>
+          : rkPts ? html`<button class="rbadp" onClick=${() => setRkPts(false)} aria-label="Points rank, estimated from 2026 stats. Tap for your rank"><b>${pointsRank(id)}</b><small>Points<${Icon} n="swap" s=${14} /></small></button>`
+          : html`<button class="rbadp" onClick=${() => setRkPts(true)} aria-label="Your rank. Tap for the points rank"><b>${S.overallRank(s, id)}</b><small>${s.format === 'H2H Categories' ? 'H2H' : s.format === 'Points' ? 'Yours' : s.format}<${Icon} n="swap" s=${14} /></small></button>`}
+        ${p.pos.map(ps => html`<div key=${ps}><b>${S.boardRank(s, ps, id)}</b><small>${ps}</small></div>`)}
         <div><b>${S.boardRank(s, p.group, id)}</b><small>${p.group === 'hitters' ? 'Hitter' : 'Pitcher'}</small></div>
         <div><b>${p.expert ? p.rank : '–'}</b><small>Expert</small></div>
         ${adp.meta.id !== 'off' ? html`<button class="rbadp" onClick=${() => ui.sheet({ type: 'adp', id })} aria-label="ADP details"><b>${ao ? Math.round(ao.overall) : '–'}</b><small>ADP<${Icon} n="info" s=${18} /></small></button>`
