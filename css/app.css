@@ -1279,9 +1279,9 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .ranksbar .rbadp{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:48px;color:#fff}
 .ranksbar .rbadp small{display:flex;align-items:center;gap:3px}
 .ranksbar .rbadp small .ic{color:var(--mid2)}
-/* Kyle (Dec 20): night peeks read as separate cards: lifted surface, hairline edge, and the card gets a top edge too */
-.app.night .pcpeek{background:#1A2945;box-shadow:0 0 0 1px #ffffff1a,0 6px 20px #000c}
-.app.night .pushed.card>.screen,.app.night .pcsheet{box-shadow:0 -1px 0 #ffffff24,0 -10px 30px #000a}
+/* Kyle (Dec 20): night card: a nearly all-black overlay behind the card and peeks, so the gaps read as intentional */
+.app.night .pushed.card{background-color:#000000eb;animation-name:carddimnight}
+@keyframes carddimnight{from{background-color:#0000}}
 
 /* Kyle (Dec 20): with Stat leaders on, the player card's stat grid marks league-leading values the same way the boards do. */
 .sgrid b.lead em{font-style:normal;display:inline-flex;align-items:center;justify-content:center;background:var(--gold);color:#03102E;border-radius:6px;padding:1px 6px;min-width:40px}
