@@ -1306,3 +1306,9 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .pushed.card>.pcard.cu .pchead>*,.pushed.card>.pcard.cu .pcid>*{will-change:transform}
 .pushed.card>.pcard.cu{background:var(--bg)}
 .pushed.card>.pcard.cu .pcid .pcrkt{width:max-content}
+/* Kyle (Dec 20): peeks must show the whole rank, name, team and position. The nav and action bar float over the card,
+   so the scroll body spans the full card and nothing in the compact header is clipped by it. */
+.pushed.card>.pcard.cu>.pcnav{position:absolute;top:0;left:0;right:0;z-index:2;background:transparent}
+.pushed.card>.pcard.cu>.scroll.body{position:absolute;inset:0;padding-top:22px;padding-bottom:var(--abh,64px)}
+.pushed.card>.pcard.cu>.abar{position:absolute;left:0;right:0;bottom:0;z-index:2}
+.pushed.card>.pcard.cu:not(.main)>.scroll.body{overflow:hidden}

@@ -1408,6 +1408,7 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
       const body = el.querySelector('.scroll.body'), ur = el.getBoundingClientRect(), st = body ? body.scrollTop : 0;
       const parts = MM_PARTS.map(q => el.querySelector(q)), more = [...el.querySelectorAll('.pcid .kchip, .pcid dl')];
       [...parts, ...more].forEach(n => { if (n) n.style.transform = ''; });
+      const ab = el.querySelector('.abar'); if (ab) el.style.setProperty('--abh', ab.offsetHeight + 'px');
       el._mm = { body, nav: el.querySelector('.pcnav'), abar: el.querySelector('.abar'), more,
         parts: parts.map(n => { if (!n) return null; const r = n.getBoundingClientRect(); return { n, l: r.left - ur.left, t: r.top - ur.top + st, w: r.width, h: r.height }; }),
         fs: parseFloat(getComputedStyle(parts[1] || el).fontSize) || 22 };
