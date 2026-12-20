@@ -2408,7 +2408,7 @@ function CompareHome({ s, set, ui }) {
         onPointerDown=${e => { heroSwipe.y = e.clientY; }} onPointerUp=${e => { if (heroSwipe.y != null && heroSwipe.y - e.clientY > 40 && ids.length >= 2) { heroSwipe.t = Date.now(); ui.startDuel(g, setIds, heroFrom()); } heroSwipe.y = null; }}>
         ${hero.length === 2 ? hero.map(id => html`<div style=${`--tc:${S.teamColor(BY_ID[id].team)}`}><${Portrait} p=${BY_ID[id]} /></div>`)
           : html`<div class="cempty"><p>Add at least two ${g} to start ranking.</p></div>`}
-        ${hero.length === 2 && html`<span class="chint">Tap a player to start · set of ${setIds.length}${more ? ` · ${more} more after` : ''}</span>`}
+        ${hero.length === 2 && html`<span class="cplay" aria-hidden="true"><${Icon} n="play" s=${20} /></span>`}
       </button>`}
       ${!edit && ids.length < 2 && html`<div class="csuggest"><button class="primary" onClick=${suggest}><${Icon} n="sparkle" s=${18} />Suggest a set</button>
         <small>Picks ${SET_SIZE} ${g} close together on your board where you're least settled: near a tier line, or far from ADP.</small></div>`}

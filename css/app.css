@@ -1466,3 +1466,8 @@ a.xrow{color:inherit;text-decoration:none}
 .ftile small{font-size:11px;font-weight:600;line-height:13px;opacity:.8}
 .ftile.on{background:var(--blue);color:#fff}
 .ftile:active{transform:scale(.96)}
+/* Kyle (Dec 20, option 1): a small round play button on the seam between the two players, low on the jerseys */
+.chero .chint{display:none}
+.chero .cplay{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;background:#fff;color:var(--blue);display:grid;place-items:center;box-shadow:0 2px 8px #03102E40;pointer-events:none;transition:transform var(--m-fast) var(--e-move)}
+.chero .cplay svg{margin-left:3px}
+.chero:active .cplay{transform:translateX(-50%) scale(.92)}
