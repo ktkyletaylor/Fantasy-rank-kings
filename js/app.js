@@ -1309,6 +1309,14 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
   const posBoard = p.pos[0];
   const brd = inBoard ? board : 'overall';
   const on = l => S.inList(s, l, id);
+  // Kyle (Dec 20): Up / Down say who the player passed: "Moved P. Skenes above C. Sale" in green, "below" in red.
+  const sn = q => `${q.first[0]}. ${q.last}`;
+  const moveBy = d => {
+    const ids = S.boardIds(s, board), i = ids.indexOf(id), other = BY_ID[ids[i + d]];
+    if (i < 0 || !other) return;
+    set(S.moveInBoard(s, board, id, d));
+    ui.toast(`Moved ${sn(p)} ${d < 0 ? 'above' : 'below'} ${sn(other)}`, d < 0 ? 'green' : 'red');
+  };
   // Kyle: the name stays on one line and is never cut off: shrink its type to fit (down to 17px), and only wrap past that.
   const nameRef = useRef(null);
   useEffect(() => {
@@ -1380,8 +1388,8 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
       <button class=${cx(on('target') && 'on tgt')} onClick=${() => actions.target(id)}><${Icon} n="target" s=${32} /><small>Target</small></button>
       <button class=${cx(on('avoid') && 'on avd')} onClick=${() => actions.avoid(id)}><${Icon} n="avoid" s=${32} /><small>Avoid</small></button>
       <button class="add" onClick=${() => actions.add(id)}><${Icon} n="plusc" s=${32} /><small>Add To</small></button>
-      <button disabled=${!inBoard} onClick=${() => { set(S.moveInBoard(s, board, id, -1)); ui.toast(`${p.last} moved up in ${S.boardLabel(board)}`); }}><${Icon} n="up" s=${32} /><small>Up</small></button>
-      <button disabled=${!inBoard} onClick=${() => { set(S.moveInBoard(s, board, id, 1)); ui.toast(`${p.last} moved down in ${S.boardLabel(board)}`); }}><${Icon} n="down" s=${32} /><small>Down</small></button>
+      <button disabled=${!inBoard} onClick=${() => moveBy(-1)}><${Icon} n="up" s=${32} /><small>Up</small></button>
+      <button disabled=${!inBoard} onClick=${() => moveBy(1)}><${Icon} n="down" s=${32} /><small>Down</small></button>
     </nav>`;
 }
 
