@@ -1396,7 +1396,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
         <div><b>${S.boardRank(s, posBoard, id)}</b><small>${posBoard}</small></div>
         <div><b>${S.boardRank(s, p.group, id)}</b><small>${p.group === 'hitters' ? 'Hitter' : 'Pitcher'}</small></div>
         <div><b>${p.expert ? p.rank : '–'}</b><small>Expert</small></div>
-        ${adp.meta.id !== 'off' ? html`<button class="rbadp" onClick=${() => ui.sheet({ type: 'adp', id })} aria-label="ADP details"><b>${ao ? Math.round(ao.overall) : '–'}</b><small>${adp.meta.sample ? 'ADP*' : 'ADP'}<${Icon} n="info" s=${14} /></small></button>`
+        ${adp.meta.id !== 'off' ? html`<button class="rbadp" onClick=${() => ui.sheet({ type: 'adp', id })} aria-label="ADP details"><b>${ao ? Math.round(ao.overall) : '–'}</b><small>ADP<${Icon} n="info" s=${18} /></small></button>`
           : html`<div><b>${myLists.length}</b><small>Lists</small></div>`}
       </div>
       <div class="ptabs">${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => setTab(t)}>${t === 'News' && news && hasHot(news.items) && html`<i class="ndot"></i>`}${t}</button>`)}</div>

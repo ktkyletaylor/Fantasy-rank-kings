@@ -1351,3 +1351,10 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .pushed.card>.pcard.cu .pchead{min-height:0;padding:10px 0 10px 16px}
 .pushed.card>.pcard.cu .pchead .pcid dl{margin-bottom:0}
 .pushed.card>.pcard.cu .pchead{padding-bottom:12px}
+/* Kyle (Dec 20): card stats explain themselves on tap */
+.sgrid .sinfo{cursor:help;-webkit-tap-highlight-color:transparent}
+.sgrid .sinfo:active small{color:var(--blue)}
+.app.cardup .toast{height:auto;min-height:calc(var(--sab) + 72px);line-height:1.3}
+/* ADP cell: bigger info icon, tight to the label (Kyle, Dec 20) */
+.ranksbar .rbadp small{gap:1px}
+.ranksbar .rbadp small .ic{width:18px;height:18px;flex:none}
