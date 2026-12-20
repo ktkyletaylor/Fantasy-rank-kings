@@ -142,7 +142,7 @@ const HX = { t: null, x0: 0, y0: 0, v0: 0, mode: null, vx: 0, lx: 0, lt: 0, raf:
 const LPW = 156;                                         // condensed name column width
 // Kyle: full names on one line by default; show fewer stat columns rather than cut a name.
 // The widest full name (measured in the row font) decides how many columns fit: 4, 3 or at least 2.
-const NAME_PAD = 16 + 12 + 22;   // Kyle (Dec 20): the rank sits above the name now, so no rank column
+const NAME_PAD = 32 + 12 + 22;
 const PADR = 8;                                          // Kyle: a little air to the right of the stat columns (a sticky gutter covers it)                           // rank column, name padding, room for a tag icon
 let nameMax = 0;
 const measureNames = () => {
@@ -419,8 +419,9 @@ function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, draggin
     <div class=${cx('rmain', held && 'held')} style=${`transform:translateX(${off}px)`} onClick=${click}>
       <div class=${cx('lp', !c && 'full')} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>
         ${lead}
+        <span class="rk">${rank}</span>
         ${(ROW_PHOTOS || photo) && html`<${Thumb} p=${p} size=${photo ? 64 : 60} />`}
-        <span class="who">${rank != null && rank !== '' && html`<span class="rkt">${rank}</span>`}<b><span class="nmt"><span class="nf">${nm(p)}</span><span class="ns">${p.first[0]}. ${p.last}</span></span><${Marks} s=${s} id=${id} /></b><${Meta} p=${p} /></span>
+        <span class="who"><b><span class="nmt"><span class="nf">${nm(p)}</span><span class="ns">${p.first[0]}. ${p.last}</span></span><${Marks} s=${s} id=${id} /></b><${Meta} p=${p} /></span>
         ${!c && one && html`<${OneStat} one=${one} onSwipe=${onOne} />`}
         ${!c && trailing}
       </div>
@@ -1361,8 +1362,7 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
           : html`<path d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6" />`}</svg></button>`}</div>
     <div class=${cx('scroll body', swap && 'sw-' + swap)} key=${'b-' + id}>
       <div class="pchead">
-        <span class="pcrk">${S.boardRank(s, brd, id)}</span>
-        <div class="pcid"><h2 ref=${nameRef}>${nm(p)}<${Marks} s=${s} id=${id} /></h2><small class="meta full">${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small>
+        <div class="pcid"><span class="pcrkt">${S.boardRank(s, brd, id)}</span><h2 ref=${nameRef}>${nm(p)}<${Marks} s=${s} id=${id} /></h2><small class="meta full">${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small>
           ${on('keepers') && html`<button class="kchip" onClick=${() => ui.sheet({ type: 'keeper', ids: [id] })}><${TinyLock} />${S.keeperTeam(s, id) ? S.keeperTeam(s, id).name : 'Pick a team'}${s.keeperOf?.[id]?.na ? html`<em>NA</em>` : ''}</button>`}
           <dl><div><dt>Age</dt><dd>${p.age}</dd></div><div><dt>League</dt><dd>${S.teamLeague(p.team)}</dd></div>
             ${p.bats && html`<div><dt>Bats</dt><dd>${p.bats}</dd></div>`}${p.throws && html`<div><dt>Throws</dt><dd>${p.throws}</dd></div>`}</dl></div>

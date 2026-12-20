@@ -1177,16 +1177,9 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 /* Kyle (Dec 20): cutouts are true PNGs, so they sit right on the page colour: no tinted box behind thumbnails */
 .thumb:not(.round){background:transparent;border-bottom:0}
 
-/* Kyle (Dec 20): rank stacked above the player name, everywhere (no rank column). */
-.rmain>.lp{padding-left:8px}
-.who{gap:1px}
-.who .rkt{display:flex;align-items:baseline;gap:4px;font-size:12px;font-weight:700;line-height:14px;color:var(--ink);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.who .rkt .rkp{font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--mid)}
-.who .rkt .rkn{color:var(--ink)}
-.who>b{line-height:20px}
-.who .meta{line-height:15px}
-.colhead .lp{padding-left:8px}
-.colhead .lp>span:not(.onehead){margin-left:0}
+/* Kyle (Dec 20): rank stacked above the player name only on the player card (list rows keep the rank column). */
+.pcid .pcrkt{display:block;font-size:15px;font-weight:700;line-height:18px;color:var(--mid);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.pchead{gap:0}
 
 /* ---- ADP + player news (news/ADP thread, Dec 20). Sources live in js/sources/. ---- */
 .frow>span:first-child{display:flex;flex-direction:column;line-height:1.15}
