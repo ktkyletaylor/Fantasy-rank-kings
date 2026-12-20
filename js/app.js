@@ -1489,10 +1489,14 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
       if (ph) { const kk = 66 / ph.h; tgt[3] = [ph.l + ph.cx * (1 - kk), above ? box - ph.h * kk : 6, kk]; }
       mm.parts.forEach((pt, j) => {
         if (!pt) return;
-        if (!c || !tgt[j]) { pt.n.style.transform = ''; pt.n.style.transformOrigin = ''; return; }
+        // Kyle (Dec 20): the big photo stays put until the card's bottom edge reaches the photo's bottom, then rides that edge
+        // down to its compact spot (and the exact inverse when a card grows).
+        let k = c;
+        if (j === 3 && c && tgt[j]) { const pb = pt.t - st + pt.h, end = tgt[3][1] + pt.h * tgt[3][2]; k = pb > end ? Math.max(0, Math.min(1, (pb - h) / (pb - end))) : c; }
+        if (!k || !tgt[j]) { pt.n.style.transform = ''; pt.n.style.transformOrigin = ''; return; }
         const [tl, tt, sc] = tgt[j];
         pt.n.style.transformOrigin = '0 0';
-        pt.n.style.transform = `translate(${(tl - pt.l) * c}px, ${(tt - pt.t + st) * c}px) scale(${1 + (sc - 1) * c})`;
+        pt.n.style.transform = `translate(${(tl - pt.l) * k}px, ${(tt - pt.t + st) * k}px) scale(${1 + (sc - 1) * k})`;
       });
       if (mm.nav) mm.nav.style.transform = c ? `translateY(${-c * 64}px)` : '';
       if (mm.abar) mm.abar.style.transform = c ? `translateY(${c * (mm.abar.offsetHeight + 12)}px)` : '';
