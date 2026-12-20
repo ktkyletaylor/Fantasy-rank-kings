@@ -1282,3 +1282,6 @@ button.xrow{width:100%;text-align:left;color:inherit}
 /* Kyle (Dec 20): night peeks read as separate cards: lifted surface, hairline edge, and the card gets a top edge too */
 .app.night .pcpeek{background:#1A2945;box-shadow:0 0 0 1px #ffffff1a,0 6px 20px #000c}
 .app.night .pushed.card>.screen,.app.night .pcsheet{box-shadow:0 -1px 0 #ffffff24,0 -10px 30px #000a}
+
+/* Kyle (Dec 20): with Stat leaders on, the player card's stat grid marks league-leading values the same way the boards do. */
+.sgrid b.lead em{font-style:normal;display:inline-flex;align-items:center;justify-content:center;background:var(--gold);color:#03102E;border-radius:6px;padding:1px 6px;min-width:40px}

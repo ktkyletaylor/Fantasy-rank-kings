@@ -1284,6 +1284,7 @@ const MM_PEEK = ['.pcrk', '.who b', '.who .meta', '.thumb'];
 const MM_CARD = ['.pcrkt', '.pcid h2', '.pcid .meta', '.pcphoto .thumb'];
 const mmRects = (root, sels) => sels.map(q => { const n = root.querySelector(q); return n ? n.getBoundingClientRect() : null; });
 function PlayerCard({ s, set, ui, id: id0, seq }) {
+  let cardLead = null;   // stat leaders for the Stats grid (whole board, like Rankings)
   // Kyle (Dec 19): opened from a ranking or list, the cards above and below peek out; tap one to move to that player.
   const [id, setId] = useState(id0);
   const [swap, setSwap] = useState(null);
@@ -1445,9 +1446,11 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
       ${tab === 'Stats' && html`<div class="sdrop"><label><b>2026</b><select class="ovl" aria-label="Season"><option>2026</option></select><${Icon} n="down" s=${24} /></label>
           <label><b>Season</b><select class="ovl" aria-label="Splits"><option>Season</option></select><${Icon} n="down" s=${24} /></label></div>
         <div class="sgrid">${(() => {   // Kyle (Dec 19): first row = the traditional 5x5 roto categories
+          cardLead = s.highlight !== false ? leadersOf(S.boardIds(s, 'overall'), { sections: [{ group: p.group, keys: g.stats.map(x => x[1]) }] }) : null;
           const five = p.group === 'pitchers' ? ['era', 'whip', 'w', 'sv', 'k'] : ['avg', 'r', 'hr', 'rbi', 'sb'];
           return [...five.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !five.includes(x[1]))];
-        })().map(([l, k]) => html`<div><b>${p.s[k] ?? '–'}</b><small>${l}</small></div>`)}</div>
+        })().map(([l, k]) => { const L = cardLead && cardLead[p.group], on = L && L[k] != null && parseFloat(p.s[k]) === L[k];   // Kyle (Dec 20): same leader highlight as the boards
+          return html`<div><b class=${cx(on && 'lead')}>${on ? html`<em>${p.s[k]}</em>` : p.s[k] ?? '–'}</b><small>${l}</small></div>`; })}</div>
         <p class="foot">${p.prospect ? 'No 2026 major league stats yet.' : `2026 stats via ${SOURCES.stats}`}</p>`}
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
       ${tab === 'Lists' && html`<div class="card">${s.lists.map(l => html`<button class="lrow" onClick=${() => l.id === 'keepers' && !l.players.includes(id) ? ui.sheet({ type: 'keeper', ids: [id] }) : set(S.toggleInList(s, l.id, [id]))}>
