@@ -13,6 +13,7 @@ import { Presence, ms, ease, motion, setMotion, resetMotion, useMotion, MOTION_D
 import { loadAdp, adpMeta, ADP_CHOICES } from './sources/adp.js';
 import { AdBanner, AdRow } from './ads.js';
 import { loadNews, NEWS_CHOICES, CATEGORY, STATUS, ago, hasHot } from './sources/news.js';
+import { loadExperts, EXPERT_CHOICES } from './sources/experts.js';
 
 const IMG = id => `img/p/${id}.webp`;
 const nm = p => `${p.first} ${p.last}`;
@@ -35,6 +36,44 @@ function useAdp(s) {
 }
 const adpGap = (o, mine) => o ? Math.round(o.overall - mine) : null;
 const gapText = d => d == null ? '' : d >= 1 ? `You rank ${d} ${d === 1 ? 'pick' : 'picks'} earlier` : d <= -1 ? `You rank ${-d} ${d === -1 ? 'pick' : 'picks'} later` : 'In line with ADP';
+function useExperts(s, id) {
+  const src = s.expertSource || 'sample';
+  const [res, setRes] = useState(null);
+  useEffect(() => { let live = true; loadExperts(src, id).then(r => { if (live) setRes({ ...r, id, src }); }); return () => { live = false; }; }, [src, id]);
+  return res && res.id === id && res.src === src ? res : null;
+}
+// Kyle (Dec 20): every expert and where they rank the player, plus consensus, best and worst. The real board we have
+// (Pouliot) stays on its own row; the sample panel is labelled and uses no real names.
+function ExpertsTab({ s, ui, p, adp, ao, gap }) {
+  const id = p.id, mine = S.overallRank(s, id), ex = useExperts(s, id);
+  const vs = r => r == null ? '' : r === mine ? 'Same as you' : r < mine ? `${mine - r} higher than you` : `${r - mine} lower than you`;
+  const rs = ex ? ex.experts.filter(e => e.rank != null) : [];
+  const lo = rs.length ? Math.min(ex.best, mine, p.expert ? p.rank : Infinity) : 0, hi = rs.length ? Math.max(ex.worst, mine, p.expert ? p.rank : 0) : 1;
+  const at = r => hi > lo ? ((r - lo) / (hi - lo) * 100).toFixed(1) + '%' : '50%';
+  return html`<div class="experts">
+    <div class="xrow"><span>Your rank</span><b>#${mine}</b></div>
+    ${adp.meta.id !== 'off' && html`<button class="xrow" onClick=${() => ui.sheet({ type: 'adp', id })}><span>${adp.meta.short}<small>${adp.meta.sample ? 'Sample data, not real drafts' : `${adp.meta.teams}-team ${adp.meta.scoring}`}${ao ? ' · ' + gapText(gap) : ''}</small></span><b>${ao ? ao.overall.toFixed(1) : '–'}</b></button>`}
+    <h3 class="xsect">Published board</h3>
+    <a class="xrow xlink" href=${SOURCES.ranksUrl} target="_blank" rel="noopener"><span>Matthew Pouliot<small>NBC Sports · Early 2027 top 300 · Dec 6${p.expert ? ' · ' + vs(p.rank) : ''}</small></span><b>${p.expert ? '#' + p.rank : '–'}</b></a>
+    ${(s.expertSource || 'sample') === 'off' ? html`<p class="hint">The expert panel is off. Turn it on in Profile › Data sources.</p>`
+      : !ex ? html`<p class="hint">Loading experts…</p>`
+      : html`
+      <h3 class="xsect">Expert panel ${ex.source.sample && html`<i class="smp">Sample</i>`}</h3>
+      ${ex.source.sample && html`<p class="nsample"><b>Sample panel.</b> Made-up analysts and ranks that show how a real expert feed will look. None of these is a real opinion about ${p.first} ${p.last}.</p>`}
+      ${rs.length ? html`<div class="xsum">
+          <div><b>${ex.consensus.toFixed(1)}</b><small>Consensus</small></div><div><b>#${ex.best}</b><small>Best</small></div><div><b>#${ex.worst}</b><small>Worst</small></div><div><b>${ex.count}/${ex.total}</b><small>Ranked</small></div></div>
+        <div class="xrange" aria-label=${`Expert ranks run from ${ex.best} to ${ex.worst}; you have him at ${mine}.`}>
+          <i class="xband" style=${`left:${at(ex.best)};right:calc(100% - ${at(ex.worst)})`}></i>
+          ${rs.map(e => html`<i class="xdot" style=${`left:${at(e.rank)}`}></i>`)}
+          <i class="xcons" style=${`left:${at(ex.consensus)}`}></i>
+          <i class="xme" style=${`left:${at(mine)}`}><em>You</em></i>
+          <span class="xends"><small>#${lo}</small><small>#${hi}</small></span></div>
+        <p class=${cx('verdict', mine < ex.consensus - 0.5 && 'hi', mine > ex.consensus + 0.5 && 'lo')}>${Math.abs(mine - ex.consensus) <= 0.5 ? 'You match the panel consensus.' : mine < ex.consensus ? `You're ${Math.round(ex.consensus - mine)} spots higher than the panel.` : `You're ${Math.round(mine - ex.consensus)} spots lower than the panel.`}</p>`
+        : html`<p class="hint">No one on this panel ranks ${p.last}.</p>`}
+      <div class="card flush xlist">${ex.experts.slice().sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9)).map(e => html`<div class="xer" key=${e.id}>
+        <span><b>${e.name}</b><small>${e.outlet}${e.rank != null ? ' · ' + vs(e.rank) : ''}</small></span><b class=${cx(e.rank === ex.best && 'best', e.rank === ex.worst && 'worst')}>${e.rank != null ? '#' + e.rank : 'Unranked'}</b></div>`)}</div>`}
+    <p class="hint">A licensed rankings feed (for example FantasyPros expert consensus) can replace the sample panel later.</p></div>`;
+}
 function useNews(s, id) {
   const src = s.newsSource || 'sample', links = (s.newsLinks || {})[id] || [];
   const lk = JSON.stringify(links);
@@ -1429,13 +1468,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
       ${tab === 'Lists' && html`<div class="card">${s.lists.map(l => html`<button class="lrow" onClick=${() => l.id === 'keepers' && !l.players.includes(id) ? ui.sheet({ type: 'keeper', ids: [id] }) : set(S.toggleInList(s, l.id, [id]))}>
           <${ListBadge} l=${l} /><b>${l.name}</b><${Icon} n=${l.players.includes(id) ? 'checkc' : 'pluso'} s=${32} cls=${l.players.includes(id) ? '' : 'mute'} /></button>`)}</div>`}
-      ${tab === 'Experts' && html`<div class="experts">
-        <div class="xrow"><span>Your rank</span><b>#${S.overallRank(s, id)}</b></div>
-        ${adp.meta.id !== 'off' && html`<button class="xrow" onClick=${() => ui.sheet({ type: 'adp', id })}><span>${adp.meta.short}<small>${adp.meta.sample ? 'Sample data, not real drafts' : `${adp.meta.teams}-team ${adp.meta.scoring}`}${ao ? ' · ' + gapText(gap) : ''}</small></span><b>${ao ? ao.overall.toFixed(1) : '–'}</b></button>`}
-        <div class="xrow"><span>Early 2027 top 300<small>Matthew Pouliot · NBC Sports</small></span><b>${p.expert ? '#' + p.rank : 'Not loaded'}</b></div>
-        ${p.expert && html`<p class=${cx('verdict', S.overallRank(s, id) < p.rank ? 'hi' : S.overallRank(s, id) > p.rank ? 'lo' : '')}>${S.overallRank(s, id) === p.rank ? 'You agree with the expert board.' : S.overallRank(s, id) < p.rank ? `You're ${p.rank - S.overallRank(s, id)} spots higher than the experts.` : `You're ${S.overallRank(s, id) - p.rank} spots lower than the experts.`}</p>`}
-        <a class="srclink" href=${SOURCES.ranksUrl} target="_blank" rel="noopener">Read the full rankings</a>
-        <p class="hint">More experts and consensus ranks can plug in once a licensed source is connected.</p></div>`}
+      ${tab === 'Experts' && html`<${ExpertsTab} s=${s} ui=${ui} p=${p} adp=${adp} ao=${ao} gap=${gap} />`}
     </div>
     <nav class="abar">
       <button class=${cx(on('avoid') && 'on avd')} onClick=${() => actions.avoid(id)}><${Icon} n="avoid" s=${32} /><small>Avoid</small></button>
@@ -2177,6 +2210,8 @@ function Profile({ s, set, ui }) {
       <p class="hint left">Player news and ADP each come through their own source, so a licensed feed can replace the samples without changing anything else.</p>
       <div class="dsrc"><b>Player news</b><div class="seg">${NEWS_CHOICES.map(([k, l]) => html`<button class=${cx((s.newsSource || 'sample') === k && 'on')} onClick=${() => set(S.update(s, x => { x.newsSource = k; }))}>${l}</button>`)}</div>
         <small>${{ sample: 'Labelled sample updates plus links you save on player cards.', links: 'Only links you save on player cards.', off: 'The News tab is turned off.' }[s.newsSource || 'sample']}</small></div>
+      <div class="dsrc"><b>Expert ranks</b><div class="seg">${EXPERT_CHOICES.map(([k, l]) => html`<button class=${cx((s.expertSource || 'sample') === k && 'on')} onClick=${() => set(S.update(s, x => { x.expertSource = k; }))}>${l}</button>`)}</div>
+        <small>${(s.expertSource || 'sample') === 'off' ? 'Only the published Pouliot board shows.' : 'A made-up panel of sample analysts, plus the real Pouliot board.'}</small></div>
       <div class="dsrc"><b>ADP</b><div class="seg">${ADP_CHOICES.map(([k, l]) => html`<button class=${cx((s.adpSource || 'sample') === k && 'on')} onClick=${() => set(S.update(s, x => { x.adpSource = k; }))}>${l}</button>`)}</div>
         <small>${(s.adpSource || 'sample') === 'off' ? 'ADP is hidden on player cards and Rankings.' : 'Made-up sample numbers, not real drafts. Yahoo, FantasyPros or NFBC can plug in once licensed.'}</small></div>
       <h3 class="sect">Data</h3>
