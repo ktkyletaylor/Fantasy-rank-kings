@@ -1688,7 +1688,7 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
     begin: () => { begin(); cancelAnimationFrame(L.current.run); },
     to: prog => { L.current.f = at + prog; apply(); },
     end: (dir, prog, vy) => {
-      const fling = dir * -vy > 0.5, back = dir * vy > 0.5, done = !back && (prog > 0.35 || fling), to = done ? at + dir : at;
+      const fling = dir * -vy > 0.3, back = dir * vy > 0.3, done = !back && (prog > 0.15 || fling), to = done ? at + dir : at;
       run(to, L.current.fq, ms('slow') * Math.max(.25, done ? 1 - prog : prog), bezier(motion().enter), () => settle(to));
     }
   };
