@@ -1523,7 +1523,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
         })().map(([l, k]) => { const L = cardLead && cardLead[p.group], lead = L && L[k] != null && parseFloat(p.s[k]) === L[k];   // Kyle (Dec 20): same leader highlight as the boards
           const info = STAT_INFO[p.group + '.' + k];
           return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${info ? () => ui.toast(`${l} · ${info}`) : null}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${p.s[k]}</em>` : p.s[k] ?? '–'}</b><small>${l}</small></div>`; })}</${StatPages}>
-        <p class="foot">${p.prospect ? 'No 2026 major league stats yet.' : `2026 stats via ${SOURCES.stats}`}</p>`}
+        ${p.prospect && html`<p class="foot">No 2026 major league stats yet.</p>`}`}
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
       ${tab === 'Lists' && html`<div class="card">${s.lists.map(l => html`<button class="lrow" onClick=${() => l.id === 'keepers' && !l.players.includes(id) ? ui.sheet({ type: 'keeper', ids: [id] }) : set(S.toggleInList(s, l.id, [id]))}>
           <${ListBadge} l=${l} /><b>${l.name}</b><${Icon} n=${l.players.includes(id) ? 'checkc' : 'pluso'} s=${32} cls=${l.players.includes(id) ? '' : 'mute'} /></button>`)}</div>`}
