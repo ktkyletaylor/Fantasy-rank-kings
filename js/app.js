@@ -1407,8 +1407,8 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
         <p class="hint">More experts and consensus ranks can plug in once a licensed source is connected.</p></div>`}
     </div>
     <nav class="abar">
-      <button class=${cx(on('target') && 'on tgt')} onClick=${() => actions.target(id)}><${Icon} n="target" s=${32} /><small>Target</small></button>
       <button class=${cx(on('avoid') && 'on avd')} onClick=${() => actions.avoid(id)}><${Icon} n="avoid" s=${32} /><small>Avoid</small></button>
+      <button class=${cx(on('target') && 'on tgt')} onClick=${() => actions.target(id)}><${Icon} n="target" s=${32} /><small>Target</small></button>
       <button class="add" onClick=${() => actions.add(id)}><${Icon} n="plusc" s=${32} /><small>Add To</small></button>
       <button disabled=${!inBoard} onClick=${() => moveBy(-1)}><${Icon} n="up" s=${32} /><small>Up</small></button>
       <button disabled=${!inBoard} onClick=${() => moveBy(1)}><${Icon} n="down" s=${32} /><small>Down</small></button>
