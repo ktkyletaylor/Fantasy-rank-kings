@@ -1486,3 +1486,6 @@ a.xrow{color:inherit;text-decoration:none}
 .ltab .lrow>.lpos{font-size:13px;font-weight:600;color:var(--mid);padding-right:10px;white-space:nowrap}
 .ltab .lrow>.lpos+.ic{padding-left:0}
 .ltab .lrow.addlist{margin-bottom:8px}
+
+/* Kyle (Dec 20): in Night mode the card's action bar is the same deep navy as the card */
+.app.night .pcard .abar{background:var(--bg);box-shadow:inset 0 1px 0 #15223D}
