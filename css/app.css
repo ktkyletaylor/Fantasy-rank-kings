@@ -1408,3 +1408,8 @@ a.xrow{color:inherit;text-decoration:none}
 /* position under the rank cycles on tap when the player has more than one position: a bigger tap target */
 .rk .rkp.cyc{cursor:pointer;padding:4px 8px;margin:-4px -8px;-webkit-tap-highlight-color:transparent}
 .rk .rkp.cyc:active{color:var(--blue)}
+/* Kyle (Dec 20): full ESPN photos, shoulders and all. The photo sits behind the player info at the right edge; only
+   the name and team line keep clear of the head, the rows below may run over the shoulders. */
+.pchead .pcid{padding-right:0;z-index:1}
+.pchead .pcid h2,.pchead .pcid .meta{margin-right:150px}
+.pchead .pcphoto{right:0;width:270px;top:6px}
