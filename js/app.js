@@ -14,6 +14,7 @@ import { loadAdp, adpMeta, ADP_CHOICES } from './sources/adp.js';
 import { AdBanner, AdRow, adEvery } from './ads.js';
 import { loadNews, NEWS_CHOICES, CATEGORY, STATUS, ago, hasHot } from './sources/news.js';
 import { loadExperts, EXPERT_CHOICES } from './sources/experts.js';
+import { isAuction, priceOf, isSetPrice, byPrice, PriceSheet, playRows } from './auction.js';
 
 const IMG = id => `img/p/${id}.webp`;
 const nm = p => `${p.first} ${p.last}`;
@@ -456,7 +457,7 @@ function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, draggin
     onOpen && onOpen(id);
   };
   const act = fn => () => { setOff(0); fn(id); };
-  return html`<div class=${cx('prow', dragging && 'lifted', off && 'drawn', photo && 'photo')} style=${style} ref=${rowRef} data-n=${n} onWheel=${wheel}>
+  return html`<div class=${cx('prow', dragging && 'lifted', off && 'drawn', photo && 'photo')} style=${style} ref=${rowRef} data-n=${n} data-pid=${id} onWheel=${wheel}>
     ${actions && html`<div class="ractions" aria-hidden=${off ? 'false' : 'true'}>
       <button class=${cx('ra', S.inList(s, 'avoid', id) && 'on avd')} onClick=${act(actions.avoid)} aria-label="Avoid"><${Icon} n="avoid" s=${32} /></button>
       <button class=${cx('ra', S.inList(s, 'target', id) && 'on tgt')} onClick=${act(actions.target)} aria-label="Target"><${Icon} n="target" s=${32} /></button>
@@ -940,11 +941,17 @@ function Rankings({ s, set, ui }) {
   const oneSort = photo && !!s.oneSort && !sort;
   const cycleOne = (g, dir) => { const ks = statKeys(s, g), i = ks.indexOf(oneKey(g));
     const k = ks[(i + dir + ks.length) % ks.length]; setSort(null); set(S.update(s, x => { x.oneStat = { ...(x.oneStat || {}), [g]: k }; })); };
-  const ids = sort ? (isV(sort.key) ? (c.vk ? sortByV(ranked, sort.key, c.vk) : ranked) : sortByStat(ranked, sort)) : oneSort ? sortByPct(ranked, oneKey) : ranked;
+  // Kyle (Dec 20): Auction format lists the board by price (highest first) instead of rank; tap a price to set it.
+  const auc = isAuction(s) && !edit;
+  const ids = sort ? (isV(sort.key) ? (c.vk ? sortByV(ranked, sort.key, c.vk) : ranked) : sortByStat(ranked, sort)) : oneSort ? sortByPct(ranked, oneKey) : auc ? byPrice(s, ranked) : ranked;
+  useLayoutEffect(() => { playRows(tableRef.current); });
   const showLead = s.highlight !== false;                // Kyle: Compare's highlight star, next to the filter, toggles the leaders (one setting for both)
   c.leaders = showLead ? leadersOf(ids, c) : null;
   const chips = S.activeFilterChips(s.filters);
-  const filtered = chips.length > 0 || !!sort || oneSort; // a stat sort shows a flat list, like a filter (no tiers, no reordering)
+  const priceBtn = id => html`<button class=${cx('pricebtn', isSetPrice(s, id) && 'set')} aria-label=${`${nm(BY_ID[id])}, $${priceOf(s, id)}. Tap to set the price.`}
+    onClick=${e => { e.stopPropagation(); ui.sheet({ type: 'price', id, fromBoard: true }); }}><sup>$</sup>${priceOf(s, id)}</button>`;
+  const filtered = chips.length > 0 || !!sort || oneSort || auc; // (auction: price sets the order, so no tiers or dragging)
+  // a stat sort shows a flat list, like a filter (no tiers, no reordering)
   const tiers = (s.tiers[s.sport] || {})[board] || [];
   const actions = rowActions(s, set, ui);
 
@@ -1035,7 +1042,7 @@ function Rankings({ s, set, ui }) {
   const sub = html`
     <${Presence} show=${!!(edit)} render=${m => html`<div class=${cx('editbar', m)}>
       <label class="esel"><b>${s.format}</b><select class="ovl" aria-label="League format" value=${s.format} onChange=${e => set(S.update(s, x => { x.format = e.target.value; }))}>
-        ${['Roto', 'H2H Categories', 'Points'].map(f => html`<option value=${f} selected=${s.format === f}>${f}</option>`)}</select><${Icon} n="down" s=${24} /></label>
+        ${['Roto', 'H2H Categories', 'Points', 'Auction'].map(f => html`<option value=${f} selected=${s.format === f}>${f}</option>`)}</select><${Icon} n="down" s=${24} /></label>
       <button class="esel" onClick=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}><b>Categories</b><${Icon} n="down" s=${24} /></button>
       <button class="esel" onClick=${() => ui.sheet({ type: 'tiersys' })}><b>Tiers</b><${Icon} n="down" s=${24} /></button>
     </div>`} />
@@ -1057,7 +1064,7 @@ function Rankings({ s, set, ui }) {
         right=${photo && (() => { const g0 = c.sections[0].group, lbl = [...new Set(c.sections.map(sec => statLabel(sec.group, oneKey(sec.group))))].join(' / ');
           return html`<span class="onehead"><button class=${cx('cv', 'sortable', oneSort && 'on')} aria-label=${`Showing ${lbl}. Tap to choose the stat.`}
             onClick=${() => ui.sheet({ type: 'onestat', groups: c.sections.map(x => x.group) })}>${lbl}</button></span>`; })()}
-        label=${edit ? 'Player' : html`<button class="rmode" onClick=${nextBrm} aria-label=${`Showing ${brm === 'pos' ? 'position' : 'overall'} rank. Tap to switch.`}>${brm === 'pos' ? 'Position rank' : 'Overall rank'}</button>`}
+        label=${edit ? 'Player' : auc ? html`<span class="rmode">Auction value</span>` : html`<button class="rmode" onClick=${nextBrm} aria-label=${`Showing ${brm === 'pos' ? 'position' : 'overall'} rank. Tap to switch.`}>${brm === 'pos' ? 'Position rank' : 'Overall rank'}</button>`}
         sort=${sort} onSort=${(group, key) => { setSort(x => x && x.group === group && x.key === key ? null : { group, key }); tableRef.current && (tableRef.current.scrollTop = 0); }} />
       ${!ids.length && html`<div class="empty"><${Icon} n="find" s=${34} /><p>No players match these filters yet.</p></div>`}
       ${items.map((it, k) => it.t === 'tier'
@@ -1067,11 +1074,11 @@ function Rankings({ s, set, ui }) {
               <button class="ibtn sm" aria-label="Delete tier" onClick=${() => dropTier(it.key)}><${Icon} n="trash" s=${18} /></button>${ro.handle(k)}`
               : html`<span>${it.name}</span>`}
           </div>`
-        : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} s=${s} id=${it.id} rank=${rkCell(boardRankOf(it.id), brm === 'pos' && (isPosBoard ? board : posPick(s, it.id)), brm === 'pos' && !isPosBoard && !edit && posCycler(s, set, it.id))} c=${edit || photo ? null : c}
+        : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} s=${s} id=${it.id} rank=${auc ? priceBtn(it.id) : rkCell(boardRankOf(it.id), brm === 'pos' && (isPosBoard ? board : posPick(s, it.id)), brm === 'pos' && !isPosBoard && !edit && posCycler(s, set, it.id))} c=${edit || photo ? null : c}
             photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], key: k, lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: null }; })()}
             onOne=${photo && (dir => cycleOne(BY_ID[it.id].group, dir))}
             rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit || filtered) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = it.key; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
-            onOpen=${edit ? toggleSel : id => ui.push({ type: 'player', id, seq: sort ? ids : 'board' })}
+            onOpen=${edit ? toggleSel : id => ui.push({ type: 'player', id, seq: sort || oneSort ? ids : 'board' })}
             actions=${edit ? null : actions}
             trailing=${edit && html`<button class="selc" aria-label="Select" aria-pressed=${sel.includes(it.id)} onClick=${() => toggleSel(it.id)}><${Icon} n=${sel.includes(it.id) ? 'selected' : 'ring'} s=${32} /></button>${ro.handle(k)}`} />${adAfter.has(it.id) && html`<${AdRow} key=${'ad-' + it.id} show=${!!s.ads && !edit} ui=${ui} seed=${adAfter.get(it.id)} />`}`)}
       ${seam && seam.n >= ids.length && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}
@@ -1440,7 +1447,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
       <span class="pinwho"><b>${nm(p)}</b><small>${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small></span><span class="pinph"><${Thumb} p=${p} size=${60} /></span></div>
     <div class="scroll body" ref=${bodyRef}>
       <div class="pchead">
-        <div class="pcid"><span class="pcrkt">${S.boardRank(s, brd, id)}</span><h2 ref=${nameRef}>${nm(p)}<${Marks} s=${s} id=${id} /></h2><small class="meta full">${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small>
+        <div class="pcid"><span class="pcrkt">${isAuction(s) ? html`<sup>$</sup>${priceOf(s, id)}` : S.boardRank(s, brd, id)}</span><h2 ref=${nameRef}>${nm(p)}<${Marks} s=${s} id=${id} /></h2><small class="meta full">${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small>
           ${on('keepers') && html`<button class="kchip" onClick=${() => ui.sheet({ type: 'keeper', ids: [id] })}><${TinyLock} />${S.keeperTeam(s, id) ? S.keeperTeam(s, id).name : 'Pick a team'}${s.keeperOf?.[id]?.na ? html`<em>NA</em>` : ''}</button>`}
           <dl><div><dt>Age</dt><dd>${p.age}</dd></div><div><dt>League</dt><dd>${S.teamLeague(p.team)}</dd></div>
             ${p.bats && html`<div><dt>Bats</dt><dd>${p.bats}</dd></div>`}${p.throws && html`<div><dt>Throws</dt><dd>${p.throws}</dd></div>`}</dl></div>
@@ -1455,7 +1462,8 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
         </div>
       </div>
       <div class="ranksbar">
-        <div><b>${S.overallRank(s, id)}</b><small>${s.format === 'H2H Categories' ? 'H2H' : s.format}</small></div>
+        ${isAuction(s) ? html`<button class="rbadp" onClick=${() => ui.sheet({ type: 'price', id })} aria-label="Set auction value"><b>$${priceOf(s, id)}</b><small>Auction</small></button>`
+          : html`<div><b>${S.overallRank(s, id)}</b><small>${s.format === 'H2H Categories' ? 'H2H' : s.format}</small></div>`}
         <div><b>${S.boardRank(s, posBoard, id)}</b><small>${posBoard}</small></div>
         <div><b>${S.boardRank(s, p.group, id)}</b><small>${p.group === 'hitters' ? 'Hitter' : 'Pitcher'}</small></div>
         <div><b>${p.expert ? p.rank : '–'}</b><small>Expert</small></div>
@@ -1494,7 +1502,7 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
   useEffect(() => { set(S.update(s, x => { x.recent = [id, ...x.recent.filter(r => r !== id)].slice(0, 8); })); }, [id]);
   useEffect(() => { const t = setTimeout(() => setOpened(true), ms('slow') + 60); return () => clearTimeout(t); }, []);
   // Kyle: Up / Down on the card re-rank the player, so the neighbours come from the live order, not a snapshot.
-  const order = seq === 'board' ? S.boardIds(s, s.board) : seq && seq.list ? (S.listById(s, seq.list) || { players: [] }).players : seq;
+  const order = seq === 'board' ? (isAuction(s) ? byPrice(s, S.applyFilters(s, S.boardIds(s, s.board))) : S.boardIds(s, s.board)) : seq && seq.list ? (S.listById(s, seq.list) || { players: [] }).players : seq;
   const at = order ? order.indexOf(id) : -1;
   const idxs = at < 0 ? [] : [at - 2, at - 1, at, at + 1, at + 2].filter(i => i >= 0 && i < order.length);
   const units = useRef({});                         // player id -> unit element
@@ -1571,6 +1579,9 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
         pt.n.style.transformOrigin = '0 0';
         pt.n.style.transform = `translate(${(tl - pt.l) * k}px, ${(tt - pt.t + st) * k}px) scale(${1 + (sc - 1) * k})`;
       });
+      // Kyle (Dec 20): peeks show only rank, name, team/pos and photo. The keeper owner chip and the Age/Bats rows slide
+      // down out of the card as it shrinks (both peeks alike), and back up as it grows.
+      mm.more.forEach(n => { n.style.transform = c ? `translateY(${c * 400}px)` : ''; });
       if (mm.nav) mm.nav.style.transform = c ? `translateY(${-c * 64}px)` : '';
       if (mm.abar) mm.abar.style.transform = c ? `translateY(${c * (mm.abar.offsetHeight + 12)}px)` : '';
     }
@@ -2196,7 +2207,7 @@ function Profile({ s, set, ui }) {
         <span class="lbadge" style=${`--lc:${x.live ? '#2172D1' : '#8F9DA3'};--sz:28px`}><${Icon} n=${{ baseball: 'ball', football: 'football', basketball: 'basketball', hockey: 'hockey' }[x.id]} s=${17} /></span>
         <b>${x.name}</b><span class="cnt">${x.live ? (sp === x.id ? 'Active' : '') : 'Coming soon'}</span>${sp === x.id && html`<${Icon} n="check" s=${18} w=${2.6} cls="blue" />`}</button>`)}</div>
       <h3 class="sect">League format</h3>
-      <div class="seg">${['Roto', 'H2H Categories', 'Points'].map(f => html`<button class=${cx(s.format === f && 'on')} onClick=${() => set(S.update(s, x => { x.format = f; }))}>${f}</button>`)}</div>
+      <div class="seg">${['Roto', 'H2H Categories', 'Points', 'Auction'].map(f => html`<button class=${cx(s.format === f && 'on')} onClick=${() => set(S.update(s, x => { x.format = f; }))}>${f}</button>`)}</div>
       <h3 class="sect">Appearance</h3>
       <div class="seg">${[['day', 'Day', 'sun'], ['night', 'Night', 'moon']].map(([k, l, i]) => html`<button class=${cx(s.theme === k && 'on')} onClick=${() => set(S.update(s, x => { x.theme = k; }))}><${Icon} n=${i} s=${16} />${l}</button>`)}</div>
       <h3 class="sect">Ads preview</h3>
@@ -2739,6 +2750,7 @@ function App({ boot }) {
       ${sheet.type === 'pick' && html`<${PickSheet} ...${props} listId=${sheet.listId} group=${sheet.group} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'keeper' && html`<${KeeperSheet} ...${props} ids=${sheet.ids} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'adp' && html`<${AdpSheet} ...${props} id=${sheet.id} onClose=${() => setSheet(null)} />`}
+      ${sheet.type === 'price' && html`<${PriceSheet} ...${props} Sheet=${Sheet} id=${sheet.id} name=${nm(BY_ID[sheet.id])} fromBoard=${sheet.fromBoard} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'restore' && html`<${RestoreSheet} ...${props} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'share' && html`<${ShareSheet} ...${props} title=${sheet.title} ids=${sheet.ids} poll=${sheet.poll} onClose=${() => setSheet(null)} />`}
     </div>`}
