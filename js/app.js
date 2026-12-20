@@ -2207,7 +2207,7 @@ function Profile({ s, set, ui }) {
         <span class="lbadge" style=${`--lc:${x.live ? '#2172D1' : '#8F9DA3'};--sz:28px`}><${Icon} n=${{ baseball: 'ball', football: 'football', basketball: 'basketball', hockey: 'hockey' }[x.id]} s=${17} /></span>
         <b>${x.name}</b><span class="cnt">${x.live ? (sp === x.id ? 'Active' : '') : 'Coming soon'}</span>${sp === x.id && html`<${Icon} n="check" s=${18} w=${2.6} cls="blue" />`}</button>`)}</div>
       <h3 class="sect">League format</h3>
-      <div class="seg">${['Roto', 'H2H Categories', 'Points', 'Auction'].map(f => html`<button class=${cx(s.format === f && 'on')} onClick=${() => set(S.update(s, x => { x.format = f; }))}>${f}</button>`)}</div>
+      <div class="seg">${['Roto', 'H2H Categories', 'Points', 'Auction'].map(f => html`<button class=${cx(s.format === f && 'on')} onClick=${() => set(S.update(s, x => { x.format = f; }))}>${f === 'H2H Categories' ? 'H2H' : f}</button>`)}</div>
       <h3 class="sect">Appearance</h3>
       <div class="seg">${[['day', 'Day', 'sun'], ['night', 'Night', 'moon']].map(([k, l, i]) => html`<button class=${cx(s.theme === k && 'on')} onClick=${() => set(S.update(s, x => { x.theme = k; }))}><${Icon} n=${i} s=${16} />${l}</button>`)}</div>
       <h3 class="sect">Ads preview</h3>
