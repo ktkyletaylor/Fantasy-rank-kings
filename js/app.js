@@ -2024,7 +2024,7 @@ function Find({ s, set, ui }) {
         <button class=${cx('pillbtn', stats && 'on')} aria-pressed=${stats} onClick=${() => setStats(!stats)}><${Icon} n="configure" s=${24} />Stats</button></div>`} />
     <div class=${cx('scroll body findlist', stats && 'stats')}>
       ${q ? html`${block(`Results (${res.length})`, res)}${!res.length && html`<div class="empty"><p>No players match “${q}”.</p></div>`}`
-        : html`${s.recent.length > 0 && block('Recent', s.recent, true)}
+        : html`${s.recent.length > 0 && block('Recent', s.recent.slice(0, 5), true)}
           ${block('Trending', TRENDING)}`}
     </div>
     ${sel.length > 0 && html`<div class="selbar"><button onClick=${() => setSel([])} class="tbtn">Clear</button>
