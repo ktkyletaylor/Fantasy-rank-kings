@@ -1239,3 +1239,7 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .applybar.m-out{animation:about var(--m-base) var(--e-exit) both}
 @keyframes abin{from{transform:translateY(calc(100% + var(--tabspace) + 20px))}}
 @keyframes about{to{transform:translateY(calc(100% + var(--tabspace) + 20px))}}
+
+/* Kyle (Dec 20): "More space" in the stacked position-rank cell: breathing room between rank and position, and before the name. */
+.rtable .rmain>.lp .rk:has(.rkp){gap:4px;line-height:1;margin-right:calc(8px - 4px * var(--tp,0))}
+.rk .rkp{font-size:10.5px;letter-spacing:.04em}
