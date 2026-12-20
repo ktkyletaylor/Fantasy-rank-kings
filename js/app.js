@@ -1517,7 +1517,7 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
         tgt[1] = [52, nameT, sN]; tgt[2] = [52, metaT, 1];
         if (rk) tgt[0] = [16 + (24 - rk.w) / 2, above ? box - 18 - rk.h : nameT + (nH - rk.h) / 2, 1];
       }
-      if (ph) { const kk = 66 / ph.h; tgt[3] = [ph.l + ph.cx * (1 - kk), above ? box - ph.h * kk : 6, kk]; }
+      if (ph) { const kk = 66 / ph.h; tgt[3] = [Math.min(G.W - ph.w * kk, ph.l + ph.cx * (1 - kk) + 48), above ? box - ph.h * kk : 6, kk]; }   // Kyle (Dec 20): peek photo 48px right of the big photo's centre
       mm.parts.forEach((pt, j) => {
         if (!pt) return;
         // Kyle (Dec 20): the big photo stays put until the card's bottom edge reaches the photo's bottom, then rides that edge
