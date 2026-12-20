@@ -11,7 +11,7 @@ import { Onboarding, Wizard, TIPS, tipSeen, markTip, tipsAuto, armTips, setTipsA
 import { AccountFlow, getAccount, signOut } from './account.js';
 import { Presence, ms, ease, motion, setMotion, resetMotion, useMotion, MOTION_DEFAULT, MOTION_PRESETS, bezier, cb } from './motion.js';
 import { loadAdp, adpMeta, ADP_CHOICES } from './sources/adp.js';
-import { AdBanner, AdRow } from './ads.js';
+import { AdBanner, AdRow, adEvery } from './ads.js';
 import { loadNews, NEWS_CHOICES, CATEGORY, STATUS, ago, hasHot } from './sources/news.js';
 import { loadExperts, EXPERT_CHOICES } from './sources/experts.js';
 
@@ -1041,6 +1041,8 @@ function Rankings({ s, set, ui }) {
       ${chips.map(([k, l]) => html`<span class="chip">${l}</span>`)}
     </div>`} />`;
 
+  // Ads preview: one ad slot after every round of players (N = league teams), counted on the rows showing.
+  const adAfter = new Map(); { const N = adEvery(s); let n = 0; items.forEach(it => { if (it.t !== 'tier' && ++n % N === 0) adAfter.set(it.id, n / N); }); }
   return html`<div class="screen">
     <${Header} title=${S.boardLabel(board)} onTitle=${() => ui.sheet({ type: 'boards' })} sub=${sub}
       right=${html`        <${IconBtn} n="filter" label="Filter" active=${chips.length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
@@ -1068,7 +1070,7 @@ function Rankings({ s, set, ui }) {
             rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit || filtered) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = it.key; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
             onOpen=${edit ? toggleSel : id => ui.push({ type: 'player', id, seq: sort ? ids : 'board' })}
             actions=${edit ? null : actions}
-            trailing=${edit && html`<button class="selc" aria-label="Select" aria-pressed=${sel.includes(it.id)} onClick=${() => toggleSel(it.id)}><${Icon} n=${sel.includes(it.id) ? 'selected' : 'ring'} s=${32} /></button>${ro.handle(k)}`} />`)}
+            trailing=${edit && html`<button class="selc" aria-label="Select" aria-pressed=${sel.includes(it.id)} onClick=${() => toggleSel(it.id)}><${Icon} n=${sel.includes(it.id) ? 'selected' : 'ring'} s=${32} /></button>${ro.handle(k)}`} />${adAfter.has(it.id) && html`<${AdRow} key=${'ad-' + it.id} show=${!!s.ads && !edit} ui=${ui} seed=${adAfter.get(it.id)} />`}`)}
       ${seam && seam.n >= ids.length && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}
     </div>
     <${Presence} show=${!!(edit && sel.length > 0)} render=${m => html`<div class=${cx('ebar', m)}>
@@ -1700,7 +1702,7 @@ function Lists({ s, set, ui }) {
         : s.lists.map(l => html`<${SwipeDelete} key=${l.id} off=${l.system} onDelete=${back => askDelete(l, back)}>
         <button class="lrow" onClick=${() => ui.push({ type: 'list', id: l.id })}>
         <${ListBadge} l=${l} /><b>${l.name}</b><span class="cnt">${l.players.length}</span></button></${SwipeDelete}>`)}</div>
-      <${AdRow} show=${!!s.ads && !edit} ui=${ui} seed=${3} variant="boxed" />
+      <${AdRow} show=${!!s.ads && !edit} ui=${ui} seed=${3} />
     </div>
     <${Presence} show=${!edit} render=${m => html`<button class=${cx('fab', m)} aria-label="Add a list" onClick=${() => ui.sheet({ type: 'newlist' })}><${Icon} n="plus" s=${28} /></button>`} />
   </div>`;
@@ -1789,7 +1791,7 @@ function ListDetail({ s, set, ui, id }) {
       : l.players.map((pid, k) => html`${roundsAt(k)}${seamAt(k)}<${PlayerRow} key=${pid} n=${k} s=${s} id=${pid} rank=${edit ? k + 1 : rkCell(rankOf(pid, k), rm[0] === 'pos' && BY_ID[pid].pos[0])} c=${edit ? null : c}
         rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
         onOpen=${edit ? null : x => ui.push({ type: 'player', id: x, seq: { list: l.id } })} actions=${edit ? null : rowActions(s, set, ui)}
-        trailing=${edit && html`<button class="ibtn sm danger" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(k)}`} />`)}
+        trailing=${edit && html`<button class="ibtn sm danger" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(k)}`} />${(k + 1) % adEvery(s) === 0 && html`<${AdRow} key=${'ad-' + k} show=${!!s.ads && !edit} ui=${ui} seed=${(k + 1) / adEvery(s)} />`}`)}
       ${!teamSecs && roundsAt(l.players.length)}${!teamSecs && seamAt(-1)}
       ${(groups.hitters.length > 1 || groups.pitchers.length > 1) && html`<div class="btnrow">
         <button class="ghost" onClick=${() => { const g = groups.hitters.length > 1 ? 'hitters' : 'pitchers'; ui.goCompare(g, groups[g], l.name); }}><${Icon} n="clist" s=${24} />Rank in Compare</button>

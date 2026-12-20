@@ -26,20 +26,42 @@
 .adrowwrap{overflow:hidden}
 .adrowwrap.m-in{animation:adopen var(--m-base) var(--e-enter) backwards}
 .adrowwrap.m-out{animation:adclose var(--m-base) var(--e-exit) both}
-.adrowwrap.m-in>.adrow{animation:adslide var(--m-base) var(--e-enter) backwards}
-.adrowwrap.m-out>.adrow{animation:adslideout var(--m-base) var(--e-exit) both}
-@keyframes adopen{from{max-height:0}to{max-height:110px}}
-@keyframes adclose{from{max-height:110px}to{max-height:0}}
+.adrowwrap.m-in>.adslot{animation:adslide var(--m-base) var(--e-enter) backwards}
+.adrowwrap.m-out>.adslot{animation:adslideout var(--m-base) var(--e-exit) both}
+@keyframes adopen{from{max-height:0}to{max-height:170px}}
+@keyframes adclose{from{max-height:170px}to{max-height:0}}
 @keyframes adslide{from{transform:translateY(-24px)}}
 @keyframes adslideout{to{transform:translateY(-24px)}}
 
-.adrow{position:relative;background:color-mix(in srgb,var(--blue,#2172D1) 5%,var(--bg))}
-.adrow .adbody{height:auto;padding:22px 16px 10px 12px;gap:12px}
-.adrow .adlabel{position:absolute;left:12px;top:6px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mid2)}
-.adrow.row{border-bottom:1px solid var(--line)}
-.adrow.boxed{margin:12px 16px 0;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
-.app.night .adrow{background:#0A1A3C}
-.app.night .adrow.boxed{background:#15223D}
+/* in-list slot = Figma "Ad Dynamic / Compact": band + ADVERTISEMENT label + 120px creative inset 8px */
+.adslot{display:flex;flex-direction:column;align-items:stretch;padding:0 8px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
+.adslotlbl{display:block;text-align:center;font-size:9px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--ink);line-height:28px}
+.adcre{position:relative;display:flex;align-items:center;height:120px;border-radius:8px;overflow:hidden;text-align:left;font:inherit;color:#fff;padding:0 0 0 18px}
+.adcre:active{filter:brightness(.92)}
+.adcopy{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:68%}
+.adcopy small{font-size:11px;line-height:1.35;opacity:.85}
+.adword{font-size:22px;font-weight:900;line-height:1;letter-spacing:-.01em}
+.adpill{margin-top:4px;font-size:11px;font-weight:800;border-radius:20px;padding:7px 18px;white-space:nowrap}
+.adsil{position:absolute;right:-6px;bottom:0;height:112%;z-index:1;opacity:.95;pointer-events:none}
+/* Dugout Pass: navy gradient, gold corner wedge, gold pill (the ESPN-style layout from Kyle's Figma) */
+.adcre.k-stream{background:linear-gradient(100deg,#0B1A33 0%,#10284F 45%,#1A4A8A 100%);padding-left:42px}
+.adcre.k-stream .adwedge{position:absolute;left:0;top:0;bottom:0;width:48px;background:#FABD1B;clip-path:polygon(0 0,100% 0,0 100%)}
+.adcre.k-stream .adword{font-style:italic;font-size:30px;letter-spacing:-.02em}
+.adcre.k-stream .adword em{font-style:italic;color:#FABD1B;margin-left:4px;font-size:16px;vertical-align:super}
+.adcre.k-stream .adpill{background:#FABD1B;color:#03102E;text-transform:uppercase;letter-spacing:.02em}
+.adcre.k-stream .adsil{filter:drop-shadow(-8px 0 18px #0008)}
+/* The Bullpen Daily: black with a blue glow, white pill */
+.adcre.k-paper{background:radial-gradient(120% 140% at 0% 100%,#1E3F7A 0%,#0A0F1A 55%,#000 100%)}
+.adcre.k-paper .adword{font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:22px}
+.adcre.k-paper .adpill{background:#fff;color:#000}
+/* Diamond Picks: black and green */
+.adcre.k-picks{background:linear-gradient(110deg,#000 0%,#0B1A10 60%,#123A1B 100%)}
+.adcre.k-picks .adword{color:#53D22C;font-size:20px;letter-spacing:.04em}
+.adcre.k-picks .adpill{background:#53D22C;color:#000}
+/* Crown League: purple */
+.adcre.k-league{background:linear-gradient(110deg,#5A0A9C 0%,#8A0FCB 100%)}
+.adcre.k-league .adpill{background:#fff;color:#5A0A9C}
+.app.night .adslot{background:#020B1F}
 
 /* Profile row */
 .adpref{display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:56px}

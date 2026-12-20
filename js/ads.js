@@ -29,14 +29,32 @@ export function AdBanner({ show, ui }) {
   </div>`} />`;
 }
 
-// A sponsored row that sits inside a list, styled like the rows around it. It opens like a seam (height grows)
-// rather than popping in, and closes the same way in reverse.
-export function AdRow({ show, ui, seed = 1, variant = 'row' }) {
-  const ad = pick(seed);
-  return html`<${Presence} show=${show} render=${m => html`<div class=${'adrowwrap ' + m}><div class=${'adrow ' + variant}>
-    <button class="adbody" onClick=${() => tapAd(ui, ad)}><${Mark} ad=${ad} size=${variant === 'boxed' ? 44 : 40} />
-      <span class="adtxt"><b>${ad.name}</b><small>${ad.line}</small></span>
-      <span class="adcta">${ad.cta}</span></button>
-    <span class="adlabel">Sponsored · sample</span>
+// In-list ad slot = Kyle's Figma "Ad Dynamic / Size=Compact" (Ads section 1850:62266): a full-width band with a small
+// ADVERTISEMENT label over a 120px rounded creative, inset 8px. His Figma creatives use real sports brands; the app keeps
+// the same layout with made-up sponsors so nothing here passes for a real company's ad.
+// It opens like a seam (height grows) instead of popping in, and closes the same way in reverse.
+export const SLOT_ADS = [
+  { id: 'dugout', kind: 'stream', word: 'DUGOUT', mark: 'PASS', cta: 'Subscribe now', sil: 1 },
+  { id: 'bullpen', kind: 'paper', word: 'The Bullpen Daily', line: 'Baseball coverage, every pitch.\nDeep dives. No box-score filler.', cta: 'Subscribe today' },
+  { id: 'diamond', kind: 'picks', word: 'DIAMOND PICKS', line: 'Daily fantasy contests, every slate', cta: 'Claim offer', sil: 3 },
+  { id: 'crown', kind: 'league', word: 'Crown League', line: 'Free season-long leagues for your crew', cta: 'Join free', sil: 2 }
+];
+export function AdRow({ show, ui, seed = 0 }) {
+  const ad = SLOT_ADS[Math.abs(seed) % SLOT_ADS.length];
+  const tap = () => ui.toast(`Sample ad. A real sponsor's page would open here.`);
+  return html`<${Presence} show=${show} render=${m => html`<div class=${'adrowwrap ' + m}><div class="adslot" role="complementary" aria-label="Sample advertisement">
+    <span class="adslotlbl">Advertisement</span>
+    <button class=${'adcre k-' + ad.kind} onClick=${tap}>
+      ${ad.kind === 'stream' && html`<i class="adwedge"></i>`}
+      ${ad.sil && html`<img class="adsil" src=${`img/sil/sil${ad.sil}.webp`} alt="" />`}
+      <span class="adcopy"><b class="adword">${ad.word}${ad.mark && html`<em>${ad.mark}</em>`}</b>
+        ${ad.line && html`<small>${ad.line.split('\n').map((t, i) => html`${i ? html`<br/>` : ''}${t}`)}</small>`}
+        <span class="adpill">${ad.cta}</span></span>
+    </button>
   </div></div>`} />`;
 }
+
+// Kyle (Dec 20): one ad per draft round, so an ad follows every N players where N = teams in the league
+// (his keeper teams list; 12 if none are set up). Counted on the players actually showing, so with keepers
+// hidden the ads still land roughly where each round ends.
+export const adEvery = s => Math.max(4, (s.keeperTeams || []).length || 12);
