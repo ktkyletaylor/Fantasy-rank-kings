@@ -1295,6 +1295,12 @@ function AdpSheet({ s, ui, id, onClose }) {
 const CU_GAP = 8;
 const MM_PARTS = ['.pcrkt', '.pcid h2', '.pcid .meta', '.pcphoto .thumb'];
 const lerp = (a, b, t) => a + (b - a) * t;
+// Kyle (Dec 20): small photos line up with the centre of the big photo. The big one is drawn right-aligned inside its box
+// (object-fit contain), so find where the picture itself sits: cx = its centre measured from the box's left edge.
+const photoCx = th => { const r = th.getBoundingClientRect(), im = th.querySelector('img');
+  if (!im || im.classList.contains('own')) return { r, cx: r.width / 2 };
+  const ar = im.naturalWidth ? im.naturalWidth / im.naturalHeight : 0.9, cw = Math.min(r.width, r.height * ar);
+  return { r, cx: r.width - cw / 2 }; };
 
 function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
   const p = BY_ID[id];
@@ -1324,7 +1330,14 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
   useEffect(() => {
     const b = bodyRef.current; if (!b || !main) { setPinned(false); return; }
     const chk = () => { const h = nameRef.current; setPinned(!!h && b.scrollTop > 0 && h.getBoundingClientRect().bottom < b.getBoundingClientRect().top + 30); };
-    chk(); b.addEventListener('scroll', chk, { passive: true }); return () => b.removeEventListener('scroll', chk);
+    const place = () => {   // the pinned photo: a 60px-tall copy of the big photo's box, its picture centred on the big picture
+      const th = b.querySelector('.pcphoto .thumb'), pin = b.parentElement && b.parentElement.querySelector('.pcpin'); if (!th || !pin) return;
+      const { r, cx: c } = photoCx(th), k = 60 / r.height, l = r.left - b.parentElement.getBoundingClientRect().left;
+      pin.style.setProperty('--pw', r.width * k + 'px'); pin.style.setProperty('--pl', l + c * (1 - k) + 'px');
+    };
+    const im = b.querySelector('.pcphoto img'); im && im.addEventListener('load', place);
+    chk(); place(); b.addEventListener('scroll', chk, { passive: true }); addEventListener('resize', place);
+    return () => { b.removeEventListener('scroll', chk); removeEventListener('resize', place); im && im.removeEventListener('load', place); };
   }, [main, id]);
   useEffect(() => {
     const h = nameRef.current; if (!h) return;
@@ -1347,7 +1360,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
           ? html`<path d="M8 3v5H3M12 17v-5h5M8 8 2.5 2.5M12 12l5.5 5.5" />`
           : html`<path d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6" />`}</svg></button>`}</div>
     <div class=${cx('pcpin', pinned && 'on')} aria-hidden=${!pinned}><span class="pinrk">${S.boardRank(s, brd, id)}</span>
-      <span class="pinwho"><b>${nm(p)}</b><small>${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small></span></div>
+      <span class="pinwho"><b>${nm(p)}</b><small>${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small></span><span class="pinph"><${Thumb} p=${p} size=${60} /></span></div>
     <div class="scroll body" ref=${bodyRef}>
       <div class="pchead">
         <div class="pcid"><span class="pcrkt">${S.boardRank(s, brd, id)}</span><h2 ref=${nameRef}>${nm(p)}<${Marks} s=${s} id=${id} /></h2><small class="meta full">${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small>
@@ -1435,7 +1448,7 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
       [...parts, ...more].forEach(n => { if (n) n.style.transform = ''; });
       const ab = el.querySelector('.abar'); if (ab) el.style.setProperty('--abh', ab.offsetHeight + 'px');
       el._mm = { body, nav: el.querySelector('.pcnav'), abar: el.querySelector('.abar'), more,
-        parts: parts.map(n => { if (!n) return null; const r = n.getBoundingClientRect(); return { n, l: r.left - ur.left, t: r.top - ur.top + st, w: r.width, h: r.height }; }),
+        parts: parts.map((n, j) => { if (!n) return null; const r = n.getBoundingClientRect(); return { n, l: r.left - ur.left, t: r.top - ur.top + st, w: r.width, h: r.height, cx: j === 3 ? photoCx(n).cx : 0 }; }),
         fs: parseFloat(getComputedStyle(parts[1] || el).fontSize) || 22 };
     }
   };
@@ -1473,7 +1486,7 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
         tgt[1] = [52, nameT, sN]; tgt[2] = [52, metaT, 1];
         if (rk) tgt[0] = [16 + (24 - rk.w) / 2, above ? box - 18 - rk.h : nameT + (nH - rk.h) / 2, 1];
       }
-      if (ph) { const kk = 66 / ph.h; tgt[3] = [G.W - 12 - ph.w * kk, above ? box - ph.h * kk : 6, kk]; }
+      if (ph) { const kk = 66 / ph.h; tgt[3] = [ph.l + ph.cx * (1 - kk), above ? box - ph.h * kk : 6, kk]; }
       mm.parts.forEach((pt, j) => {
         if (!pt) return;
         if (!c || !tgt[j]) { pt.n.style.transform = ''; pt.n.style.transformOrigin = ''; return; }

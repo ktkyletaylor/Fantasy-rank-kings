@@ -1333,3 +1333,9 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .pcpin .pinwho{display:flex;flex-direction:column;min-width:0}
 .pcpin .pinwho b{font-size:19px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pcpin .pinwho small{font-size:13px;color:var(--mid);white-space:nowrap}
+/* Kyle (Dec 20): the pinned header keeps the photo, centred under the big photo */
+.pcpin .pinph{position:absolute;bottom:0;left:var(--pl,auto);right:auto;width:var(--pw,60px);height:60px;overflow:hidden}
+.pcpin .pinph .thumb{position:absolute;inset:0;width:auto;height:auto;border:0;background:none;overflow:hidden}
+.pcpin .pinph .thumb img{left:auto;right:0;bottom:0;transform:none;width:100%;height:100%;object-fit:contain;object-position:right bottom;max-width:100%}
+.pcpin .pinph .thumb img.own{object-fit:cover;object-position:50% 20%}
+.pushed.card>.pcard.cu>.pcpin{padding-right:calc(100% - var(--pl,100%) + 8px)}
