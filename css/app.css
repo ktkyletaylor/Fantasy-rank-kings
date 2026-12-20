@@ -1471,3 +1471,5 @@ a.xrow{color:inherit;text-decoration:none}
 .chero .cplay{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;background:#fff;color:var(--blue);display:grid;place-items:center;box-shadow:0 2px 8px #03102E40;pointer-events:none;transition:transform var(--m-fast) var(--e-move)}
 .chero .cplay svg{margin-left:3px}
 .chero:active .cplay{transform:translateX(-50%) scale(.92)}
+.ftile b{text-align:center;padding:0 4px}
+.ftile b{min-height:32px;display:flex;align-items:center;justify-content:center}

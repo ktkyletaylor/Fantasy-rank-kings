@@ -1211,9 +1211,9 @@ function FilterSheet({ s, set, ui, onClose }) {
       ${/* Kyle (Dec 20): the four show/hide switches became four square tiles side by side */ ''}
       <div class="ftiles">${[
         ['Keepers', 'lock', !!f.keepers, () => put('keepers', !f.keepers), 'Show keepers'],
-        ['Leaders', 'star', !!lead, () => set(S.update(s, x => { x.highlight = !lead; })), 'Highlight stat leaders'],
+        ['Leader Highlight', 'star', !!lead, () => set(S.update(s, x => { x.highlight = !lead; })), 'Highlight stat leaders'],
         ['ADP', 'list', !!s.adpCol, () => { set(S.update(s, x => { x.adpCol = !s.adpCol; })); if (!s.adpCol && adpMeta(s.adpSource).sample) ui.toast('ADP column on. Sample numbers for now, not real drafts.'); }, 'Show ADP column'],
-        ['Photos', 'profile', !!photoV, () => set(S.update(s, x => { x.rowView = photoV ? 'stats' : 'photo'; })), 'Photo view']
+        ['Leader Stat', 'trophy', !!photoV, () => set(S.update(s, x => { x.rowView = photoV ? 'stats' : 'photo'; })), 'Leader stat view']
       ].map(([l, ic, on, fn, al]) => html`<button type="button" role="switch" aria-checked=${on} aria-label=${al} class=${cx('ftile', on && 'on')} onClick=${fn}>
         <${Icon} n=${ic} s=${24} /><b>${l}</b><small>${on ? 'On' : 'Off'}</small></button>`)}</div>
       <${FBlock} open=${open} onTog=${tog} k="age" label="Age" value=${ageVal} isSet=${!!S.ageLabel(f.age)}>
@@ -1681,6 +1681,17 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
     };
     addEventListener('pointermove', mv); addEventListener('pointerup', upx); addEventListener('pointercancel', upx);   // window: a quick flick leaves the peek before capture
   };
+  // Kyle (Dec 20): swipe up/down on the stats moves to the player below/above, same transition as dragging a peek.
+  L.current.sw = {
+    ok: dir => !L.current.busy && !full && !!order && at >= 0 && order[at + dir] != null,
+    span: () => { const G = geom(); return G ? G.vh - topAt(G, at, 0) - botAt(G, at, 0) + CU_GAP : 600; },
+    begin: () => { begin(); cancelAnimationFrame(L.current.run); },
+    to: prog => { L.current.f = at + prog; apply(); },
+    end: (dir, prog, vy) => {
+      const fling = dir * -vy > 0.5, back = dir * vy > 0.5, done = !back && (prog > 0.35 || fling), to = done ? at + dir : at;
+      run(to, L.current.fq, ms('slow') * Math.max(.25, done ? 1 - prog : prog), bezier(motion().enter), () => settle(to));
+    }
+  };
   const toggleFull = () => { if (L.current.busy) return; const nf = !full; setFull(nf); L.current.busy = true; run(L.current.f, nf ? 1 : 0, ms('slow'), bezier(motion().move), () => { L.current.busy = false; }); };
   useLayoutEffect(() => {
     if (!L.current.busy) L.current.f = at < 0 ? 0 : at;
@@ -1689,16 +1700,25 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
   useEffect(() => { const r = () => { L.current.g = null; measure(); apply(); }; addEventListener('resize', r); return () => { removeEventListener('resize', r); cancelAnimationFrame(L.current.run); }; }, []);
   useEffect(() => {   // Kyle (Dec 19): pull the card down to send it back to the list
     const layer = layerOf(); if (!layer) return;
-    let el = null, y0 = null, x0 = 0, t0 = 0, d = 0, live = false;
+    let el = null, y0 = null, x0 = 0, t0 = 0, d = 0, live = false, stat = false, sdir = 0, sprog = 0, ly = 0, lt = 0, vy = 0;
     const scrolled = n => { for (; n && n !== el; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
     const paint = v => { el.style.transform = v ? `translateY(${v}px)` : ''; layer.style.backgroundColor = v ? `rgba(0,1,0,${(0.53 * Math.max(0, 1 - v / el.offsetHeight)).toFixed(3)})` : ''; };
     const start = e => { el = e.target.closest && e.target.closest('.cu.main');
       if (!el || L.current.busy || e.touches.length !== 1 || scrolled(e.target) || e.target.closest('input,select,.abar')) { y0 = null; return; }
-      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = e.timeStamp; d = 0; live = false; };
+      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = e.timeStamp; d = 0; live = false;
+      stat = !!e.target.closest('.spages,.sdots') && (L.current.sw.ok(1) || L.current.sw.ok(-1)); sdir = 0; sprog = 0; ly = y0; lt = t0; vy = 0; };
+    const smove = (e, dy, dx) => {   // stats: vertical swipe steps to the next player
+      if (!live) { if (Math.abs(dy) + Math.abs(dx) < 8) return; if (Math.abs(dx) > Math.abs(dy)) { y0 = null; return; }
+        sdir = dy < 0 ? 1 : -1; if (!L.current.sw.ok(sdir)) { y0 = null; return; } live = true; L.current.sw.begin(); }
+      e.cancelable && e.preventDefault();
+      const y = e.touches[0].clientY; vy = (y - ly) / Math.max(1, e.timeStamp - lt); ly = y; lt = e.timeStamp;
+      sprog = Math.max(0, Math.min(1, -sdir * dy / L.current.sw.span())); L.current.sw.to(sdir * sprog); };
     const move = e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0;
+      if (stat) return smove(e, dy, dx);
       if (!live) { if (Math.abs(dy) + Math.abs(dx) < 8) return; if (dy <= 0 || Math.abs(dx) > dy) { y0 = null; return; } live = true; el.style.transition = 'none'; }
       e.cancelable && e.preventDefault(); d = Math.max(0, dy); paint(d); };
     const end = e => { if (y0 == null || !live) { y0 = null; return; }
+      if (stat) { y0 = null; live = false; L.current.sw.end(sdir, sprog, vy); return; }
       const fast = d / Math.max(1, e.timeStamp - t0) > 0.6; y0 = null; live = false;
       if (d > 120 || (fast && d > 30)) { el.style.setProperty('--dy', d + 'px'); layer.style.backgroundColor = ''; ui.pop(); }
       else { const m = el; m.style.transition = `transform ${ms('base')}ms ${cb(motion().enter)}`; layer.style.transition = `background-color ${ms('base')}ms ${cb(motion().enter)}`; paint(0); setTimeout(() => { m.style.transition = ''; layer.style.transition = ''; }, ms('base')); } };
