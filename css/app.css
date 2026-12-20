@@ -1318,3 +1318,9 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .rstyle{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--bg)}
 .rstyle>span{font-size:13px;font-weight:600;color:var(--mid);white-space:nowrap}
 .rstyle .seg{flex:1;margin:0}
+/* Kyle (Dec 20): on the player card, a toast keeps its own colour but covers exactly the bottom peek card's space,
+   sliding up from below over it (and back down). */
+.app.cardup .toast{left:0;right:0;bottom:0;height:calc(var(--sab) + 72px);padding:0 16px var(--sab);display:flex;align-items:center;justify-content:center;
+  border-radius:14px;font-size:16px;animation:toastcard var(--m-base) var(--e-enter) both}
+.app.cardup .toast.out{animation:toastcardout var(--m-base) var(--e-exit) both}
+@keyframes toastcard{from{transform:translateY(100%)}}@keyframes toastcardout{to{transform:translateY(100%)}}
