@@ -1208,15 +1208,14 @@ function FilterSheet({ s, set, ui, onClose }) {
   return html`<${Sheet} dark full title="Filter" onClose=${onClose}>${close => html`
     <div class="ftop"><button class=${cx('clearall', !anySet && 'off')} disabled=${!anySet} onClick=${() => { setEditKey(null); set(S.update(s, x => { x.filters = S.initialState().filters; })); }}>Clear all</button></div>
     <div class="frows">
-      <div class="frow"><span>Keepers</span><span class="tog"><small>${f.keepers ? 'Show' : 'Hide'}</small>
-        <button role="switch" aria-checked=${f.keepers} aria-label="Show keepers" class=${cx('switch', f.keepers && 'on')} onClick=${() => put('keepers', !f.keepers)}><i></i></button></span></div>
-      ${/* Kyle (Dec 19): the stat-leader star and photo view moved here from the Rankings header */ ''}
-      <div class=${cx('frow', lead && 'set')}><span>Stat leaders</span><span class="tog"><small>${lead ? 'Show' : 'Hide'}</small>
-        <button role="switch" aria-checked=${lead} aria-label="Highlight stat leaders" class=${cx('switch', lead && 'on')} onClick=${() => set(S.update(s, x => { x.highlight = !lead; }))}><i></i></button></span></div>
-      <div class=${cx('frow', s.adpCol && 'set')}><span>ADP column<small class="fsub">${(s.adpSource || 'sample') === 'off' ? 'ADP is off in Profile' : adpMeta(s.adpSource).sample ? 'Sample data, not real drafts' : adpMeta(s.adpSource).name}</small></span><span class="tog"><small>${s.adpCol ? 'Show' : 'Hide'}</small>
-        <button role="switch" aria-checked=${!!s.adpCol} aria-label="Show ADP column" class=${cx('switch', s.adpCol && 'on')} onClick=${() => { set(S.update(s, x => { x.adpCol = !s.adpCol; })); if (!s.adpCol && adpMeta(s.adpSource).sample) ui.toast('ADP column on. Sample numbers for now, not real drafts.'); }}><i></i></button></span></div>
-      <div class=${cx('frow', photoV && 'set')}><span>Player photos</span><span class="tog"><small>${photoV ? 'Show' : 'Hide'}</small>
-        <button role="switch" aria-checked=${photoV} aria-label="Photo view" class=${cx('switch', photoV && 'on')} onClick=${() => set(S.update(s, x => { x.rowView = photoV ? 'stats' : 'photo'; }))}><i></i></button></span></div>
+      ${/* Kyle (Dec 20): the four show/hide switches became four square tiles side by side */ ''}
+      <div class="ftiles">${[
+        ['Keepers', 'lock', !!f.keepers, () => put('keepers', !f.keepers), 'Show keepers'],
+        ['Leaders', 'star', !!lead, () => set(S.update(s, x => { x.highlight = !lead; })), 'Highlight stat leaders'],
+        ['ADP', 'list', !!s.adpCol, () => { set(S.update(s, x => { x.adpCol = !s.adpCol; })); if (!s.adpCol && adpMeta(s.adpSource).sample) ui.toast('ADP column on. Sample numbers for now, not real drafts.'); }, 'Show ADP column'],
+        ['Photos', 'profile', !!photoV, () => set(S.update(s, x => { x.rowView = photoV ? 'stats' : 'photo'; })), 'Photo view']
+      ].map(([l, ic, on, fn, al]) => html`<button type="button" role="switch" aria-checked=${on} aria-label=${al} class=${cx('ftile', on && 'on')} onClick=${fn}>
+        <${Icon} n=${ic} s=${24} /><b>${l}</b><small>${on ? 'On' : 'Off'}</small></button>`)}</div>
       <${FBlock} open=${open} onTog=${tog} k="age" label="Age" value=${ageVal} isSet=${!!S.ageLabel(f.age)}>
         <${FSeg} opts=${[['all', 'All'], ['under', 'Under'], ['over', 'Over'], ['between', 'Between']]} val=${ag.m}
           onPick=${m => put('age', m === 'all' ? 'all' : { m, a: ag.a ?? null, b: m === 'between' ? (ag.b ?? ag.a ?? null) : undefined })} />
