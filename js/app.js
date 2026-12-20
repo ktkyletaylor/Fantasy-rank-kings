@@ -1579,9 +1579,9 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
         pt.n.style.transformOrigin = '0 0';
         pt.n.style.transform = `translate(${(tl - pt.l) * k}px, ${(tt - pt.t + st) * k}px) scale(${1 + (sc - 1) * k})`;
       });
-      // Kyle (Dec 20): peeks show only rank, name, team/pos and photo. The keeper owner chip and the Age/Bats rows slide
-      // down out of the card as it shrinks (both peeks alike), and back up as it grows.
-      mm.more.forEach(n => { n.style.transform = c ? `translateY(${c * 400}px)` : ''; });
+      // Kyle (Dec 20): peeks show only rank, name, team/pos and photo. The keeper owner chip and the Age/Bats rows fade
+      // (Kyle asked for a fade here) over the first half of the shrink, and fade back in over the last half of a grow.
+      mm.more.forEach(n => { n.style.transform = ''; n.style.opacity = c ? String(Math.max(0, 1 - c * 2)) : ''; });
       if (mm.nav) mm.nav.style.transform = c ? `translateY(${-c * 64}px)` : '';
       if (mm.abar) mm.abar.style.transform = c ? `translateY(${c * (mm.abar.offsetHeight + 12)}px)` : '';
     }
