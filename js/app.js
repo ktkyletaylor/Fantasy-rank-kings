@@ -8,6 +8,7 @@ import { TEAM_NAME, SPORTS, PLAYERS, BY_ID, TRENDING, LIST_ICONS, LIST_COLORS, L
 import * as S from './store.js';
 import * as E from './engine.js';
 import { Onboarding, Wizard, TIPS, tipSeen, markTip, tipsAuto, armTips, setTipsAuto } from './tour.js';
+import { AccountFlow, getAccount, signOut } from './account.js';
 import { Presence, ms, ease, motion, setMotion, resetMotion, useMotion, MOTION_DEFAULT, MOTION_PRESETS, bezier, cb } from './motion.js';
 import { loadAdp, adpMeta, ADP_CHOICES } from './sources/adp.js';
 import { AdBanner, AdRow } from './ads.js';
@@ -2110,6 +2111,17 @@ function KeeperTeams({ s, set, ui }) {
   </div>`;
 }
 
+function AccountRows({ ui }) {   // mock account (js/account.js): no backend, lives on this phone
+  const a = getAccount();
+  if (!a) return html`<div class="card flush"><button class="lrow" onClick=${() => ui.account('create')}>
+      <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="crown" s=${17} /></span><b>Create account</b><span class="cnt">Sign-up preview</span><${Icon} n="chevr" s=${24} cls="mute" /></button>
+    <button class="lrow" onClick=${() => ui.account('login')}>
+      <span class="lbadge" style="--lc:#020B1F;--sz:28px"><${Icon} n="lock" s=${17} /></span><b>Log in</b><span class="cnt">Log-in preview</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>`;
+  return html`<div class="card flush"><div class="lrow"><span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="crown" s=${17} /></span><b>${a.username}</b><span class="cnt">${a.email || `via ${a.via}`}</span></div>
+    <button class="lrow" onClick=${() => { signOut(); ui.toast('Signed out. Your board stays on this phone.'); }}>
+      <span class="lbadge" style="--lc:#6B767A;--sz:28px"><${Icon} n="undo" s=${17} /></span><b>Sign out</b><span class="cnt">Preview only</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>`;
+}
+
 function Profile({ s, set, ui }) {
   const sp = s.sport;
   return html`<div class="screen">
@@ -2134,6 +2146,8 @@ function Profile({ s, set, ui }) {
       <h3 class="sect">League</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'keepteams', k: 'keepteams' })}>
         <span class="lbadge" style="--lc:#6B767A;--sz:28px"><${Icon} n="lock" s=${17} /></span><b>Keeper teams</b><span class="cnt">${(s.keeperTeams || []).length} ${(s.keeperTeams || []).length === 1 ? 'team' : 'teams'}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
+      <h3 class="sect">Account</h3>
+      <${AccountRows} ui=${ui} />
       <h3 class="sect">Getting started</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.onboard()}>
         <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="play" s=${17} /></span><b>Replay onboarding</b><span class="cnt">New user tour</span><${Icon} n="chevr" s=${24} cls="mute" /></button>
@@ -2577,6 +2591,7 @@ function App({ boot }) {
   const [sheet, setSheet] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [toast, setToast] = useState(null);
+  const [acct, setAcct] = useState(null);   // mock account flow: { mode: 'create' | 'login', k, leaving }
   const [tour, setTour] = useState(null);   // onboarding or a feature wizard: { kind: 'onb' | 'tip', id, leaving }
   const sRef = useRef(s); sRef.current = s;
 
@@ -2599,6 +2614,8 @@ function App({ boot }) {
     toast: (text, tone = '') => { clearTimeout(tt.current); clearTimeout(tt2.current); setToast({ text, tone, k: Date.now() }); tt.current = setTimeout(() => { setToast(x => x && { ...x, out: true }); tt2.current = setTimeout(() => setToast(null), ms('base')); }, 2200); },
     onboard: () => setTour({ kind: 'onb', k: Date.now() }),
     tip: id => { markTip(id); setTour({ kind: 'tip', id, k: Date.now() }); },
+    account: mode => setAcct({ mode, k: Date.now() }),
+    closeAcct: () => { setAcct(x => x && { ...x, leaving: true }); setTimeout(() => setAcct(x => x && x.leaving ? null : x), ms('slow') + 80); },
     closeTour: () => { setTour(x => x && { ...x, leaving: true }); setTimeout(() => setTour(x => x && x.leaving ? null : x), ms('slow') + 80); },
     startDuel: (group, ids, from) => setStack(st => [...st, { type: 'duel', group, ids, from, k: Date.now() }]),
     goCompare: (group, ids, from) => {
@@ -2609,9 +2626,9 @@ function App({ boot }) {
 
   // After an onboarding run, each feature's wizard shows the first time its tab opens (Figma 4.0 / 5.0 / 6.0 / 7.0 wizards).
   useEffect(() => {
-    if (tour || stack.length || !tipsAuto() || tipSeen(tab) || !TIPS.some(t => t[0] === tab)) return;
+    if (tour || acct || stack.length || !tipsAuto() || tipSeen(tab) || !TIPS.some(t => t[0] === tab)) return;
     const t = setTimeout(() => ui.tip(tab), 450); return () => clearTimeout(t);
-  }, [tab, tour, stack.length]);
+  }, [tab, tour, acct, stack.length]);
 
   const live = stack.filter(v => !v.leaving), top = live[live.length - 1];
   const props = { s, set, ui };
@@ -2620,7 +2637,7 @@ function App({ boot }) {
   const cardup = stack.length > 0 && stack[stack.length - 1].type === 'player';   // Kyle: no tab bar on a player card; the card slides over it
 
   const inlist = stack.some(x => x.type === 'list');   // Kyle (Dec 20): no tab bar inside a list; it slides away
-  const adsUp = !!s.ads && !fullscreen && !cardup && !inlist && !(tour && !tour.leaving);   // sample ad banner rides above the tab bar
+  const adsUp = !!s.ads && !fullscreen && !cardup && !inlist && !(tour && !tour.leaving) && !(acct && !acct.leaving);   // sample ad banner rides above the tab bar
   return html`<div class=${cx('app', s.theme === 'night' && 'night', cardup && 'cardup', top && top.type === 'player' && 'cardin', inlist && 'inlist', adsUp && 'adsup')}>
     <div class="stage">
       <${base} ...${props} />
@@ -2637,9 +2654,10 @@ function App({ boot }) {
     <${AdBanner} show=${adsUp} ui=${ui} />
     ${!fullscreen && html`<nav class="tabbar" aria-label="Main">${TABS.map(([k, l, i]) => html`
       <a href=${'#' + k} class=${cx(tab === k && !live.length && 'on')} aria-current=${tab === k ? 'page' : null} onClick=${e => { e.preventDefault(); ui.tab(k); }}><${Icon} n=${i} s=${30} /><span>${l}</span></a>`)}</nav>`}
-    ${tour && tour.kind === 'onb' && html`<${Onboarding} key=${tour.k} s=${s} leaving=${tour.leaving} onDone=${how => { armTips(); ui.closeTour(); ui.tab('rankings'); how !== 'skip' && ui.toast('Accounts come later. Your board saves on this phone.', 'green'); }} />`}
+    ${tour && tour.kind === 'onb' && html`<${Onboarding} key=${tour.k} s=${s} leaving=${tour.leaving} onDone=${how => { armTips(); ui.tab('rankings'); if (how === 'skip') return ui.closeTour(); ui.account(how === 'login' ? 'login' : 'create'); setTimeout(() => setTour(x => x && x.kind === 'onb' ? null : x), ms('slow') + 80); }} />`}
     ${tour && tour.kind === 'tip' && html`<${Wizard} key=${tour.k} id=${tour.id} s=${s} set=${set} toast=${ui.toast} leaving=${tour.leaving} onClose=${ui.closeTour} />`}
-    <div class=${cx('sbar', (fullscreen || s.theme === 'night' || (tour && !tour.leaving)) && 'light')} aria-hidden="true">
+    ${acct && html`<${AccountFlow} key=${acct.k} mode=${acct.mode} s=${s} set=${set} toast=${ui.toast} leaving=${acct.leaving} onClose=${ui.closeAcct} />`}
+    <div class=${cx('sbar', (fullscreen || s.theme === 'night' || (tour && !tour.leaving) || (acct && !acct.leaving)) && 'light')} aria-hidden="true">
       <span>9:41</span><i class="island"></i>
       <span class="sicons">
         <svg width="19" height="12" viewBox="0 0 19 12" fill="currentColor"><rect x="0" y="7.5" width="3.2" height="4.5" rx="1"/><rect x="5" y="5" width="3.2" height="7" rx="1"/><rect x="10" y="2.5" width="3.2" height="9.5" rx="1"/><rect x="15" y="0" width="3.2" height="12" rx="1"/></svg>

@@ -98,3 +98,7 @@
 .acct .acta button{flex:1;height:52px;border-radius:12px;background:#2172D1;color:#fff;font-size:17px;font-weight:700}
 .apage.blue .acta button{background:#FABD1B;color:#15223D}
 .acct .acta button.ghost{background:#EBEEEF;color:#15223D}
+.acct h2,.acct p{color:inherit}
+.achoose h2{margin:0;font-size:24px;font-weight:700;color:#fff;text-align:center}
+.acct .ahead h2{color:#fff}
+.acct .ahead p,.acct .aback{color:#fff}

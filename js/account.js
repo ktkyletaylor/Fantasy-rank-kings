@@ -42,7 +42,6 @@ function Field({ icon, label, value, onInput, type = 'text', error, focus, right
   return html`<label class=${cx('afield', on && 'on', filled && 'filled', error && 'err')}>
     <span class="aic">${icon}</span>
     <span class="abox"><small>${label}</small><input ref=${ref} name=${name} type=${type} value=${value} autocomplete=${auto} autocapitalize="off" spellcheck="false" enterkeyhint="next"
-      placeholder=${on ? (type === 'email' ? 'email' : 'type') : label}
       onFocus=${() => setOn(true)} onBlur=${() => setOn(false)} onInput=${e => onInput(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter(); } }} /></span>
     ${right}</label>`;
 }
