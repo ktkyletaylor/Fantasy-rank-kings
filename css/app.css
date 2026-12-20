@@ -1174,3 +1174,5 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .who b .tiny{height:20px;width:auto}
 .who b .tiny.tag{height:20px}
 .who b .klock .tiny{height:20px}
+/* Kyle (Dec 20): cutouts are true PNGs, so they sit right on the page colour: no tinted box behind thumbnails */
+.thumb:not(.round){background:transparent;border-bottom:0}
