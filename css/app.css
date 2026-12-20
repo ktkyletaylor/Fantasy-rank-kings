@@ -1250,3 +1250,8 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .app.inlist .tabbar{transform:translateY(calc(100% + var(--tabgap) + 24px));pointer-events:none}
 .app.inlist{--tabspace:calc(var(--sab) + 8px)}
 .app.inlist .stage::after{height:calc(var(--sab) + 24px)}
+
+/* Kyle (Dec 20): Photo view stat header: darker text, no light chip behind it. A small caret says it opens the stat picker. */
+.colhead .onehead button.cv,.colhead .onehead button.cv.on{color:var(--ink);font-weight:700;background:none;border-radius:0;height:auto;position:relative;padding-right:10px}
+.colhead .onehead button.cv:after,.colhead .onehead button.cv.on:after{content:"";position:absolute;right:0;top:50%;margin-top:-2px;width:0;height:0;border:3.5px solid transparent;border-top:4.5px solid currentColor;border-bottom:0;left:auto;bottom:auto}
+.app.night .colhead .onehead button.cv{color:var(--ink)}
