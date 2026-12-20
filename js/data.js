@@ -74,6 +74,32 @@ const TEAM_ABBR = {
 const CUTOUTS = new Set(['blake-snell', 'brent-rooker', 'bryan-reynolds', 'bryan-woo', 'cade-cavalli', 'cody-bellinger',
   'drew-rasmussen', 'eury-perez', 'george-kirby', 'joe-ryan', 'ketel-marte', 'kyle-tucker', 'logan-henderson',
   'oneil-cruz', 'reid-detmers', 'riley-greene', 'trea-turner', 'wyatt-langford']);
+// ESPN headshots (personal use only: replace or license before any public release).
+// Cropped to the same 297x420 shape as the cutouts above; players not listed get a silhouette.
+const ESPN_HEADSHOTS = [
+  'a-j-ewing', 'aaron-judge', 'alec-burleson', 'alex-bregman', 'andres-munoz', 'andy-pages', 'aroldis-chapman',
+  'ben-rice', 'bo-bichette', 'bobby-witt-jr', 'brandon-lowe', 'braxton-ashcraft', 'brice-turang', 'bryce-harper',
+  'byron-buxton', 'cade-smith', 'cal-raleigh', 'cam-schlittler', 'carson-benge', 'chandler-simpson', 'chase-burns',
+  'chris-sale', 'cj-abrams', 'connor-prielipp', 'corbin-carroll', 'corey-seager', 'cristopher-sanchez',
+  'david-bednar', 'daylen-lile', 'drake-baldwin', 'dylan-cease', 'dylan-crews', 'edwin-diaz', 'elly-de-la-cruz',
+  'fernando-tatis-jr', 'francisco-lindor', 'freddie-freeman', 'garrett-crochet', 'gavin-williams', 'geraldo-perdomo',
+  'gerrit-cole', 'griffin-jax', 'gunnar-henderson', 'henry-bolte', 'hunter-brown', 'hunter-goodman', 'ivan-herrera',
+  'jac-caglianone', 'jackson-chourio', 'jackson-merrill', 'jacob-degrom', 'jacob-latz', 'jacob-misiorowski',
+  'jake-bauers', 'james-wood', 'jared-jones', 'jarren-duran', 'jazz-chisholm-jr', 'jeremy-pena', 'jesus-luzardo',
+  'jesus-made', 'jhoan-duran', 'jj-wetherholt', 'jonathan-aranda', 'jordan-walker', 'jose-ramirez', 'josh-hader',
+  'josh-naylor', 'josue-de-paula', 'juan-soto', 'julio-rodriguez', 'junior-caminero', 'justin-wrobleski',
+  'kade-anderson', 'kaelen-culpepper', 'kevin-alcantara', 'kevin-mcgonigle', 'konnor-griffin', 'kyle-schwarber',
+  'logan-gilbert', 'logan-webb', 'louis-varland', 'luis-garcia-jr', 'luke-keaschall', 'manny-machado', 'mason-miller',
+  'mason-montgomery', 'matt-olson', 'max-clark', 'max-fried', 'michael-harris-ii', 'miguel-vargas', 'mike-trout',
+  'mookie-betts', 'munetaka-murakami', 'nick-kurtz', 'nolan-mclean', 'otto-lopez', 'parker-messick', 'paul-skenes',
+  'payton-tolle', 'pete-alonso', 'pete-crow-armstrong', 'quinn-mathews', 'rafael-devers', 'randy-arozarena',
+  'ricky-tiedemann', 'riley-o-brien', 'roman-anthony', 'ronald-acuna-jr', 'sal-stewart', 'sam-antonacci',
+  'sebastian-walcott', 'seiya-suzuki', 'shea-langeliers', 'shohei-ohtani', 'shohei-ohtani-p', 'sonny-gray',
+  'tarik-skubal', 'trevor-megill', 'trevor-rogers', 'tyler-soderstrom', 'vladimir-guerrero-jr', 'walker-jenkins',
+  'william-contreras', 'willson-contreras', 'yandy-diaz', 'yordan-alvarez', 'yoshinobu-yamamoto', 'zach-neto',
+  'zack-gelof', 'zack-wheeler', 'zebby-matthews'
+];
+ESPN_HEADSHOTS.forEach(id => CUTOUTS.add(id));
 
 const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
 const f3 = n => n.toFixed(3).replace(/^0/, '');
