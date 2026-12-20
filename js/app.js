@@ -10,6 +10,7 @@ import * as E from './engine.js';
 import { Onboarding, Wizard, TIPS, tipSeen, markTip, tipsAuto, armTips, setTipsAuto } from './tour.js';
 import { Presence, ms, ease, motion, setMotion, resetMotion, useMotion, MOTION_DEFAULT, MOTION_PRESETS, bezier, cb } from './motion.js';
 import { loadAdp, adpMeta, ADP_CHOICES } from './sources/adp.js';
+import { AdBanner, AdRow } from './ads.js';
 import { loadNews, NEWS_CHOICES, CATEGORY, STATUS, ago, hasHot } from './sources/news.js';
 
 const IMG = id => `img/p/${id}.webp`;
@@ -1651,6 +1652,7 @@ function Lists({ s, set, ui }) {
         : s.lists.map(l => html`<${SwipeDelete} key=${l.id} off=${l.system} onDelete=${back => askDelete(l, back)}>
         <button class="lrow" onClick=${() => ui.push({ type: 'list', id: l.id })}>
         <${ListBadge} l=${l} /><b>${l.name}</b><span class="cnt">${l.players.length}</span></button></${SwipeDelete}>`)}</div>
+      <${AdRow} show=${!!s.ads && !edit} ui=${ui} seed=${3} variant="boxed" />
     </div>
     <${Presence} show=${!edit} render=${m => html`<button class=${cx('fab', m)} aria-label="Add a list" onClick=${() => ui.sheet({ type: 'newlist' })}><${Icon} n="plus" s=${28} /></button>`} />
   </div>`;
@@ -1937,11 +1939,12 @@ function Find({ s, set, ui }) {
   // Kyle (Dec 19): with Stats on, rows read like the ranking lists: a grey header bar names the stat columns,
   // one bar per group (hitters / pitchers) so the columns always mean one thing.
   const block = (title, ids, removable) => {
-    if (!stats) return html`<h3 class="sect">${title}</h3>${ids.map(id => row(id, removable))}`;
+    const adAt = (id, i) => title === 'Trending' && i === 2 ? [row(id, removable), html`<${AdRow} key="ad" show=${!!s.ads} ui=${ui} seed=${1} />`] : row(id, removable);
+    if (!stats) return html`<h3 class="sect">${title}</h3>${ids.map(adAt)}`;
     const gs = ['hitters', 'pitchers'].map(g => [g, ids.filter(id => BY_ID[id].group === g)]).filter(([, a]) => a.length);
     return gs.map(([g, a]) => html`<div class="srow fhead" key=${title + g}><span class="kcol frk"></span>
       <div class="srowmain"><span class="who">${title}${gs.length > 1 ? ` · ${S.boardLabel(g)}` : ''}</span>${FIND_KEYS(g).map(k => html`<span class="cv">${statLabel(g, k)}</span>`)}</div><span class="trail"></span></div>
-      ${a.map(id => row(id, removable))}`);
+      ${a.map(adAt)}`);
   };
   return html`<div class="screen">
     <${Header} title="Find" right=${html`<${IconBtn} n="filter" label="Filter" active=${S.activeFilterChips(s.filters).length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />`}
@@ -2125,6 +2128,9 @@ function Profile({ s, set, ui }) {
       <div class="seg">${['Roto', 'H2H Categories', 'Points'].map(f => html`<button class=${cx(s.format === f && 'on')} onClick=${() => set(S.update(s, x => { x.format = f; }))}>${f}</button>`)}</div>
       <h3 class="sect">Appearance</h3>
       <div class="seg">${[['day', 'Day', 'sun'], ['night', 'Night', 'moon']].map(([k, l, i]) => html`<button class=${cx(s.theme === k && 'on')} onClick=${() => set(S.update(s, x => { x.theme = k; }))}><${Icon} n=${i} s=${16} />${l}</button>`)}</div>
+      <h3 class="sect">Ads preview</h3>
+      <div class="card flush"><div class="adpref"><span><b>Show sample ads</b><small>Made-up sponsors, to preview an ad-supported version</small></span>
+        <button role="switch" aria-checked=${!!s.ads} aria-label="Show sample ads" class=${cx('switch', s.ads && 'on')} onClick=${() => set(S.update(s, x => { x.ads = !s.ads; }))}><i></i></button></div></div>
       <h3 class="sect">League</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'keepteams', k: 'keepteams' })}>
         <span class="lbadge" style="--lc:#6B767A;--sz:28px"><${Icon} n="lock" s=${17} /></span><b>Keeper teams</b><span class="cnt">${(s.keeperTeams || []).length} ${(s.keeperTeams || []).length === 1 ? 'team' : 'teams'}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
@@ -2614,7 +2620,8 @@ function App({ boot }) {
   const cardup = stack.length > 0 && stack[stack.length - 1].type === 'player';   // Kyle: no tab bar on a player card; the card slides over it
 
   const inlist = stack.some(x => x.type === 'list');   // Kyle (Dec 20): no tab bar inside a list; it slides away
-  return html`<div class=${cx('app', s.theme === 'night' && 'night', cardup && 'cardup', top && top.type === 'player' && 'cardin', inlist && 'inlist')}>
+  const adsUp = !!s.ads && !fullscreen && !cardup && !inlist && !(tour && !tour.leaving);   // sample ad banner rides above the tab bar
+  return html`<div class=${cx('app', s.theme === 'night' && 'night', cardup && 'cardup', top && top.type === 'player' && 'cardin', inlist && 'inlist', adsUp && 'adsup')}>
     <div class="stage">
       <${base} ...${props} />
       ${stack.map((v, i) => html`<div class=${cx('pushed', v.type === 'duel' && 'up', v.type === 'player' && 'card', v.from && v.from.hero && 'morph', v.leaving && 'leaving')} key=${v.type + (v.id || v.k || i)} style=${`z-index:${10 + i}`}
@@ -2627,6 +2634,7 @@ function App({ boot }) {
         ${v.type === 'keepteams' && html`<${KeeperTeams} ...${props} />`}
       </div>`)}
     </div>
+    <${AdBanner} show=${adsUp} ui=${ui} />
     ${!fullscreen && html`<nav class="tabbar" aria-label="Main">${TABS.map(([k, l, i]) => html`
       <a href=${'#' + k} class=${cx(tab === k && !live.length && 'on')} aria-current=${tab === k ? 'page' : null} onClick=${e => { e.preventDefault(); ui.tab(k); }}><${Icon} n=${i} s=${30} /><span>${l}</span></a>`)}</nav>`}
     ${tour && tour.kind === 'onb' && html`<${Onboarding} key=${tour.k} s=${s} leaving=${tour.leaving} onDone=${how => { armTips(); ui.closeTour(); ui.tab('rankings'); how !== 'skip' && ui.toast('Accounts come later. Your board saves on this phone.', 'green'); }} />`}
