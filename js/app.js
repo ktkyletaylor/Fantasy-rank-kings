@@ -2453,7 +2453,8 @@ function App({ boot }) {
   const fullscreen = top && top.type === 'duel';
   const cardup = stack.length > 0 && stack[stack.length - 1].type === 'player';   // Kyle: no tab bar on a player card; the card slides over it
 
-  return html`<div class=${cx('app', s.theme === 'night' && 'night', cardup && 'cardup', top && top.type === 'player' && 'cardin')}>
+  const inlist = stack.some(x => x.type === 'list');   // Kyle (Dec 20): no tab bar inside a list; it slides away
+  return html`<div class=${cx('app', s.theme === 'night' && 'night', cardup && 'cardup', top && top.type === 'player' && 'cardin', inlist && 'inlist')}>
     <div class="stage">
       <${base} ...${props} />
       ${stack.map((v, i) => html`<div class=${cx('pushed', v.type === 'duel' && 'up', v.type === 'player' && 'card', v.from && v.from.hero && 'morph', v.leaving && 'leaving')} key=${v.type + (v.id || v.k || i)} style=${`z-index:${10 + i}`}

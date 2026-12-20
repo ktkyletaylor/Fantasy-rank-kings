@@ -1089,7 +1089,7 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .rtable.editing>.prow,.rtable>.prow[style*="transform"],.rtable>.tier[style*="transform"]{content-visibility:visible}
 
 /* Kyle (Dec 19): floating tab bar sits 40px higher */
-.app{--tabgap:calc(max(6px,calc(var(--sab) - 22px)) + 40px)}
+.app{--tabgap:max(6px,calc(var(--sab) - 22px))}   /* Kyle (Dec 20): back down ~40px */
 
 /* Tier names sheet (Kyle, Dec 19) */
 .tsys{padding:4px 16px 16px;display:flex;flex-direction:column;gap:8px}
@@ -1246,3 +1246,7 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .rk .rkp{font-size:10.5px;letter-spacing:.04em}
 /* Kyle (Dec 20): card rank matches the peek ranks above and below (size, weight, colour), with more room */
 .pcid .pcrkt{font-size:18px;font-weight:600;line-height:22px;color:var(--ink);letter-spacing:0;margin:2px 0 6px}
+/* Kyle (Dec 20): lose the tab bar inside a list; it slides down out of view and back up on the way out */
+.app.inlist .tabbar{transform:translateY(calc(100% + var(--tabgap) + 24px));pointer-events:none}
+.app.inlist{--tabspace:calc(var(--sab) + 8px)}
+.app.inlist .stage::after{height:calc(var(--sab) + 24px)}
