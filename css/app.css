@@ -1524,3 +1524,11 @@ a.xrow{color:inherit;text-decoration:none}
 .pullspin .pullhint.ball .pbspin,.pulllaunch .pullhint.ball .pbspin,.pulllaunch .pullhint.ball .pbroll{animation:none}
 .pullback .pullhint.ball .pbroll{transition:none}
 .pullback .pullhint.ball .pbbg{transition:height var(--m-slow) cubic-bezier(.3,1.6,.6,1)}
+
+/* Kyle (Dec 21): the launched ball comes back as the Positions sheet's close button, rolling in from the left */
+.xround{position:relative}
+.xround .xseams{position:absolute;inset:3px;width:42px;height:42px;fill:none;stroke:#D7DCDE;stroke-width:1.2;stroke-linecap:round;pointer-events:none}
+.xround.rollin{animation:xrollin 720ms cubic-bezier(.22,1.2,.36,1) 260ms both}
+.xround.rollin>.ic,.xround.rollin>.xseams{animation:xspin 720ms cubic-bezier(.22,1.2,.36,1) 260ms both}
+@keyframes xrollin{from{transform:translateX(calc(-50vw - 40px))}to{transform:none}}
+@keyframes xspin{from{transform:rotate(-540deg)}to{transform:none}}

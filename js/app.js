@@ -966,7 +966,7 @@ function Rankings({ s, set, ui }) {
   const boardRankOf = id => brm === 'pos' ? S.boardRank(s, isPosBoard ? board : posPick(s, id), id) : S.overallRank(s, id);
   // Kyle (Dec 21): a bouncing blue "Pull to open positions" bar teaches the pull until it has been used once.
   const [pullTip, setPullTip] = useState(() => { try { return !localStorage.getItem('frk:pulltip:v1'); } catch (e) { return false; } });
-  usePullDown(tableRef, () => { if (pullTip) { setPullTip(false); try { localStorage.setItem('frk:pulltip:v1', '1'); } catch (e) { } } ui.sheet({ type: 'boards' }); }, !edit);
+  usePullDown(tableRef, () => { if (pullTip) { setPullTip(false); try { localStorage.setItem('frk:pulltip:v1', '1'); } catch (e) { } } ui.sheet({ type: 'boards', from: 'pull' }); }, !edit);
   const [seam, setSeam] = useTierSpread(tableRef, !edit && !S.activeFilterChips(s.filters).length && !sort);
   const [fresh, setFresh] = useState(null);
   useEffect(() => { tableRef.current && applyV(tableRef.current, 0); }, [board, edit]);
@@ -1103,7 +1103,7 @@ function Rankings({ s, set, ui }) {
       right=${html`        <${IconBtn} n="filter" label="Filter" active=${chips.length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
         <${TextBtn} onClick=${() => { setEdit(!edit); setSel([]); }}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`} />
     <div class=${cx('pulltip', (!pullTip || edit) && 'off')} aria-hidden="true"><div><${Icon} n="down" s=${18} /><span>Pull to open positions</span></div></div>
-    <div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="34" height="34"><circle cx="12" cy="12" r="10.5" fill="#fff" /><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" fill="none" stroke="#D80101" stroke-width="1.5" stroke-dasharray="1.4 1.6" /></svg></i></i></div>
+    <div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="34" height="34"><mask id="pbseam"><rect width="24" height="24" fill="#fff" /><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" /></mask><circle cx="12" cy="12" r="10.5" fill="#fff" mask="url(#pbseam)" /></svg></i></i></div>
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tableRef}>
       ${sort && html`<style>${`.rtable .prow .sec${isV(sort.key) ? '' : `[data-g="${sort.group}"]`} .cv[data-k="${sort.key}"]{background:var(--sortcol);align-self:stretch;height:auto;display:flex;align-items:center;justify-content:center}`}</style>`}
       <${ColHead} s=${s} c=${edit || photo ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}
@@ -1153,12 +1153,12 @@ function rowActions(s, set, ui) {
 }
 
 // Blue overlay: board picker (sport is chosen elsewhere, per Kyle) (Figma "Overlay - Position").
-function BoardsSheet({ s, set, ui, onClose }) {
+function BoardsSheet({ s, set, ui, onClose, rolled }) {
   const pick = b => { set(S.update(s, x => { x.board = b; })); };
   return html`<${Sheet} blue title="Choose rankings" onClose=${onClose}>${close => html`
     <div class="bgrid top">${['overall', 'hitters', 'pitchers'].map(b => html`<button class=${cx(s.board === b && 'on')} onClick=${() => { pick(b); close(); }}>${S.boardLabel(b)}</button>`)}</div>
     <div class="bgrid">${['C', '1B', '2B', 'SS', '3B', 'OF', 'DH', 'UTIL', 'SP', 'RP'].map(b => html`<button class=${cx(s.board === b && 'on')} data-long=${b.length > 2 || undefined} onClick=${() => { pick(b); close(); }}>${b}</button>`)}</div>
-    <button class="xround" aria-label="Close" onClick=${close}><${Icon} n="close" s=${32} /></button>`}
+    <button class=${cx('xround', rolled && 'rollin')} aria-label="Close" onClick=${close}>${rolled && html`<svg class="xseams" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" /></svg>`}<${Icon} n="close" s=${32} /></button>`}
   </${Sheet}>`;
 }
 
@@ -2892,7 +2892,7 @@ function App({ boot }) {
     <i class=${cx('homeind', cardup && s.theme !== 'night' && 'dark')} aria-hidden="true"></i>
     ${toast && html`<div class=${cx('toast', toast.tone, fullscreen && 'hi', toast.out && 'out')} key=${toast.k} role="status">${toast.text}</div>`}
     ${sheet && html`<div class="layer">
-      ${sheet.type === 'boards' && html`<${BoardsSheet} ...${props} onClose=${() => setSheet(null)} />`}
+      ${sheet.type === 'boards' && html`<${BoardsSheet} ...${props} rolled=${sheet.from === 'pull'} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'filter' && html`<${FilterSheet} ...${props} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'cols' && html`<${ColsSheet} ...${props} group=${sheet.group} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'tiersys' && html`<${TierSysSheet} ...${props} onClose=${() => setSheet(null)} />`}
