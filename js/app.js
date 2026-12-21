@@ -655,7 +655,7 @@ function usePullDown(ref, onPull, enabled = true) {
     let bm = null, by = 0, bv = 0, ang = 0, spd = 0, sc = 1, bt = 0, braf = 0;
     const bdraw = () => {
       const st = bm === 'launch' ? 1 + Math.min(0.6, -bv * 0.25) : 1;
-      ballEl.style.transform = `translate3d(0,${(by - 17).toFixed(2)}px,0) scale(${(sc / Math.sqrt(st)).toFixed(3)},${(sc * st).toFixed(3)})`;
+      ballEl.style.transform = `translate3d(0,${(by - 8.5).toFixed(2)}px,0) scale(${(sc / Math.sqrt(st)).toFixed(3)},${(sc * st).toFixed(3)})`;
       ballSvg.style.transform = `rotate(${ang.toFixed(1)}deg)`;
     };
     const btick = t => {
@@ -1103,7 +1103,7 @@ function Rankings({ s, set, ui }) {
       right=${html`        <${IconBtn} n="filter" label="Filter" active=${chips.length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
         <${TextBtn} onClick=${() => { setEdit(!edit); setSel([]); }}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`} />
     <div class=${cx('pulltip', (!pullTip || edit) && 'off')} aria-hidden="true"><div><${Icon} n="down" s=${18} /><span>Pull to open positions</span></div></div>
-    <div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="34" height="34"><mask id="pbseam"><rect width="24" height="24" fill="#fff" /><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" /></mask><circle cx="12" cy="12" r="10.5" fill="#fff" mask="url(#pbseam)" /></svg></i></i></div>
+    <div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="17" height="17"><mask id="pbseam"><rect width="24" height="24" fill="#fff" /><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" /></mask><circle cx="12" cy="12" r="10.5" fill="#fff" mask="url(#pbseam)" /></svg></i></i></div>
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tableRef}>
       ${sort && html`<style>${`.rtable .prow .sec${isV(sort.key) ? '' : `[data-g="${sort.group}"]`} .cv[data-k="${sort.key}"]{background:var(--sortcol);align-self:stretch;height:auto;display:flex;align-items:center;justify-content:center}`}</style>`}
       <${ColHead} s=${s} c=${edit || photo ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}

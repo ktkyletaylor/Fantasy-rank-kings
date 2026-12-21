@@ -1532,3 +1532,12 @@ a.xrow{color:inherit;text-decoration:none}
 .xround.rollin>.ic,.xround.rollin>.xseams{animation:xspin 720ms cubic-bezier(.22,1.2,.36,1) 260ms both}
 @keyframes xrollin{from{transform:translateX(calc(-50vw - 40px))}to{transform:none}}
 @keyframes xspin{from{transform:rotate(-540deg)}to{transform:none}}
+
+/* Kyle (Dec 21): ball half the size; the X is tossed up from below, rises a little past its spot, then drops back */
+.pullhint.ball .pbroll{width:17px;height:17px;margin-left:-8.5px}
+.xround.rollin{animation:xtoss 760ms 380ms both}
+.xround.rollin>.ic,.xround.rollin>.xseams{animation:xtspin 760ms 380ms both}
+@keyframes xtoss{0%{transform:translateY(140px);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+  62%{transform:translateY(-18px);animation-timing-function:cubic-bezier(.5,0,.7,.4)}
+  86%{transform:translateY(0);animation-timing-function:ease-out}93%{transform:translateY(-3px);animation-timing-function:ease-in}100%{transform:none}}
+@keyframes xtspin{0%{transform:rotate(-300deg);animation-timing-function:cubic-bezier(.2,.7,.4,1)}62%{transform:rotate(-20deg)}100%{transform:none}}
