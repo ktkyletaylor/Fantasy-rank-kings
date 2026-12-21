@@ -654,6 +654,7 @@ function usePullDown(ref, onPull, enabled = true) {
     const paint = v => {
       d = v; el.style.transform = v ? `translateY(${v}px)` : '';
       host.style.setProperty('--pull', String(Math.min(1, v / GO))); host.style.setProperty('--pullv', String(v));
+      if (v) host.style.setProperty('--pbspin', (0.75 - 0.6 * Math.min(1, v / MAX)).toFixed(3) + 's');   // Kyle (Dec 21): the further you pull, the faster it spins
       host.classList.toggle('pullready', v >= GO);
     };
     const queue = v => { want = v; if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(want); }); };
@@ -682,7 +683,7 @@ function usePullDown(ref, onPull, enabled = true) {
     const end = () => {
       if (y0 == null) return; y0 = null;
       const fire = live && armed;
-      if (fire) { host.style.setProperty('--pbfrom', (d - 38) + 'px'); host.classList.remove('pulllaunch'); void host.offsetWidth; host.classList.add('pulllaunch'); setTimeout(() => host.classList.remove('pulllaunch'), 700); }
+      if (fire) { host.style.setProperty('--pbfrom', (d - 38) + 'px'); host.style.setProperty('--pbfly', (0.46 - 0.3 * Math.min(1, (d - GO) / (MAX - GO))).toFixed(3) + 's'); host.classList.remove('pulllaunch'); void host.offsetWidth; host.classList.add('pulllaunch'); setTimeout(() => host.classList.remove('pulllaunch'), 700); }
       settle();
       // Kyle (Dec 20): open the sheet once the list has eased back, so it slides in at the same pace as a tap on the title.
       if (fire) setTimeout(() => requestAnimationFrame(() => onPullRef.current()), ms('fast'));
@@ -691,7 +692,10 @@ function usePullDown(ref, onPull, enabled = true) {
     el.addEventListener('touchstart', start, { passive: true });
     el.addEventListener('touchmove', move, { passive: false });
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
-    return () => { el.removeEventListener('scroll', onScroll); el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); cancelAnimationFrame(raf); paint(0); };
+    const tip = host.querySelector(':scope > .pulltip');   // the teaching bar can be pulled too
+    if (tip) { tip.addEventListener('touchstart', start, { passive: true }); tip.addEventListener('touchmove', move, { passive: false }); tip.addEventListener('touchend', end); tip.addEventListener('touchcancel', end); }
+    return () => { if (tip) { tip.removeEventListener('touchstart', start); tip.removeEventListener('touchmove', move); tip.removeEventListener('touchend', end); tip.removeEventListener('touchcancel', end); }
+      el.removeEventListener('scroll', onScroll); el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); cancelAnimationFrame(raf); paint(0); };
   }, [enabled]);
 }
 
@@ -934,7 +938,9 @@ function Rankings({ s, set, ui }) {
   const nextBrm = () => set(S.update(s, x => { x.boardRankMode = brm === 'pos' ? 'overall' : 'pos'; }));
   const isPosBoard = !['overall', 'hitters', 'pitchers'].includes(board);
   const boardRankOf = id => brm === 'pos' ? S.boardRank(s, isPosBoard ? board : posPick(s, id), id) : S.overallRank(s, id);
-  usePullDown(tableRef, () => ui.sheet({ type: 'boards' }), !edit);
+  // Kyle (Dec 21): a bouncing blue "Pull to open positions" bar teaches the pull until it has been used once.
+  const [pullTip, setPullTip] = useState(() => { try { return !localStorage.getItem('frk:pulltip:v1'); } catch (e) { return false; } });
+  usePullDown(tableRef, () => { if (pullTip) { setPullTip(false); try { localStorage.setItem('frk:pulltip:v1', '1'); } catch (e) { } } ui.sheet({ type: 'boards' }); }, !edit);
   const [seam, setSeam] = useTierSpread(tableRef, !edit && !S.activeFilterChips(s.filters).length && !sort);
   const [fresh, setFresh] = useState(null);
   useEffect(() => { tableRef.current && applyV(tableRef.current, 0); }, [board, edit]);
@@ -1070,6 +1076,7 @@ function Rankings({ s, set, ui }) {
     <${Header} title=${S.boardLabel(board)} onTitle=${() => ui.sheet({ type: 'boards' })} sub=${sub}
       right=${html`        <${IconBtn} n="filter" label="Filter" active=${chips.length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
         <${TextBtn} onClick=${() => { setEdit(!edit); setSel([]); }}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`} />
+    <div class=${cx('pulltip', (!pullTip || edit) && 'off')} aria-hidden="true"><div><${Icon} n="down" s=${18} /><span>Pull to open positions</span></div></div>
     <div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="10.5" fill="#fff" /><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" fill="none" stroke="#D80101" stroke-width="1.5" stroke-dasharray="1.4 1.6" /></svg></i></i></div>
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tableRef}>
       ${sort && html`<style>${`.rtable .prow .sec${isV(sort.key) ? '' : `[data-g="${sort.group}"]`} .cv[data-k="${sort.key}"]{background:var(--sortcol);align-self:stretch;height:auto;display:flex;align-items:center;justify-content:center}`}</style>`}

@@ -1499,11 +1499,21 @@ a.xrow{color:inherit;text-decoration:none}
 .pullhint.ball .pbroll{position:absolute;left:50%;top:0;width:26px;height:26px;margin-left:-13px;
   transform:translateY(calc(var(--pullv,0) * 1px - 38px)) rotate(calc(var(--pullv,0) * 4deg))}
 .pullhint.ball .pbspin{display:block;filter:drop-shadow(0 1px 2px #03102E40)}
-.pullspin .pullhint.ball .pbspin{animation:pbspin .45s linear infinite}
-.pulllaunch .pullhint.ball .pbroll{animation:pblaunch .32s cubic-bezier(.55,0,.9,.4) forwards}
-.pulllaunch .pullhint.ball .pbspin{animation:pbspin .2s linear infinite}
+.pullspin .pullhint.ball .pbspin{animation:pbspin var(--pbspin,.45s) linear infinite}
+.pulllaunch .pullhint.ball .pbroll{animation:pblaunch var(--pbfly,.32s) cubic-bezier(.55,0,.9,.4) forwards}
+.pulllaunch .pullhint.ball .pbspin{animation:pbspin calc(var(--pbspin,.45s) * .6) linear infinite}
 @keyframes pbspin{to{transform:rotate(360deg)}}
 @keyframes pblaunch{from{transform:translateY(var(--pbfrom,54px))}to{transform:translateY(-60px)}}
 .pullback .pullhint.ball .pbbg{transition:height var(--m-base) var(--e-enter)}
 .pullback .pullhint.ball .pbroll{transition:transform var(--m-base) var(--e-enter)}
 .pullhint.ball{z-index:2}
+
+/* Kyle (Dec 21): teaching bar under the title. Solid blue, bounces (grows a little) to show it pulls open; folds away once used. */
+.pulltip{flex:none;display:grid;grid-template-rows:1fr;background:var(--blue);color:#fff;overflow:hidden;transition:grid-template-rows var(--m-base) var(--e-move)}
+.pulltip>div{min-height:0;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;height:32px;box-sizing:border-box;animation:tipbounce 2.8s var(--e-move,ease-in-out) 1s infinite}
+.pulltip .ic{color:#fff;animation:tiparrow 2.8s ease-in-out 1s infinite}
+.pulltip.off{grid-template-rows:0fr}
+.pulltip.off>div,.pulltip.off .ic{animation:none}
+@keyframes tipbounce{0%,30%,100%{height:32px}10%{height:42px}20%{height:35px}}
+@keyframes tiparrow{0%,30%,100%{transform:none}10%{transform:translateY(4px)}20%{transform:translateY(1px)}}
+.pulltip.off>div{height:0}
