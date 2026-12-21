@@ -648,13 +648,38 @@ function usePullDown(ref, onPull, enabled = true) {
     const el = ref.current; if (!el || !enabled) return;
     const host = el.parentElement, MAX = 140, GO = 92, SETTLE = 220;
     let y0 = null, x0 = 0, d = 0, live = false, armed = false, raf = 0, want = 0, lastScroll = 0, still = 0;
-    // Kyle (Dec 21): the ball spins while the finger holds still, and launches straight up on release.
-    const spin = on => { clearTimeout(still); host.classList.remove('pullspin'); if (on) still = setTimeout(() => host.classList.add('pullspin'), 140); };
+    // Kyle (Dec 21): pinball launch. One frame loop drives the ball: it sits in the centre of the blue gap, spins
+    // faster the further you pull (and keeps spinning while you hold), swells and throbs once armed, and on release
+    // shoots straight up with a stretch while the list kicks back like a plunger.
+    const ballEl = host.querySelector(':scope > .pullhint.ball .pbroll'), ballSvg = ballEl && ballEl.firstElementChild;
+    let bm = null, by = 0, bv = 0, ang = 0, spd = 0, sc = 1, bt = 0, braf = 0;
+    const bdraw = () => {
+      const st = bm === 'launch' ? 1 + Math.min(0.6, -bv * 0.25) : 1;
+      ballEl.style.transform = `translate3d(0,${(by - 17).toFixed(2)}px,0) scale(${(sc / Math.sqrt(st)).toFixed(3)},${(sc * st).toFixed(3)})`;
+      ballSvg.style.transform = `rotate(${ang.toFixed(1)}deg)`;
+    };
+    const btick = t => {
+      const dt = Math.min(40, bt ? t - bt : 16); bt = t; braf = 0;
+      if (bm === 'pull') {
+        const k = Math.min(1, d / MAX), want = 1.5 + 30 * k * k + (armed ? 8 : 0);   // degrees per 16ms
+        spd += (want - spd) * Math.min(1, dt / 90); by += (d / 2 - by) * Math.min(1, dt / 40);
+        const sw = 1 + 0.3 * Math.min(1, d / GO); sc += (sw * (armed ? 1 + 0.05 * Math.sin(t / 55) : 1) - sc) * Math.min(1, dt / 60);
+      } else if (bm === 'launch') {
+        bv -= 0.006 * dt; by += bv * dt; spd += 1.2 * dt / 16;   // accelerates up and spins harder
+        if (by < -60) { bm = null; }
+      } else if (bm === 'back') {
+        by += (0 - by) * Math.min(1, dt / 70); spd *= 0.9; sc += (1 - sc) * Math.min(1, dt / 70);
+        if (by < 0.5) { bm = null; by = 0; }
+      }
+      ang = (ang + spd * dt / 16) % 360; bdraw();
+      if (bm) braf = requestAnimationFrame(btick); else { bt = 0; spd = 0; sc = 1; by = 0; ballEl.style.transform = ''; ballSvg.style.transform = ''; }
+    };
+    const ball = m => { if (!ballEl) return; bm = m; if (!braf) { bt = 0; braf = requestAnimationFrame(btick); } };
+    const spin = on => { if (on && bm !== 'pull') ball('pull'); };
     const onScroll = () => { lastScroll = performance.now(); };
     const paint = v => {
       d = v; el.style.transform = v ? `translateY(${v}px)` : '';
       host.style.setProperty('--pull', String(Math.min(1, v / GO))); host.style.setProperty('--pullv', String(v));
-      if (v) host.style.setProperty('--pbspin', (0.75 - 0.6 * Math.min(1, v / MAX)).toFixed(3) + 's');   // Kyle (Dec 21): the further you pull, the faster it spins
       host.classList.toggle('pullready', v >= GO);
     };
     const queue = v => { want = v; if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(want); }); };
@@ -679,12 +704,13 @@ function usePullDown(ref, onPull, enabled = true) {
       else if (armed && v < GO - 10) armed = false;
       spin(true); queue(v);
     };
-    const settle = () => { spin(false); host.classList.add('pullback'); setTimeout(() => host.classList.remove('pullback'), ms('base') + 40); cancelAnimationFrame(raf); raf = 0; el.style.transition = `transform ${ms('base')}ms ${cb(motion().enter)}`; paint(0); live = false; armed = false; };
+    const settle = () => { if (bm === 'pull') ball('back'); host.classList.add('pullback'); setTimeout(() => host.classList.remove('pullback'), ms('slow') + 40); cancelAnimationFrame(raf); raf = 0; el.style.transition = `transform ${ms('base')}ms ${cb(motion().enter)}`; paint(0); live = false; armed = false; };
     const end = () => {
       if (y0 == null) return; y0 = null;
       const fire = live && armed;
-      if (fire) { host.style.setProperty('--pbfrom', (d - 38) + 'px'); host.style.setProperty('--pbfly', (0.46 - 0.3 * Math.min(1, (d - GO) / (MAX - GO))).toFixed(3) + 's'); host.classList.remove('pulllaunch'); void host.offsetWidth; host.classList.add('pulllaunch'); setTimeout(() => host.classList.remove('pulllaunch'), 700); }
+      if (fire) { bv = -(0.35 + 0.45 * Math.min(1, (d - GO) / (MAX - GO))); ball('launch'); }   // a longer pull launches faster
       settle();
+      if (fire) el.style.transition = `transform ${ms('slow')}ms cubic-bezier(.3,1.6,.6,1)`;   // plunger kick: the list springs back past its rest
       // Kyle (Dec 20): open the sheet once the list has eased back, so it slides in at the same pace as a tap on the title.
       if (fire) setTimeout(() => requestAnimationFrame(() => onPullRef.current()), ms('fast'));
     };
@@ -695,7 +721,7 @@ function usePullDown(ref, onPull, enabled = true) {
     const tip = host.querySelector(':scope > .pulltip');   // the teaching bar can be pulled too
     if (tip) { tip.addEventListener('touchstart', start, { passive: true }); tip.addEventListener('touchmove', move, { passive: false }); tip.addEventListener('touchend', end); tip.addEventListener('touchcancel', end); }
     return () => { if (tip) { tip.removeEventListener('touchstart', start); tip.removeEventListener('touchmove', move); tip.removeEventListener('touchend', end); tip.removeEventListener('touchcancel', end); }
-      el.removeEventListener('scroll', onScroll); el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); cancelAnimationFrame(raf); paint(0); };
+      el.removeEventListener('scroll', onScroll); el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); cancelAnimationFrame(raf); cancelAnimationFrame(braf); paint(0); };
   }, [enabled]);
 }
 
@@ -1077,7 +1103,7 @@ function Rankings({ s, set, ui }) {
       right=${html`        <${IconBtn} n="filter" label="Filter" active=${chips.length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
         <${TextBtn} onClick=${() => { setEdit(!edit); setSel([]); }}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`} />
     <div class=${cx('pulltip', (!pullTip || edit) && 'off')} aria-hidden="true"><div><${Icon} n="down" s=${18} /><span>Pull to open positions</span></div></div>
-    <div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="10.5" fill="#fff" /><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" fill="none" stroke="#D80101" stroke-width="1.5" stroke-dasharray="1.4 1.6" /></svg></i></i></div>
+    <div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="34" height="34"><circle cx="12" cy="12" r="10.5" fill="#fff" /><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" fill="none" stroke="#D80101" stroke-width="1.5" stroke-dasharray="1.4 1.6" /></svg></i></i></div>
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tableRef}>
       ${sort && html`<style>${`.rtable .prow .sec${isV(sort.key) ? '' : `[data-g="${sort.group}"]`} .cv[data-k="${sort.key}"]{background:var(--sortcol);align-self:stretch;height:auto;display:flex;align-items:center;justify-content:center}`}</style>`}
       <${ColHead} s=${s} c=${edit || photo ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}
