@@ -1,7 +1,7 @@
 /* Fantasy Rank Kings service worker: lets the home-screen app open offline.
    Network first, so every launch with signal gets the latest build; the cache
    is only the fallback. Bump VERSION to force a clean cache. */
-const VERSION = 'frk-202612212245';
+const VERSION = 'frk-202612212249';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/tour.css', 'css/account.css', 'css/ads.css', 'css/auction.css', 'css/share.css', 'css/backup.css',
   'js/app.js', 'js/data.js', 'js/engine.js', 'js/icons.js', 'js/motion.js', 'js/store.js', 'js/tour.js', 'js/account.js', 'js/ads.js', 'js/auction.js', 'js/sharecard.js', 'js/backup.js',
   'js/pwa.js', 'js/sources/adp.js', 'js/sources/news.js', 'js/sources/experts.js', 'js/vendor/preact-htm.js', 'data/mlb-2027-preseason.json',

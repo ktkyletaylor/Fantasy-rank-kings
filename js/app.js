@@ -1556,7 +1556,7 @@ const STAT_INFO = {
   'pitchers.bb': 'Walks allowed (lower is better)', 'pitchers.hra': 'Home runs allowed (lower is better)'
 };
 
-function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
+function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
   const p = BY_ID[id];
   const [tab, setTab] = useState('Stats');
   const g = SPORTS.baseball.groups[p.group];
@@ -1700,6 +1700,11 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
         </div>`; })()}
       ${tab === 'Experts' && html`<${ExpertsTab} s=${s} ui=${ui} p=${p} adp=${adp} ao=${ao} gap=${gap} />`}
     </div>
+    ${hint && html`<div class=${cx('chint', hint.in && 'in')} role="note">
+      <span class="chfing" aria-hidden="true"><i></i></span>
+      <div><b>Swipe the stats up or down</b><span>to flip to the next or previous player.</span>
+        <span class="chud"><${Icon} n="up" s=${16} /><${Icon} n="down" s=${16} />Up and Down below move this player in your rankings.</span></div>
+      <button onClick=${hint.done}>Got it</button></div>`}
     <nav class="abar">
       <button class=${cx(on('avoid') && 'on avd')} onClick=${() => actions.avoid(id)}><${Icon} n="avoid" s=${32} /><small>Avoid</small></button>
       <button class=${cx(on('target') && 'on tgt')} onClick=${() => actions.target(id)}><${Icon} n="target" s=${32} /><small>Target</small></button>
@@ -1710,11 +1715,18 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
 }
 
 // Kyle (Dec 21, later): taller peeks (were 62px) so the main card has less empty space around its stats.
+const CARDHINT = 'frk:cardhint:v1';
 const PEEK_H = 84, PEEK_MAX = 110, PEEK_MIN = 32;   // Kyle (Dec 21): spare height first grows the peeks (up to 110), the rest grows the main card's photo; the 2-row stats keep one size
 function PlayerCard({ s, set, ui, id: id0, seq }) {
   const [id, setId] = useState(id0);
   const [full, setFull] = useState(false);   // Kyle: expand icon = single player detail view, no peeks
   const [opened, setOpened] = useState(false);
+  // Kyle (Dec 21): first time a card opens with neighbours, a hint slides up: swipe the stats to flip players; Up/Down re-rank.
+  // Goes away for good on "Got it" or the first swipe to another player.
+  const [hint, setHint] = useState(() => { try { return !localStorage.getItem(CARDHINT); } catch (e) { return false; } });
+  const [hintIn, setHintIn] = useState(false);
+  const hintDone = () => { try { localStorage.setItem(CARDHINT, '1'); } catch (e) { } setHintIn(false); setTimeout(() => setHint(false), ms('slow') + 80); };
+  useEffect(() => { if (hint && id !== id0) hintDone(); }, [id]);
   useEffect(() => { set(S.update(s, x => { x.recent = [id, ...x.recent.filter(r => r !== id)].slice(0, 5); })); }, [id]);
   useEffect(() => { const t = setTimeout(() => setOpened(true), ms('slow') + 60); return () => clearTimeout(t); }, []);
   // Kyle: Up / Down on the card re-rank the player, so the neighbours come from the live order, not a snapshot.
@@ -1919,12 +1931,14 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
     return () => { layer.removeEventListener('touchstart', start); layer.removeEventListener('touchmove', move); layer.removeEventListener('touchend', end); layer.removeEventListener('touchcancel', end); };
   }, []);
   const nav = !!order && order.length > 1;
+  const hintOk = hint && opened && nav && at >= 0 && !full && !document.querySelector('.wiz,.onb');
+  useEffect(() => { if (!hintOk || hintIn) return; const t = setTimeout(() => setHintIn(true), 500); return () => clearTimeout(t); }, [hintOk]);
   const unit = (pid, i) => {
     const role = at < 0 || i === at ? 'main' : i < at ? 'above' : 'below', q = BY_ID[pid];
     return html`<div class=${cx('screen pcard cu', role, opened && 'settled', role === 'main' && !full && order && at < order.length - 1 && 'pk-down', Math.abs(i - at) > 1 && 'far')} key=${'cu-' + pid}
       ref=${el => { if (el) units.current[pid] = el; }} aria-hidden=${role !== 'main'} role=${role === 'main' ? null : 'button'} aria-label=${role === 'main' ? null : `Show ${nm(q)}`}
       onPointerDown=${role === 'main' ? null : e => grab(e, i)}>
-      <${CardFace} s=${s} set=${set} ui=${ui} id=${pid} main=${role === 'main'} nav=${nav || full} full=${full} onFull=${toggleFull} />
+      <${CardFace} s=${s} set=${set} ui=${ui} id=${pid} main=${role === 'main'} nav=${nav || full} full=${full} onFull=${toggleFull} hint=${role === 'main' && hint && (hintOk || hintIn) ? { in: hintIn && hintOk, done: hintDone } : null} />
     </div>`;
   };
   return at < 0 ? unit(id, -1) : html`${idxs.map(i => unit(order[i], i))}`;

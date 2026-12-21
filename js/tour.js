@@ -32,7 +32,7 @@ export const tipSeen = id => !!T.seen[id];
 export const markTip = id => { T.seen[id] = 1; saveT(); };
 // Tips pop up on a tab's first visit only after an onboarding run (the "new user" experience).
 export const tipsAuto = () => T.auto;
-export const armTips = () => { T = { seen: {}, auto: true }; saveT(); };
+export const armTips = () => { T = { seen: {}, auto: true }; saveT(); try { localStorage.removeItem('frk:cardhint:v1'); } catch (e) { } };   // the player card swipe hint comes back too
 export const setTipsAuto = on => { T.auto = on; saveT(); };
 
 // ---------------------------------------------------------------- sideways pager (swipe or tap a dot)
