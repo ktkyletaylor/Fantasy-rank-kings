@@ -1845,3 +1845,9 @@ html:has(.app.night.board),html:has(.app.night.board) body{background:#14432E}
 /* Kyle (Dec 21): search takeover = darker navy for the list and background; the search field is the darkest */
 .fspanel{--bg:#111B30;--soft:#1A2540;--card:#1A2540;--subtle:#1A2540;--thumb:#1A2540;--line:#223050;--sortcol:#1A2540}
 .fspanel .fsbar .search{background:#000613}
+
+/* Kyle (Dec 21): segmented controls slide their highlight (puck from syncSegs in app.js) */
+.seg.slides{position:relative}
+.seg.slides>button{position:relative;z-index:1;transition:color var(--m-fast) var(--e-move)}
+.seg.slides>button.on{background:transparent;transition-delay:calc(var(--m-base) * .45)}
+.seg.slides>.segpuck{position:absolute;left:0;top:0;border-radius:6px;background:var(--blue);pointer-events:none;z-index:0;transition:transform var(--m-base) var(--e-move),width var(--m-base) var(--e-move),height var(--m-base) var(--e-move)}

@@ -1725,7 +1725,7 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
         tgt[1] = [nx, nameT, sN]; tgt[2] = [nx, metaT, sM];
         if (rk) tgt[0] = [16, nameT + (nH - rk.h * sN) / 2, sN];
       }
-      if (ph) { const kk = (G.P + 14) / ph.h;   /* Kyle (Dec 21): peek photos fill the slimmer peeks */ tgt[3] = [ph.l + ph.cx * (1 - kk) - (above ? 0 : 16), box - ph.h * kk, kk]; }   /* Kyle (Dec 21): bottom peek photo sits on the card's bottom edge, nudged 16px left */   // Kyle (Dec 20, later): every card's photo shares one vertical centre line, so photos only move up and down
+      if (ph) { const kk = (above ? G.P - 12 : G.P + 14) / ph.h;   /* Kyle (Dec 21): the top peek's photo stays below the status bar, where iOS blurs whatever sits under it */   /* Kyle (Dec 21): peek photos fill the slimmer peeks */ tgt[3] = [ph.l + ph.cx * (1 - kk) - (above ? 0 : 16), box - ph.h * kk, kk]; }   /* Kyle (Dec 21): bottom peek photo sits on the card's bottom edge, nudged 16px left */   // Kyle (Dec 20, later): every card's photo shares one vertical centre line, so photos only move up and down
       mm.parts.forEach((pt, j) => {
         if (!pt) return;
         // Kyle (Dec 20): the big photo stays put until the card's bottom edge reaches the photo's bottom, then rides that edge
@@ -3305,5 +3305,21 @@ function App({ boot }) {
   </div>`;
 }
 
-const start = () => { const root = document.getElementById('root'); root.textContent = ''; render(html`<${App} boot=${S.load()} />`, root); requestAnimationFrame(() => { nameMax = 0; resyncStatW(); }); };
+// Kyle (Dec 21): segmented controls slide their highlight to the new pick instead of jumping. One blue puck per .seg,
+// moved with the move curve; a MutationObserver keeps every seg in the app in step (sheets and screens included).
+const syncSegs = () => document.querySelectorAll('.seg').forEach(seg => {
+  let p = seg.querySelector(':scope>.segpuck');
+  if (!p) { p = document.createElement('i'); p.className = 'segpuck'; p.setAttribute('aria-hidden', 'true'); seg.appendChild(p); seg.classList.add('slides'); }
+  const on = seg.querySelector(':scope>button.on');
+  if (!on || !on.offsetWidth) { p.style.visibility = 'hidden'; p._placed = false; return; }
+  const box = `translate(${on.offsetLeft}px,${on.offsetTop}px)`, w = on.offsetWidth + 'px', h = on.offsetHeight + 'px';
+  if (p.style.transform === box && p.style.width === w && p.style.height === h) return;
+  p.style.transition = p._placed ? '' : 'none';
+  Object.assign(p.style, { transform: box, width: w, height: h, visibility: 'visible' });
+  if (!p._placed) { p._placed = true; p.offsetWidth; p.style.transition = ''; }
+});
+let segRaf = 0;
+const segSoon = () => { cancelAnimationFrame(segRaf); segRaf = requestAnimationFrame(syncSegs); };
+const start = () => { const root = document.getElementById('root'); root.textContent = ''; render(html`<${App} boot=${S.load()} />`, root); requestAnimationFrame(() => { nameMax = 0; resyncStatW(); });
+  new MutationObserver(segSoon).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); addEventListener('resize', segSoon); segSoon(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start();
