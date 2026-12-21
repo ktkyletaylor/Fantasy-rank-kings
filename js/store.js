@@ -108,9 +108,12 @@ export function applyFilters(s, ids) {
     return true;
   });
 }
-import { TEAMS } from './data.js';
+import { TEAMS, TEAM_COLORS } from './data.js';
 export const teamLeague = t => TEAMS[t]?.[1] || '–';
-export const teamColor = t => TEAMS[t]?.[0] || '#153F72';
+// Kyle (Dec 21): his pick per club (index into TEAM_COLORS), kept in s.teamColors; App calls setTeamPicks on each render.
+let teamPicks = {};
+export const setTeamPicks = m => { teamPicks = m || {}; };
+export const teamColor = t => { const o = TEAM_COLORS[t], i = teamPicks[t] ?? (o && o[4]); return (o && i != null && o[i] ? o[i][1] : TEAMS[t]?.[0]) || '#153F72'; };
 
 export function activeFilterChips(f) {
   const c = [];

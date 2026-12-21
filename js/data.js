@@ -49,6 +49,42 @@ export const TEAMS = {
   TOR: ['#134A8E', 'AL'], WSH: ['#AB0003', 'NL']
 };
 
+// Kyle (Dec 21): three colour options per club; option 0 is the colour the app used until now.
+// Values are the clubs' published brand colours, plus a few deeper shades of my own so white text stays readable.
+// [3] = the option Claude would pick ("My pick"); [4] = Kyle's chosen default (Dec 21), used until a device picks its own.
+export const TEAM_COLORS = {
+  ARI: [['Sedona Red', '#A71930'], ['Black', '#000000'], ['Deep Teal', '#00787C'], 0, 0],
+  ATL: [['Red', '#CE1141'], ['Navy', '#13274F'], ['Deep Red', '#9E0D32'], 1, 1],
+  BAL: [['Orange', '#C24A0E'], ['Bright Orange', '#DF4601'], ['Black', '#000000'], 0, 0],
+  BOS: [['Red', '#BD3039'], ['Navy', '#0C2340'], ['Monster Green', '#0B5E3C'], 0, 0],
+  CHC: [['Blue', '#0E3386'], ['Red', '#CC3433'], ['Navy', '#0C2340'], 0, 0],
+  CWS: [['Black', '#27251F'], ['Graphite', '#5F656B'], ['Pure Black', '#000000'], 1, 2],
+  CIN: [['Red', '#C6011F'], ['Black', '#000000'], ['Deep Red', '#8E0A1A'], 0, 0],
+  CLE: [['Navy', '#0C2340'], ['Red', '#E50022'], ['Deep Red', '#A6192E'], 1, 0],
+  COL: [['Purple', '#33006F'], ['Black', '#000000'], ['Graphite', '#5F656B'], 0, 0],
+  DET: [['Navy', '#0C2340'], ['Orange', '#FA4616'], ['Midnight', '#0A1A2F'], 0, 0],
+  HOU: [['Burnt Orange', '#C4501B'], ['Navy', '#002D62'], ['Orange', '#EB6E1F'], 1, 0],
+  KC: [['Royal Blue', '#004687'], ['Powder Blue', '#4F86BE'], ['Gold', '#A98A50'], 0, 0],
+  LAA: [['Red', '#BA0021'], ['Navy', '#003263'], ['Deep Red', '#862633'], 0, 0],
+  LAD: [['Dodger Blue', '#005A9C'], ['Red', '#EF3E42'], ['Deep Blue', '#003E6B'], 0, 0],
+  MIA: [['Teal', '#00809E'], ['Miami Blue', '#00A3E0'], ['Black', '#000000'], 0, 0],
+  MIL: [['Navy', '#12284B'], ['Gold', '#B68A2E'], ['Royal', '#0A3A82'], 0, 0],
+  MIN: [['Navy', '#002B5C'], ['Red', '#D31145'], ['Midnight', '#0B1A33'], 0, 2],
+  NYM: [['Blue', '#002D72'], ['Orange', '#FF5910'], ['Black', '#000000'], 0, 0],
+  NYY: [['Navy', '#132448'], ['Midnight', '#0C2340'], ['Slate', '#3C4A5C'], 0, 0],
+  ATH: [['Green', '#003831'], ['Gold', '#EFB21E'], ['Kelly Green', '#006A4E'], 2, 0],
+  PHI: [['Red', '#BB1828'], ['Blue', '#002D72'], ['Bright Red', '#E81828'], 0, 1],
+  PIT: [['Black', '#27251F'], ['Gold', '#FDB827'], ['Pure Black', '#000000'], 0, 2],
+  SD: [['Brown', '#2F241D'], ['Gold', '#FFC425'], ['Mid Brown', '#5C4334'], 0, 0],
+  SF: [['Orange', '#A74214'], ['Bright Orange', '#FD5A1E'], ['Black', '#27251F'], 0, 0],
+  SEA: [['Teal', '#005C5C'], ['Navy', '#0C2C56'], ['Silver', '#6E7A83'], 0, 0],
+  STL: [['Red', '#B51D36'], ['Navy', '#0C2340'], ['Bright Red', '#C41E3A'], 0, 0],
+  TB: [['Navy', '#1F3B66'], ['Light Blue', '#5B8DC9'], ['Deep Navy', '#092C5C'], 0, 1],
+  TEX: [['Blue', '#003278'], ['Red', '#C0111F'], ['Deep Navy', '#001E4D'], 0, 0],
+  TOR: [['Blue', '#134A8E'], ['Navy', '#1D2D5C'], ['Red', '#E8291C'], 0, 0],
+  WSH: [['Red', '#AB0003'], ['Navy', '#14225A'], ['Bright Red', '#CF0A2C'], 0, 0]
+};
+
 // Full club names for the player card (Kyle, Dec 19).
 export const TEAM_NAME = {
   ARI: 'Arizona Diamondbacks', ATL: 'Atlanta Braves', BAL: 'Baltimore Orioles', BOS: 'Boston Red Sox', CHC: 'Chicago Cubs',
