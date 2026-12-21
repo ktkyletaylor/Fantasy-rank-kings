@@ -54,29 +54,26 @@ function useExperts(s, id) {
 // (Pouliot) stays on its own row; the sample panel is labelled and uses no real names.
 function ExpertsTab({ s, ui, p, adp, ao, gap }) {
   const id = p.id, mine = S.overallRank(s, id), ex = useExperts(s, id);
-  const vs = r => r == null ? '' : r === mine ? 'Same as you' : r < mine ? `${mine - r} higher than you` : `${r - mine} lower than you`;
-  const rs = ex ? ex.experts.filter(e => e.rank != null) : [];
-  const lo = rs.length ? Math.min(ex.best, mine, p.expert ? p.rank : Infinity) : 0, hi = rs.length ? Math.max(ex.worst, mine, p.expert ? p.rank : 0) : 1;
-  const at = r => hi > lo ? ((r - lo) / (hi - lo) * 100).toFixed(1) + '%' : '50%';
-  // Kyle (Dec 20): condensed. Your rank and ADP already sit in the ranks bar, so they fold into the summary strip and
-  // the range bar here; the real Pouliot board leads the one expert list, marked Published.
+  // Kyle (Dec 21): simpler, roomier, like the Lists tab: section labels, one row per expert (name + outlet), their rank on the
+  // right and how far it is from yours underneath (green = they rank him higher, red = lower).
+  const delta = r => r == null || r === mine ? html`<small class="xd eq">${r == null ? '' : 'Same as you'}</small>`
+    : html`<small class=${cx('xd', r < mine ? 'up' : 'dn')}>${r < mine ? '▲' : '▼'} ${Math.abs(mine - r)}</small>`;
+  const row = (key, name, sub, r, cls, extra) => html`<div class=${cx('xprow', cls)} key=${key}>
+    <span class="xpw"><b>${name}${extra}</b><small>${sub}</small></span>
+    <span class="xpr"><b>${r != null ? '#' + r : '–'}</b>${delta(r)}</span></div>`;
   const off = (s.expertSource || 'sample') === 'off';
-  const pub = html`<a class="xer pub" href=${SOURCES.ranksUrl} target="_blank" rel="noopener"><span><b>Matthew Pouliot <i class="xtag">Published</i></b><small>NBC Sports · Dec 6${p.expert ? ' · ' + vs(p.rank) : ''}</small></span><b>${p.expert ? '#' + p.rank : '–'}</b></a>`;
-  if (off || !ex) return html`<div class="experts"><div class="card flush xlist">${pub}</div>
-    <p class="hint">${off ? 'The expert panel is off. Turn it on in Profile › Data sources.' : 'Loading experts…'}</p></div>`;
-  return html`<div class="experts">
-    ${rs.length ? html`<div class="xsum">
-        <div class="xyou"><b>#${mine}</b><small>You</small></div><div><b>${ex.consensus.toFixed(1)}</b><small>Consensus</small></div><div><b>#${ex.best}</b><small>Best</small></div><div><b>#${ex.worst}</b><small>Worst</small></div></div>
-      <div class="xrange" aria-label=${`Expert ranks run from ${ex.best} to ${ex.worst}; you have him at ${mine}.`}>
-        <i class="xband" style=${`left:${at(ex.best)};right:calc(100% - ${at(ex.worst)})`}></i>
-        ${rs.map(e => html`<i class="xdot" style=${`left:${at(e.rank)}`}></i>`)}
-        <i class="xcons" style=${`left:${at(ex.consensus)}`}></i>
-        <i class="xme" style=${`left:${at(mine)}`}></i>
-        <span class="xends"><small>#${lo}</small><small class=${cx('xv', mine < ex.consensus - 0.5 && 'hi', mine > ex.consensus + 0.5 && 'lo')}>${Math.abs(mine - ex.consensus) <= 0.5 ? 'You match the consensus' : mine < ex.consensus ? `You're ${Math.round(ex.consensus - mine)} higher than consensus` : `You're ${Math.round(mine - ex.consensus)} lower than consensus`}</small><small>#${hi}</small></span></div>`
-      : html`<p class="hint">No one on this panel ranks ${p.last}.</p>`}
-    <div class="card flush xlist">${pub}${ex.experts.slice().sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9)).map(e => html`<div class="xer" key=${e.id}>
-      <span><b>${e.name}</b><small>${e.outlet}${e.rank != null ? ' · ' + vs(e.rank) : ''}</small></span><b class=${cx(e.rank === ex.best && 'best', e.rank === ex.worst && 'worst')}>${e.rank != null ? '#' + e.rank : 'Unranked'}</b></div>`)}</div>
-    ${ex.source.sample && html`<p class="xnote"><i class="smp">Sample</i> Analysts A to H and their ranks are made up to show the layout. Consensus, best and worst come from them only. Pouliot's rank is real.</p>`}</div>`;
+  const pub = html`<a class="xplink" href=${SOURCES.ranksUrl} target="_blank" rel="noopener">${row('pub', 'Matthew Pouliot', 'NBC Sports · Dec 6', p.expert ? p.rank : null, 'pub')}</a>`;
+  if (off || !ex) return html`<div class="experts x2"><h4 class="xsec">Published</h4>${pub}
+    <p class="xnote">${off ? 'The expert panel is off. Turn it on in Profile › Data sources.' : 'Loading experts…'}</p></div>`;
+  const rs = ex.experts.filter(e => e.rank != null);
+  return html`<div class="experts x2">
+    ${rs.length > 0 && html`<div class="xsum">
+      <div class="xyou"><b>#${mine}</b><small>You</small></div><div><b>${ex.consensus.toFixed(1)}</b><small>Consensus</small></div><div><b>#${ex.best}</b><small>Best</small></div><div><b>#${ex.worst}</b><small>Worst</small></div></div>`}
+    <h4 class="xsec">Published</h4>${pub}
+    <h4 class="xsec">Expert panel${ex.source.sample && html` <i class="smp">Sample</i>`}</h4>
+    ${rs.length ? ex.experts.slice().sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9)).map(e => row(e.id, e.name, e.outlet, e.rank))
+      : html`<p class="xnote">No one on this panel ranks ${p.last}.</p>`}
+    ${ex.source.sample && html`<p class="xnote">Sample analysts are made up to show the layout. Pouliot's rank is real.</p>`}</div>`;
 }
 function useNews(s, id) {
   const src = s.newsSource || 'sample', links = (s.newsLinks || {})[id] || [];
@@ -197,6 +194,12 @@ const measureNames = () => {
   ctx.font = `600 16px ${f.fontFamily}`;
   nameMax = Math.ceil(Math.max(...PLAYERS.map(p => ctx.measureText(nm(p)).width)));
 };
+// Kyle (Dec 21): the condense swipe shortens "Jacob Misiorowski" to "J. Misiorowski" smoothly: the rest of the first name
+// closes up and the dot opens, both following the swipe (--tp, 0..1), instead of swapping the text in one frame.
+const FW = {};
+const firstW = s => { if (FW[s] == null) { const probe = document.querySelector('.who b') || document.body, ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = `600 16px ${getComputedStyle(probe).fontFamily}`; FW[s] = Math.ceil(ctx.measureText(s).width) + 1; } return FW[s]; };
+const MorphName = ({ p }) => html`<span class="fi">${p.first[0]}</span><span class="fr" style=${`--fw:${firstW(p.first.slice(1))}px`}>${p.first.slice(1)}</span><span class="fd" aria-hidden="true">.</span> ${p.last}`;
 const fitCols = w => { if (!nameMax) measureNames(); for (const n of [4, 3]) if (w - (n * CW + 4 + PADR) - NAME_PAD >= nameMax) return n; return 2; };
 const statW = t => { const v = fitCols(t.clientWidth) * CW + 4 + PADR; syncStatW(v); return v; };
 const syncStatW = v => { const r = document.documentElement.style; if (r.getPropertyValue('--statw') !== v + 'px') r.setProperty('--statw', v + 'px'); };
@@ -475,10 +478,21 @@ function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, draggin
     onOpen && onOpen(id);
   };
   const act = fn => () => { setOff(0); fn(id); };
+  // Kyle (Dec 21): tapping Target/Avoid on springs the drawer icon up and back, and the tag beside the name springs
+  // in from nothing at the same moment; the drawer closes once the spring has played.
+  const actMark = (fn, kind) => e => {
+    if (S.inList(s, kind, id) || reduceMotion()) { setOff(0); fn(id); return; }
+    const btn = e.currentTarget, row = btn.closest('.prow');
+    btn.classList.remove('spring'); void btn.offsetWidth; btn.classList.add('spring');
+    fn(id);
+    const lab = kind === 'target' ? 'Target' : 'Avoid';
+    requestAnimationFrame(() => { if (!row) return; const t = row.querySelector(`.rmain .tiny.tag[aria-label="${lab}"]`); if (t) t.classList.add('spring'); const b2 = row.querySelector(`.ractions .ra[aria-label="${lab}"]`); if (b2) b2.classList.add('spring'); });
+    setTimeout(() => { row && row.querySelectorAll('.ra.spring').forEach(x => x.classList.remove('spring')); setOff(0); }, 520);
+  };
   return html`<div class=${cx('prow', dragging && 'lifted', off && 'drawn', photo && 'photo', S.inList(s, 'target', id) && 'istgt', S.inList(s, 'avoid', id) && 'isavd')} style=${style} ref=${rowRef} data-n=${n} data-pid=${id} onWheel=${wheel}>
     ${actions && html`<div class="ractions" aria-hidden=${off ? 'false' : 'true'}>
-      <button class=${cx('ra', S.inList(s, 'avoid', id) && 'on avd')} onClick=${act(actions.avoid)} aria-label="Avoid"><${Icon} n="avoid" s=${32} /></button>
-      <button class=${cx('ra', S.inList(s, 'target', id) && 'on tgt')} onClick=${act(actions.target)} aria-label="Target"><${Icon} n="target" s=${32} /></button>
+      <button class=${cx('ra', S.inList(s, 'avoid', id) && 'on avd')} onClick=${actMark(actions.avoid, 'avoid')} aria-label="Avoid"><${Icon} n="avoid" s=${32} /></button>
+      <button class=${cx('ra', S.inList(s, 'target', id) && 'on tgt')} onClick=${actMark(actions.target, 'target')} aria-label="Target"><${Icon} n="target" s=${32} /></button>
       <button class="ra add" onClick=${act(actions.add)} aria-label="Add to list"><${Icon} n="plusc" s=${32} /></button>
     </div>`}
     <div class=${cx('rmain', held && 'held')} style=${`transform:translateX(${off}px)`} onClick=${click}>
@@ -486,7 +500,7 @@ function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, draggin
         ${lead}
         <span class="rk">${rank}</span>
         ${(ROW_PHOTOS || photo) && html`<${Thumb} p=${p} size=${photo ? 64 : 60} />`}
-        <span class="who"><b><span class="nmt"><span class="nf">${nm(p)}</span><span class="ns">${p.first[0]}. ${p.last}</span></span><${Marks} s=${s} id=${id} /></b><${Meta} p=${p} /></span>
+        <span class="who"><b><span class="nmt"><${MorphName} p=${p} /></span><${Marks} s=${s} id=${id} /></b><${Meta} p=${p} /></span>
         ${!c && one && html`<${OneStat} one=${one} onSwipe=${onOne} />`}
         ${!c && trailing}
       </div>
@@ -1162,7 +1176,7 @@ function rowActions(s, set, ui) {
 
 // Blue overlay: board picker (sport is chosen elsewhere, per Kyle) (Figma "Overlay - Position").
 function BoardsSheet({ s, set, ui, onClose, rolled }) {
-  // Kyle (Dec 21): picking a board slides the white highlight over to it, pauses, then the sheet falls out.
+  // Kyle (Dec 21): picking a board slides the white highlight over to it (quick), pauses ~0.4s, then the sheet falls out.
   const wrap = useRef(null), puck = useRef(null), busy = useRef(false);
   const [sel, setSel] = useState(s.board);
   const pick = (b, close) => {
@@ -1170,7 +1184,7 @@ function BoardsSheet({ s, set, ui, onClose, rolled }) {
     if (b === sel) { close(); return; }
     busy.current = true;
     const W = wrap.current, P = puck.current, at = el => { const r = el.getBoundingClientRect(), w = W.getBoundingClientRect(); return { l: r.left - w.left, t: r.top - w.top, w: r.width, h: r.height, rad: getComputedStyle(el).borderRadius }; };
-    const from = W.querySelector('button.on'), to = W.querySelector(`button[data-b="${b}"]`), D = ms('base');
+    const from = W.querySelector('button.on'), to = W.querySelector(`button[data-b="${b}"]`), D = ms('fast');
     const place = g => Object.assign(P.style, { left: g.l + 'px', top: g.t + 'px', width: g.w + 'px', height: g.h + 'px', borderRadius: g.rad });
     if (from && to && P) {
       P.style.transition = 'none'; place(at(from)); W.classList.add('moving'); P.getBoundingClientRect();
@@ -1178,7 +1192,7 @@ function BoardsSheet({ s, set, ui, onClose, rolled }) {
       place(at(to));
     }
     setSel(b);
-    setTimeout(() => { set(S.update(s, x => { x.board = b; })); close(); }, D + 300);
+    setTimeout(() => { set(S.update(s, x => { x.board = b; })); close(); }, D + 420);
   };
   return html`<${Sheet} blue title="Choose rankings" onClose=${onClose}>${close => html`<div class="bwrap" ref=${wrap}><i class="bpuck" ref=${puck} aria-hidden="true"></i>
     <div class="bgrid top">${['overall', 'hitters', 'pitchers'].map(b => html`<button data-b=${b} class=${cx(sel === b && 'on')} onClick=${() => pick(b, close)}>${S.boardLabel(b)}</button>`)}</div>
@@ -1538,6 +1552,30 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
   const nameRef = useRef(null);
   // Kyle (Dec 20): once the card scrolls past the header, pin rank, name, team and position at the top so you know who it is.
   const bodyRef = useRef(null), [pinned, setPinned] = useState(false);
+  // Kyle (Dec 21): switching card tabs slides the content: the old tab leaves toward the side it sits on, the new one comes in from the other.
+  const tabAnim = useRef(null), TAB_ORDER = ['Stats', 'News', 'Lists', 'Experts'];
+  const switchTab = t => {
+    if (t === tab) return;
+    const b = bodyRef.current, pt = b && b.querySelector(':scope>.ptabs');
+    if (pt && !reduceMotion()) {
+      const g = document.createElement('div'); g.className = 'ptghost'; g.setAttribute('aria-hidden', 'true');
+      g.style.cssText = `position:absolute;left:0;right:0;top:${pt.offsetTop + pt.offsetHeight}px;pointer-events:none;z-index:0`;
+      for (let n = pt.nextElementSibling; n; n = n.nextElementSibling) if (!n.classList.contains('ptghost')) g.appendChild(n.cloneNode(true));
+      tabAnim.current = { dir: TAB_ORDER.indexOf(t) > TAB_ORDER.indexOf(tab) ? 1 : -1, g };
+    }
+    setTab(t);
+  };
+  useLayoutEffect(() => {
+    const a = tabAnim.current, b = bodyRef.current; tabAnim.current = null;
+    if (!a || !b) return;
+    b.querySelectorAll(':scope>.ptghost').forEach(n => n.remove());
+    const pt = b.querySelector(':scope>.ptabs'); if (!pt) return;
+    const fresh = []; for (let n = pt.nextElementSibling; n; n = n.nextElementSibling) fresh.push(n);
+    b.appendChild(a.g);
+    const W = b.clientWidth, D = ms('base'), easing = getComputedStyle(b).getPropertyValue('--e-move').trim() || 'ease';
+    a.g.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-a.dir * W}px)` }], { duration: D, easing, fill: 'forwards' }).onfinish = () => a.g.remove();
+    fresh.forEach(n => n.animate([{ transform: `translateX(${a.dir * W}px)` }, { transform: 'translateX(0)' }], { duration: D, easing }));
+  }, [tab]);
   useEffect(() => {
     const b = bodyRef.current; if (!b || !main) { setPinned(false); return; }
     const chk = () => { const h = nameRef.current; setPinned(!!h && b.scrollTop > 0 && h.getBoundingClientRect().bottom < b.getBoundingClientRect().top + 30); };
@@ -1597,7 +1635,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
         ${adp.meta.id !== 'off' ? html`<button class="rbadp" onClick=${() => ui.sheet({ type: 'adp', id })} aria-label="ADP details"><b>${ao ? Math.round(ao.overall) : '–'}</b><small>ADP<${Icon} n="info" s=${18} /></small></button>`
           : html`<div><b>${myLists.length}</b><small>Lists</small></div>`}
       </div>
-      <div class="ptabs">${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => setTab(t)}>${t === 'News' && news && hasHot(news.items) && html`<i class="ndot"></i>`}${t}</button>`)}</div>
+      <div class="ptabs">${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => switchTab(t)}>${t === 'News' && news && hasHot(news.items) && html`<i class="ndot"></i>`}${t}</button>`)}</div>
       ${tab === 'Stats' && html`<div class="sdrop"><label><b>2026</b><select class="ovl" aria-label="Season"><option>2026</option></select><${Icon} n="down" s=${24} /></label>
           <label><b>Season</b><select class="ovl" aria-label="Splits"><option>Season</option></select><${Icon} n="down" s=${24} /></label></div>
         <${StatPages} locked=${!s.premium} onUnlock=${() => ui.toast('Premium preview: turn it on in Profile › App previews.')}>${(() => {   // Kyle (Dec 20): like stats together, rows line up under the 5x5 column they relate to; no Age (it's in the header)
@@ -1610,9 +1648,10 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
         ${p.prospect && html`<p class="foot">No 2026 major league stats yet.</p>`}`}
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
       ${tab === 'Lists' && (() => {   // Kyle (Dec 20): the lists this player is on come first, then the rest to add to, then a new list starting with him
+        // Kyle (Dec 21): the Keepers row shows the keeper's league team instead of its place in the list
         const lrow = l => { const on = l.players.includes(id);
           return html`<button key=${l.id} class="lrow" onClick=${() => l.id === 'keepers' && !on ? ui.sheet({ type: 'keeper', ids: [id] }) : set(S.toggleInList(s, l.id, [id]))}>
-            <${ListBadge} l=${l} /><b>${l.name}</b>${on && html`<span class="cnt lpos">#${l.players.indexOf(id) + 1} of ${l.players.length}</span>`}<${Icon} n=${on ? 'checkc' : 'pluso'} s=${32} cls=${on ? '' : 'mute'} /></button>`; };
+            <${ListBadge} l=${l} /><b>${l.name}</b>${on && html`<span class="cnt lpos">${l.id === 'keepers' ? (S.keeperTeam(s, id) ? S.keeperTeam(s, id).name : 'Pick a team') : `#${l.players.indexOf(id) + 1} of ${l.players.length}`}</span>`}<${Icon} n=${on ? 'checkc' : 'pluso'} s=${32} cls=${on ? '' : 'mute'} /></button>`; };
         const mine = s.lists.filter(l => l.players.includes(id)), rest = s.lists.filter(l => !l.players.includes(id));
         const startNew = () => ui.sheet({ type: 'newlist', then: (ns, nid) => { set(S.toggleInList(ns, nid, [id], true)); ui.toast(`New list started with ${sn(p)}`, 'green'); } });
         return html`<div class="card ltab">
@@ -1664,8 +1703,9 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
   // Natural height of the open card's content (header at its own size), so spare room can go to the peeks and the photo.
   const natural = el => {
     const b = el && el.querySelector('.scroll.body'); if (!b) return 0;
-    const bs = getComputedStyle(b); let n = el.offsetHeight - b.clientHeight + parseFloat(bs.paddingTop) + parseFloat(bs.paddingBottom);
+    const bs = getComputedStyle(b); let n = (el.offsetHeight ? el.offsetHeight - b.clientHeight : 0) + parseFloat(bs.paddingTop) + parseFloat(bs.paddingBottom);
     for (const c of b.children) {
+      if (c.classList.contains('ptghost')) continue;
       if (c.classList.contains('pchead')) { const cs = getComputedStyle(c), id2 = c.querySelector('.pcid');
         n += Math.max(parseFloat(cs.minHeight) || 0, (id2 ? id2.offsetHeight : 0) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)); }
       else n += c.offsetHeight;
@@ -1673,7 +1713,6 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
     return Math.round(n);
   };
   const measure = () => {
-    { const N = natural(units.current[id]); if (N) L.current.N = N; }
     // Kyle (Dec 21): every card's name starts on one shared left edge, so the rank column is as wide as the longest rank on screen.
     const live = Object.values(units.current).filter(el => el && el.isConnected), layer = live[0] && live[0].parentElement;
     if (layer) layer.style.setProperty('--rkd', Math.max(1, ...live.map(el => ((el.querySelector('.pcrkt') || {}).textContent || '').trim().length)));
@@ -1687,6 +1726,8 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
         parts: parts.map((n, j) => { if (!n) return null; const r = n.getBoundingClientRect(); return { n, l: r.left - ur.left, t: r.top - ur.top + st, w: r.width, h: r.height, cx: j === 3 ? photoCx(n).cx : 0 }; }),
         fs: parseFloat(getComputedStyle(parts[1] || el).fontSize) || 22 };
     }
+    // Kyle (Dec 21): measure the natural height AFTER --abh is set, or a new card's first measure is off and its photo jumps size
+    { const N = natural(units.current[id]); if (N) L.current.N = N; }
   };
   // Lay every card out from the one shared value. Called on each frame of a transition or drag, and after renders.
   const apply = () => {
@@ -2396,7 +2437,7 @@ function Find({ s, set, ui }) {
         ? html`<span class="sltags">${lines.map(r => html`<em key=${r.group + r.key}>${S.rangeKeyLabel ? S.rangeKeyLabel(r) : r.label} ${S.fmtStat(r.min, r.dec)}–${S.fmtStat(r.max, r.dec)}</em>`)}</span>
             <button class="tbtn" onClick=${() => ui.sheet({ type: 'filter', from: 'find' })}>Edit</button>
             <button class="tbtn" onClick=${() => set(S.update(s, x => { x.filters.ranges = []; }))}>Clear</button>`
-        : html`<button class="slstart" onClick=${() => ui.sheet({ type: 'filter', from: 'find' })}><${Icon} n="configure" s=${24} /><span><b>Find a stat line</b><small>Like a .300 hitter with 20+ steals</small></span><${Icon} n="chevr" s=${24} cls="mute" /></button>`}</div>`}
+        : html`<button class="slstart" onClick=${() => ui.sheet({ type: 'filter', from: 'find' })}><${Icon} n="configure" s=${34} /><span><b>Find a stat line</b><small>Like a .300 hitter with 20+ steals</small></span><${Icon} n="chevr" s=${24} cls="mute" /></button>`}</div>`}
       ${showing ? html`${block(`Matches (${matches.length})`, showing)}
           ${!showing.length && html`<div class="empty"><p>Nobody fits that stat line. Loosen one of the numbers.</p></div>`}`
         : block('Trending', TRENDING, i => i === 2 && html`<${AdRow} key="ad" show=${!!s.ads} ui=${ui} seed=${1} />`)}
@@ -3190,9 +3231,42 @@ function Results({ s, set, ui, group, sess, before, from, onAgain, onUndo }) {
 
 // ---------------------------------------------------------------- shell
 
+// Kyle (Dec 21): animated tab icons. Rankings: the three steps start flat and grow up one after another,
+// tallest last (on app start and on each tap). Compare: on tap the two columns trade sizes like a swipe and back.
+const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function TabIcon({ k, i, n }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reduceMotion()) return;
+    if (k === 'rankings') { el.classList.remove('grow'); el.getBoundingClientRect(); el.classList.add('grow'); return; }
+    if (k !== 'compare' || !n) return;
+    const R = el.querySelectorAll('rect'), D = Math.max(260, ms('base')), hold = 90, T = D * 2 + hold;
+    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const put = h => { // h = left top height (15 -> 6); right mirrors it
+      R[0].setAttribute('height', h); R[1].setAttribute('y', 4 + h + 3); R[1].setAttribute('height', 21 - h);
+      const r = 21 - h; R[2].setAttribute('height', r); R[3].setAttribute('y', 4 + r + 3); R[3].setAttribute('height', 21 - r);
+    };
+    let raf, t0 = performance.now();
+    const step = now => {
+      const t = now - t0, q = t < D ? ease(t / D) : t < D + hold ? 1 : t < T ? 1 - ease((t - D - hold) / D) : 0;
+      put(15 - 9 * q);
+      if (t < T) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); put(15); };
+  }, [n]);
+  if (k === 'rankings') return html`<svg ref=${ref} class="ic tbrk" width="30" height="30" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+    <rect x="2" y="4" width="9" height="24" style="--d:2" /><rect x="11" y="12" width="9" height="16" style="--d:1" /><rect x="20" y="20" width="9" height="8" style="--d:0" /></svg>`;
+  if (k === 'compare') return html`<svg ref=${ref} class="ic tbcmp" width="30" height="30" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+    <rect x="4" y="4" width="10" height="15" /><rect x="4" y="22" width="10" height="6" /><rect x="18" y="4" width="10" height="6" /><rect x="18" y="13" width="10" height="15" /></svg>`;
+  return html`<${Icon} n=${i} s=${30} />`;
+}
+
 const TABS = [['rankings', 'Rankings', 'rankings'], ['lists', 'Lists', 'list'], ['compare', 'Compare', 'compare'], ['find', 'Find', 'find'], ['profile', 'Profile', 'profile']];
 
 function App({ boot }) {
+  const [tabTap, setTabTap] = useState({});
   const [s, setS] = useState(boot);
   S.setTeamPicks(s.teamColors);
   // Kyle (Dec 21): Auto follows the phone's Day/Night setting live; Day or Night overrides it.
@@ -3270,7 +3344,7 @@ function App({ boot }) {
     </div>
     <${AdBanner} show=${adsUp} ui=${ui} />
     ${!fullscreen && html`<nav class="tabbar" aria-label="Main">${TABS.map(([k, l, i]) => html`
-      <a href=${'#' + k} class=${cx(tab === k && !live.length && 'on')} aria-current=${tab === k ? 'page' : null} onClick=${e => { e.preventDefault(); ui.tab(k); }}><${Icon} n=${i} s=${30} /><span>${l}</span></a>`)}</nav>`}
+      <a href=${'#' + k} class=${cx(tab === k && !live.length && 'on')} aria-current=${tab === k ? 'page' : null} onClick=${e => { e.preventDefault(); setTabTap(x => ({ ...x, [k]: (x[k] || 0) + 1 })); ui.tab(k); }}><${TabIcon} k=${k} i=${i} n=${tabTap[k] || 0} /><span>${l}</span></a>`)}</nav>`}
     ${tour && tour.kind === 'onb' && html`<${Onboarding} key=${tour.k} s=${s} welcome=${tour.welcome} leaving=${tour.leaving} onDone=${how => { armTips(); ui.tab('rankings'); if (how === 'skip' || tour.welcome) return ui.closeTour(); ui.account(how === 'login' ? 'login' : 'create'); setTimeout(() => setTour(x => x && x.kind === 'onb' ? null : x), ms('slow') + 80); }} />`}
     ${tour && tour.kind === 'tip' && html`<${Wizard} key=${tour.k} id=${tour.id} s=${s} set=${set} toast=${ui.toast} leaving=${tour.leaving} onClose=${ui.closeTour} />`}
     ${acct && html`<${AccountFlow} key=${acct.k} mode=${acct.mode} s=${s} set=${set} toast=${ui.toast} leaving=${acct.leaving} onClose=${ui.closeAcct} />`}

@@ -78,34 +78,54 @@ function OnbRank({ s }) {
     ${ids.map((id, i) => { const p = BY_ID[id]; return html`<div class=${cx('obrow', i === 1 && 'swapdn', i === 2 && 'swapup')}><b>${i + 1}</b><div><span>${S.inList(s, 'keepers', id) && html`<${TinyLock} />`}${p.first} ${p.last}</span><small>${meta(p)}</small></div></div>`; })}
   </div></div>`;
 }
+// Kyle (Dec 21): a finger swipes the right-hand player down; he sinks and Shohei Ohtani drops in from above,
+// riding right behind him (conveyor, one direction). Plays once each time the slide comes on.
 function OnbCompare({ s }) {
-  const hs = hitters(s), withImg = hs.filter(id => BY_ID[id].img);
-  const a = BY_ID[withImg[0] || hs[0]], b = BY_ID[withImg.find(id => BY_ID[id].team !== a.team) || hs[1]];
+  const sho = PLAYERS.find(p => p.last === 'Ohtani' && p.group === 'hitters') || PLAYERS.find(p => p.last === 'Ohtani');
+  const hs = hitters(s).filter(id => id !== sho?.id), withImg = hs.filter(id => BY_ID[id].img);
+  const a = BY_ID[withImg[0] || hs[0]], b = BY_ID[withImg.find(id => BY_ID[id].team !== a.team && BY_ID[id].team !== sho?.team) || hs[1]];
   const st = [['R', 'r'], ['HR', 'hr'], ['RBI', 'rbi']];
   const face = p => p.img ? html`<img src=${IMG(p.id)} alt="" draggable="false" />` : null;
+  const rider = (p, cls) => html`<div class=${cx('rd', cls)} style=${`--tc:${S.teamColor(p.team)}`}>${st.map(([, k]) => html`<b>${p.s[k] ?? '–'}</b>`)}${face(p)}${cls === 'out' && html`<i class="finger"></i>`}</div>`;
   return html`<div class="ocirc ocmp">
-    <div class="half" style=${`--tc:${S.teamColor(a.team)}`}>${st.map(([, k]) => html`<b>${a.s[k]}</b>`)}${face(a)}</div>
-    <div class="half" style=${`--tc:${S.teamColor(b.team)}`}>${st.map(([, k]) => html`<b>${b.s[k]}</b>`)}${face(b)}</div>
+    <div class="half">${rider(a)}</div>
+    <div class="half">${sho && rider(sho, 'in')}${rider(b, 'out')}</div>
     <div class="opill">${st.map(([l]) => html`<span>${l}</span>`)}<i class="tri dn"></i></div>
   </div>`;
 }
+// Kyle (Dec 21): the rows rise in from the bottom one after another, and the list is fuller, predictions included.
+// Lists you don't have yet are filled in from the templates with sample counts so the slide never looks empty.
+const ONB_DEMO = [['Breakouts', 'flame', '#E2532C', 12], ['Sleepers', 'zzz', '#7A4FD6', 8], ['Rookies to Watch', 'sparkle', '#00809E', 6],
+  ['AL MVP Predictions', 'trophy', '#D6336C', 5, 1], ['NL MVP Predictions', 'trophy', '#2172D1', 5, 1], ['AL Cy Young', 'trophy', '#FABD1B', 5, 1]];
 function OnbLists({ s }) {
-  const ls = s.lists.filter(l => l.id !== 'compare').slice(0, 5);
+  const mine = s.lists.filter(l => l.id !== 'compare');
+  const have = new Set(mine.map(l => l.name.toLowerCase()));
+  const row = (name, icon, color, n, pred) => ({ name, icon: pred ? 'trophygold' : icon, color, n, pred });
+  const reg = mine.filter(l => l.kind !== 'prediction').map(l => row(l.name, l.icon, l.color, l.players.length));
+  const pre = mine.filter(l => l.kind === 'prediction').map(l => row(l.name, 'trophy', l.color, l.players.length, 1));
+  for (const [n, i, c, k, p] of ONB_DEMO) if (!have.has(n.toLowerCase())) (p ? pre : reg).push(row(n, i, c, k, p));
+  const sys = reg.filter(l => /^(keepers|target|watchlist|avoid)$/i.test(l.name)), own = reg.filter(l => !sys.includes(l));
+  const items = [...sys.slice(0, 2), ...own.slice(0, 2), 'Predictions', ...pre.slice(0, 2)];
   return html`<div class="ocirc olists pop"><div class="occlip"><div class="olist">
     <div class="ohd">Lists</div>
-    ${ls.map((l, i) => html`<div class="lrw" style=${`--i:${i}`}><span class="li" style=${`color:${l.color}`}><${Icon} n=${l.icon} s=${22} /></span><span>${l.name}</span><em>${l.players.length}</em></div>`)}
+    ${items.map((l, i) => typeof l === 'string' ? html`<div class="lrw lsec" style=${`--i:${i}`}>${l}</div>`
+      : html`<div class="lrw" style=${`--i:${i}`}><span class="li" style=${`color:${l.color}`}><${Icon} n=${l.icon} s=${20} /></span><span>${l.name}</span><em>${l.n}</em></div>`)}
   </div></div></div>`;
 }
 function OnbLeague({ s }) {
   const teams = s.keeperTeams || [];
   const mine = teams.find(t => /brody/i.test(t.name)) || teams[0];
-  const ids = mine ? S.teamKeepers(s, mine.id).slice(0, 4) : (S.listById(s, 'keepers')?.players || []).slice(0, 4);
+  const all = mine ? S.teamKeepers(s, mine.id) : (S.listById(s, 'keepers')?.players || []), ids = all.slice(0, 8);   // Kyle (Dec 21): show the whole keeper set (up to 8)
   return html`<div class="ocirc oleague pop"><div class="occlip"><div class="olist">
-    <div class="ohd sm">${mine ? mine.name : 'My Team'}<small>${ids.length} keepers</small></div>
+    <div class="ohd sm">${mine ? mine.name : 'My Team'}<small>${all.length} keepers</small></div>
     ${ids.map((id, i) => { const p = BY_ID[id]; return p && html`<div class="lrw" style=${`--i:${i}`}><span class="li lock"><${Icon} n="lock" s=${18} /></span><span>${p.first} ${p.last}<small>${meta(p)}</small></span></div>`; })}
   </div></div></div>`;
 }
-const OnbCrown = () => html`<div class="ocirc ocrown"><span class="cr"><${Icon} n="crown" s=${120} /></span><i class="sp1"></i><i class="sp2"></i><i class="sp3"></i></div>`;
+// Kyle (Dec 21): the three loose sparkles read as mistakes. Now a designed moment: a slow gold sunburst and a soft
+// glow behind the crown, with eight stars evenly spaced on a ring that light up in turn around it.
+const OnbCrown = () => html`<div class="ocirc ocrown"><i class="rays"></i><i class="glow"></i>
+  <span class="ring">${Array.from({ length: 8 }, (_, i) => html`<i style=${`--k:${i}`}></i>`)}</span>
+  <span class="cr"><${Icon} n="crown" s=${120} /></span></div>`;
 
 const SLIDES = [
   ['Rank em’', 'Who ya got #1 overall? Rank the players how you want, overall and by position.', OnbRank],
@@ -160,12 +180,18 @@ function VisQuickAdd({ s }) {
     </ul>
   </div>`;
 }
+// Kyle (Dec 21): more players, a tier that fits them, and a rename. Uses the board's own tier that holds ranks ~4-8
+// (Stars by default): pulling its 3rd and 4th players apart opens the next level down, then the name is retyped.
+const NEXT_TIER = { 'Super Stars': 'Stars', 'Stars': 'Rising Stars', 'Rising Stars': 'Solid Contributors', 'Reliable Starters': 'Solid Contributors', 'Useful Pieces': 'Sleepers', 'Long Shots': 'Deep Cuts' };
 function VisTier({ s }) {
-  const ids = topIds(s).slice(9, 11), ps = ids.map(id => BY_ID[id]);
-  return html`<div class="wvis"><div class="wband tierdemo">
-    <div class="tup"><${DemoRow} s=${s} p=${ps[0]} rank=${10} /><i class="finger vt f1"></i></div>
-    <div class="tseam"><span>New tier</span></div>
-    <div class="tdn"><${DemoRow} s=${s} p=${ps[1]} rank=${11} /><i class="finger vt f2"></i></div>
+  const all = topIds(s), tiers = (s.tiers?.[s.sport] || s.tiers?.baseball || {}).overall || [[0, 'Super Stars'], [3, 'Stars']];
+  const t = [...tiers].reverse().find(x => x[0] <= 3) || tiers[0], t0 = t[0], name = t[1];
+  const ps = all.slice(t0, t0 + 5).map(id => BY_ID[id]);
+  const row = (p, i) => html`<${DemoRow} s=${s} p=${p} rank=${t0 + i + 1} />`;
+  return html`<div class="wvis"><div class="wband tierdemo t5">
+    <div class="tup"><div class="thdr">${name}</div>${ps.slice(0, 3).map(row)}<i class="finger vt f1"></i></div>
+    <div class="tseam"><i class="tfg"></i><i class="tfb"><span class="tnm"><span class="n1">${NEXT_TIER[name] || 'New Tier'}</span><span class="n2">Almost Stars</span><i class="caret"></i></span><i class="tap"></i></i></div>
+    <div class="tdn">${ps.slice(3).map((p, i) => row(p, i + 3))}<i class="finger vt f2"></i></div>
   </div></div>`;
 }
 function VisLists({ s, picked, setPicked }) {
@@ -173,7 +199,7 @@ function VisLists({ s, picked, setPicked }) {
   // Until you tap one yourself, a finger taps two of them on a loop (Figma 5.0 -> 5.0.1).
   return html`<div class="wvis"><div class=${cx('wband wlists nodrag', !picked.length && 'demo')}>${LIST_TEMPLATES.map(([name, icon, color], i) => {
     const got = have.has(name.toLowerCase()), on = picked.includes(name);
-    return html`<button class=${cx('wl', on && 'on', got && 'got')} disabled=${got} onClick=${() => setPicked(on ? picked.filter(x => x !== name) : [...picked, name])}>
+    return html`<button class=${cx('wl', on && 'on', got && 'got')} style=${`--i:${i}`} disabled=${got} onClick=${() => setPicked(on ? picked.filter(x => x !== name) : [...picked, name])}>
       <span class="li" style=${`color:${color}`}><${Icon} n=${icon} s=${26} /></span><b>${name}</b>
       ${got ? html`<small>Added</small>` : html`<span class=${cx('pl', (i === 1 || i === 3) && 'd' + i)}><${Icon} n=${on ? 'plusc' : 'pluso'} s=${28} /><span class="plf"><${Icon} n="plusc" s=${28} /></span><i class="tap"></i></span>`}</button>`;
   })}</div></div>`;
@@ -186,13 +212,21 @@ function VisCompare({ s }) {
   return html`<div class="wvis"><div class="wband cdemo">${side(a, 'go')}${side(b, 'stay')}<span class="cor">or</span></div>
     <div class="wcap"><span><${Icon} n="up" s=${18} />Rank higher</span><span><${Icon} n="down" s=${18} />Drop lower</span></div></div>`;
 }
+// Kyle (Dec 21): the Find tip leads with stat lines: tap ".300+ AVG" and "20+ SB", the matches rise in.
+const fmt3 = v => v == null ? '–' : typeof v === 'number' ? v.toFixed(3).replace(/^0/, '') : v;
 function VisFind({ s }) {
-  const ids = topIds(s).slice(0, 3), ps = ids.map(id => BY_ID[id]);
-  return html`<div class="wvis"><div class="wband fdemo">
-    <div class="fsearch"><${Icon} n="search" s=${18} /><span class="typed">${ps[0].last}</span></div>
-    ${ps.map((p, i) => html`<div class=${cx('fdr', 'r' + i)}><div class="twho"><span>${p.first} ${p.last}</span><small>${meta(p)}</small></div>
-      <span class="ring"><i></i></span></div>`)}
-    <div class="fbar"><span>Add 2 selected</span></div>
+  const hs = hitters(s).map(id => BY_ID[id]), n = v => +v || 0;
+  let hit = hs.filter(p => n(p.s.avg) >= .3 && n(p.s.sb) >= 20);
+  if (!hit.length) hit = hit.concat(hs.filter(p => !hit.includes(p) && n(p.s.sb) >= 20).sort((x, y) => n(y.s.avg) - n(x.s.avg)));
+  hit = hit.slice(0, 3);
+  const chips = ['.300+ AVG', '20+ SB', '30+ HR', '90+ R', '90+ RBI', '.850+ OPS'];
+  return html`<div class="wvis"><div class="wband fdemo2">
+    <div class="fchips">${chips.map((c, i) => html`<span class=${cx('fch', i < 2 && 'c' + i)} style=${`--i:${i}`}>${c}${i < 2 && html`<i class="tap"></i>`}</span>`)}</div>
+    <div class="fmatch" style=${`height:${40 + hit.length * 56}px`}>
+      <div class="fmhead"><b>Matches</b><span>AVG</span><span>SB</span></div>
+      ${hit.map((p, i) => html`<div class="fmr" style=${`--i:${i}`}><div class="twho"><span>${p.first} ${p.last}</span><small>${meta(p)}</small></div>
+        <span class="fv">${fmt3(p.s.avg)}</span><span class="fv">${p.s.sb ?? '–'}</span></div>`)}
+    </div>
   </div></div>`;
 }
 
@@ -202,7 +236,7 @@ const WIZ = {
     ['Add a Tier', 'Pull players apart to quickly add a tier.', VisTier]],
   lists: [['Create Custom Lists', 'Create your own lists of players. Here are some examples of types of lists you can make and even share to your friends…', VisLists]],
   compare: [['Swipe to Rank', 'Who would you rather have? Swipe a player up to rank them higher, or down to drop them. Every call updates all your boards.', VisCompare]],
-  find: [['Find Players', 'Search any player, tap the circles to pick a few, then add them to a list or Compare all at once.', VisFind]],
+  find: [['Find Players', 'Find a specific kind of player. Tap stat lines like .300+ AVG and 20+ SB to see everyone who fits.', VisFind]],
 };
 
 export function Wizard({ id, s, set, leaving, onClose, toast }) {

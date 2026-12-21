@@ -219,3 +219,142 @@
 .wband>.wrow+.wslide,.wband>.wslide+.wrow,.tierdemo .tdn .wrow{box-shadow:inset 0 1px #EBEEEF}
 .wslide .wrow.pull .wmain{box-shadow:-8px 0 16px #0004}
 .olink.ospace{visibility:hidden}
+/* Kyle (Dec 21): onboarding Lists slide rows rise from the bottom, staggered; tighter rows so more lists fit */
+.olists .lrw{height:34px;font-size:14px;transform:translateY(calc(100% + 260px));transition:transform var(--m-slow) var(--e-enter) calc(var(--i) * 60ms + 80ms)}
+.oslide.on .olists .lrw{transform:none}
+.olists .lrw.lsec{height:26px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8F9DA3;border-bottom:0;padding-top:6px}
+.oleague .lrw{height:38px;font-size:14px;transform:translateY(calc(100% + 260px));transition:transform var(--m-slow) var(--e-enter) calc(var(--i) * 60ms + 80ms)}
+.oslide.on .oleague .lrw{transform:none}
+.oleague .lrw small{display:inline;margin-left:6px}
+/* Kyle (Dec 21): crown slide rework: sunburst + glow + a ring of 8 evenly spaced stars lighting in sequence */
+.ocrown{overflow:hidden}
+.ocrown>i:not(.rays):not(.glow){display:none}
+.ocrown .rays{position:absolute;inset:-20%;background:repeating-conic-gradient(from 0deg,#FABD1B22 0 7.5deg,transparent 7.5deg 22.5deg);border-radius:50%;
+  -webkit-mask:radial-gradient(circle,#000 18%,transparent 62%);mask:radial-gradient(circle,#000 18%,transparent 62%);opacity:0;transform:rotate(-30deg) scale(.7);
+  transition:opacity var(--m-slow) var(--e-enter),transform var(--m-slow) var(--e-enter)}
+.oslide.on .ocrown .rays{opacity:1;transform:none;animation:orays 24s linear infinite}
+@keyframes orays{to{transform:rotate(360deg)}}
+.ocrown .glow{position:absolute;width:58%;height:58%;border-radius:50%;background:radial-gradient(circle,#FABD1B55,#FABD1B00 70%);transform:scale(.6);transition:transform var(--m-slow) var(--e-enter)}
+.oslide.on .ocrown .glow{transform:none;animation:oglow 3.2s var(--e-move) 1s infinite alternate}
+@keyframes oglow{to{transform:scale(1.12)}}
+.ocrown .ring{position:absolute;inset:0}
+.ocrown .ring i{position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px;background:#FABD1B;
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  transform:rotate(calc(var(--k) * 45deg)) translateY(-36%) scale(0);transform-origin:50% 50%;
+  transition:transform var(--m-slow) var(--e-enter) calc(var(--k) * 60ms + 200ms)}
+.ocrown .ring i{transform:rotate(calc(var(--k) * 45deg)) translateY(0) scale(0)}
+.oslide.on .ocrown .ring i{transform:rotate(calc(var(--k) * 45deg)) translateY(calc(var(--r, 104px) * -1)) scale(1);animation:ostar 2.4s var(--e-move) calc(var(--k) * 300ms + 800ms) infinite}
+@keyframes ostar{0%,100%{opacity:.45}30%{opacity:1}}
+.ocrown .rays,.ocrown .glow{clip-path:none;animation:none;width:auto;height:auto}
+.ocrown .glow{width:58%;height:58%}
+.ocrown .ring i{animation:none;opacity:1}
+.ocrown .ring{display:block;left:0;top:0;width:100%;height:100%;margin:0;padding:0;border:0;background:none;border-radius:0}
+.ocrown .ring{box-shadow:none}.ocrown .ring i{border-radius:0}
+/* Kyle (Dec 21): tier tip rework (Figma Tier section): no gaps. The seam opens with a grey top flap and a blue
+   bottom flap; the whole band shifts up half the seam so the rows part evenly; then blue takes over and the
+   "New tier" header slides in. Closing: only the page you're on leaves (other pages no longer fly through). */
+.tierdemo{animation:tband 3.4s var(--e-move) .7s infinite}
+.tierdemo .tup,.tierdemo .tdn{animation:none;transform:none}
+.tseam{background:none;padding:0;display:flex;flex-direction:column;align-items:stretch;animation:tseam2 3.4s var(--e-move) .7s infinite}
+.tseam i{display:block;flex:none}
+.tseam .tfg{background:#EBEEEF;height:50%;animation:tflap 3.4s var(--e-move) .7s infinite}
+.tseam .tfb{background:#2172D1;flex:1;display:flex;align-items:center;padding-left:16px;overflow:hidden}
+.tseam .tfb span{transform:translateY(48px);animation:ttext 3.4s var(--e-move) .7s infinite}
+@keyframes tseam2{0%,12%{height:0}40%,78%{height:48px}95%,100%{height:0}}
+@keyframes tband{0%,12%{transform:none}40%,78%{transform:translateY(-24px)}95%,100%{transform:none}}
+@keyframes tflap{0%,40%{height:50%}52%,78%{height:0}95%,100%{height:50%}}
+@keyframes ttext{0%,46%{transform:translateY(48px)}58%,76%{transform:none}86%,100%{transform:translateY(48px)}}
+.wiz .wpage:not(.on) .wcopy,.wiz .wpage:not(.on) .wvis{transform:none;transition:none}
+/* Kyle (Dec 21): Create Custom Lists cards rise in from the bottom in a cascade (and drop back on close) */
+.wlists{background:none}
+.wiz .wl{transform:translateY(calc(100vh - 200px));transition:transform var(--m-slow) var(--e-exit)}
+.wiz.in .wl{transform:none;transition:transform var(--m-slow) var(--e-enter) calc(var(--i) * 70ms + 120ms)}
+/* Kyle (Dec 21): Swipe to Rank tip: taller player panels that rise in from the bottom one after the other
+   (uses `translate` so it stacks with the looping swipe animation's transform) */
+.cdemo{height:320px;overflow:visible}
+.cside img{height:230px}
+.cside .finger{top:190px}
+.wiz .cside,.wiz .cdemo .cor,.wiz .wcap{translate:0 calc(100vh - 160px);transition:translate var(--m-slow) var(--e-exit)}
+.wiz.in .cside,.wiz.in .cdemo .cor,.wiz.in .wcap{translate:0 0;transition:translate var(--m-slow) var(--e-enter) 120ms}
+.wiz.in .cside.stay{transition-delay:200ms}
+.wiz.in .cdemo .cor{transition-delay:260ms}
+.wiz.in .wcap{transition-delay:320ms}
+/* Kyle (Dec 21): Find tip = stat lines. Chips cascade up on open; a finger taps .300+ AVG then 20+ SB,
+   then the matches rise in one by one with those stats as columns; everything resets and loops. */
+.fdemo2{background:#fff;padding:16px 16px 4px}
+.fchips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fch{position:relative;height:40px;border-radius:10px;background:#EBEEEF;color:#111B30;font-size:14px;font-weight:700;display:grid;place-items:center;white-space:nowrap}
+.fch.c0{animation:fchon0 5s var(--e-move) .6s infinite}
+.fch.c1{animation:fchon1 5s var(--e-move) .6s infinite}
+@keyframes fchon0{0%,10%{background:#EBEEEF;color:#111B30}14%,90%{background:#2172D1;color:#fff}96%,100%{background:#EBEEEF;color:#111B30}}
+@keyframes fchon1{0%,24%{background:#EBEEEF;color:#111B30}28%,90%{background:#2172D1;color:#fff}96%,100%{background:#EBEEEF;color:#111B30}}
+.fch .tap{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#C9CED6b3;transform:scale(0);pointer-events:none}
+.fch.c0 .tap{animation:ftap0 5s var(--e-move) .6s infinite}
+.fch.c1 .tap{animation:ftap1 5s var(--e-move) .6s infinite}
+@keyframes ftap0{0%,6%{transform:scale(0)}10%{transform:scale(1)}16%,100%{transform:scale(0)}}
+@keyframes ftap1{0%,20%{transform:scale(0)}24%{transform:scale(1)}30%,100%{transform:scale(0)}}
+.fmatch{margin:14px -16px 0;height:212px;overflow:hidden;box-shadow:inset 0 1px #EBEEEF}
+.fmhead,.fmr{display:flex;align-items:center;padding:0 16px;transform:translateY(240px);animation:frise 5s var(--e-move) calc(.6s + var(--i, 0) * 90ms) infinite}
+.fmhead{--i:-1;height:40px;font-size:12px;font-weight:700;color:#8F9DA3;text-transform:uppercase;letter-spacing:.04em}
+.fmhead b{flex:1;color:#111B30;font-size:14px;text-transform:none;letter-spacing:0}
+.fmhead span,.fmr .fv{width:52px;text-align:center;flex:none}
+.fmr{height:56px;box-shadow:inset 0 1px #EBEEEF}
+.fmr .twho{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+.fmr .twho span{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fmr .twho small{font-size:11px;font-weight:600;color:#8F9DA3;text-transform:uppercase}
+.fmr .fv{font-size:15px;font-weight:700;color:#2172D1}
+@keyframes frise{0%,32%{transform:translateY(240px)}46%,86%{transform:none}97%,100%{transform:translateY(240px)}}
+.wiz .fch{translate:0 calc(100vh - 160px);transition:translate var(--m-slow) var(--e-exit)}
+.wiz.in .fch{translate:0 0;transition:translate var(--m-slow) var(--e-enter) calc(var(--i) * 60ms + 120ms)}
+/* Kyle (Dec 21): Compare slide: tidy control bar (stats sit above the faces, the pill ends under RBI) and a swipe
+   that sinks the right player and drops Shohei Ohtani in behind him. */
+.ocmp .half{padding:0;gap:0;overflow:hidden;background:none;display:block}
+.ocmp .rd{position:absolute;inset:0;background:var(--tc);display:flex;flex-direction:column;align-items:center;padding-top:30px;gap:12px}
+.ocmp .rd b{color:#fff;font-size:24px;font-weight:600;line-height:28px}
+.ocmp .half:first-child .rd b{padding-right:26px}.ocmp .half:nth-child(2) .rd b{padding-left:26px}
+.ocmp .half:first-child b,.ocmp .half:nth-child(2) b{padding-top:0}
+.ocmp .rd img{height:44%}
+.ocmp .opill{height:auto;padding:36px 0 12px;gap:27px;width:32px;border-radius:0 0 16px 16px}
+.ocmp .opill span{line-height:13px}
+.ocmp .rd.in{transform:translateY(-100%)}
+.oslide.on .ocmp .rd.in{animation:ocin 1.1s var(--e-move) 1.5s forwards}
+.oslide.on .ocmp .rd.out{animation:ocout 1.1s var(--e-move) 1.5s forwards}
+@keyframes ocout{0%,25%{transform:none}100%{transform:translateY(100%)}}
+@keyframes ocin{0%,25%{transform:translateY(-100%)}100%{transform:none}}
+.ocmp .rd .finger{left:50%;margin-left:-23px;top:46%;transform:scale(0);animation:none}
+.oslide.on .ocmp .rd .finger{animation:ocfing 1.1s var(--e-move) 1.5s forwards}
+@keyframes ocfing{0%{transform:scale(0)}20%,60%{transform:scale(1)}85%,100%{transform:scale(0)}}
+/* Kyle (Dec 21): tier tip v3: a tier header + 5 players; the seam opens between the 3rd and 4th, names itself
+   for that spot, then a tap on it retypes the name to show renaming. One 6s loop. */
+.tierdemo.t5,.tierdemo.t5 .tseam,.tierdemo.t5 .tseam .tfg,.tierdemo.t5 .tnm span,.tierdemo.t5 .caret,.tierdemo.t5 .tfb .tap,.tierdemo.t5 .finger,.tierdemo.t5 .finger::before{animation-duration:6s}
+.thdr{height:40px;background:#fff;display:flex;align-items:center;padding:0 16px;font-size:17px;font-weight:700;color:#111B30;box-shadow:inset 0 -1px #EBEEEF}
+.tierdemo.t5 .tup .wrow+.wrow,.tierdemo.t5 .tdn .wrow+.wrow{box-shadow:inset 0 1px #EBEEEF}
+.tierdemo.t5 .wrow{height:52px}
+.tierdemo.t5{animation-name:tband3}
+.tierdemo.t5 .tseam{animation-name:tseam3}
+.tierdemo.t5 .tseam .tfg{animation-name:tflap3}
+.tierdemo.t5 .tfb{position:relative}
+.tierdemo.t5 .tfb span{transform:none;animation:none}
+.tierdemo.t5 .tnm{display:flex;align-items:center;font-size:16px;font-weight:700;color:#fff;transform:translateY(48px);animation:ttext3 6s var(--e-move) .7s infinite}
+.tnm .n1,.tnm .n2{display:inline-block;overflow:hidden;white-space:nowrap}
+.tnm .n1{max-width:200px;animation:tn1 6s steps(12,end) .7s infinite}
+.tnm .n2{max-width:0;animation:tn2 6s steps(12,end) .7s infinite}
+.tnm .caret{width:2px;height:20px;background:#fff;margin-left:2px;opacity:0;animation:tcaret 6s step-end .7s infinite}
+.tfb .tap{position:absolute;left:60px;top:2px;width:44px;height:44px;border-radius:50%;background:#C9CED6b3;transform:scale(0);animation:ttap3 6s var(--e-move) .7s infinite}
+@keyframes tseam3{0%,8%{height:0}24%,88%{height:48px}97%,100%{height:0}}
+@keyframes tband3{0%,8%{transform:none}24%,88%{transform:translateY(-24px)}97%,100%{transform:none}}
+@keyframes tflap3{0%,24%{height:50%}31%,88%{height:0}97%,100%{height:50%}}
+@keyframes ttext3{0%,27%{transform:translateY(48px)}34%,86%{transform:none}93%,100%{transform:translateY(48px)}}
+@keyframes ttap3{0%,42%{transform:scale(0)}45%{transform:scale(1)}50%,100%{transform:scale(0)}}
+@keyframes tcaret{0%,46%{opacity:0}46%,84%{opacity:1}84%,100%{opacity:0}}
+@keyframes tn1{0%,49%{max-width:200px}58%,100%{max-width:0}}
+@keyframes tn2{0%,59%{max-width:0}74%,100%{max-width:200px}}
+.tierdemo.t5 .finger.vt.f1{left:46%;top:auto;bottom:4px;animation-name:tfing3}
+.tierdemo.t5 .finger.vt.f2{left:56%;bottom:auto;top:4px;animation-name:tfing3}
+.tierdemo.t5 .finger.vt::before{animation-name:vtrail3}
+@keyframes tfing3{0%,2%{transform:scale(0)}7%,26%{transform:scale(1)}33%,100%{transform:scale(0)}}
+@keyframes vtrail3{0%,8%{transform:scaleY(0)}18%,24%{transform:scaleY(1)}32%,100%{transform:scaleY(0)}}
+.tierdemo.t5 .tfb .tnm .n1{animation:tn1 6s steps(12,end) .7s infinite}
+.tierdemo.t5 .tfb .tnm .n2{animation:tn2 6s steps(12,end) .7s infinite}
+/* Kyle (Dec 21): tips whose cards cascade up from the bottom don't also slide in from the right */
+.wiz .wvis:has(>.wlists),.wiz .wvis:has(>.cdemo),.wiz .wvis:has(>.fdemo2){transform:none;transition:none}
