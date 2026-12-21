@@ -9,12 +9,19 @@ import * as S from './store.js';
 import * as E from './engine.js';
 import { Onboarding, Wizard, TIPS, tipSeen, markTip, tipsAuto, armTips, setTipsAuto } from './tour.js';
 import { AccountFlow, getAccount, signOut } from './account.js';
+// Kyle (Dec 21): league-mates opening the shared link for the first time get a short welcome. Anyone who already
+// has saved rankings (Kyle) never sees it by surprise. Checked before the app saves anything.
+const WKEY = 'frk:welcome:v1';
+const NEW_USER = (() => { try { return !localStorage.getItem('frk:v2') && !localStorage.getItem(WKEY); } catch (e) { return false; } })();
+try { localStorage.setItem(WKEY, '1'); } catch (e) { }
 import { Presence, ms, ease, motion, setMotion, resetMotion, useMotion, MOTION_DEFAULT, MOTION_PRESETS, bezier, cb } from './motion.js';
 import { loadAdp, adpMeta, ADP_CHOICES } from './sources/adp.js';
 import { AdBanner, AdRow, adEvery } from './ads.js';
 import { loadNews, NEWS_CHOICES, CATEGORY, STATUS, ago, hasHot } from './sources/news.js';
 import { loadExperts, EXPERT_CHOICES } from './sources/experts.js';
+import { drawCompare, drawPrediction, shareCanvas, keyStats, SHARE_SIZES, PREDICTIONS, PREDICT_SEASON } from './sharecard.js';
 import { isAuction, priceOf, isSetPrice, byPrice, PriceSheet, playRows } from './auction.js';
+import * as B from './backup.js';
 
 const IMG = id => `img/p/${id}.webp`;
 const nm = p => `${p.first} ${p.last}`;
@@ -253,7 +260,7 @@ const stopH = () => { cancelAnimationFrame(HX.raf); const a = HX.anim; HX.anim =
 document.addEventListener('touchstart', e => {
   const t = e.target.closest && e.target.closest('.rtable');
   stopH();
-  if (!t || e.touches.length !== 1 || e.target.closest('.rmain>.lp') || e.target.closest('.tier') || TIERDRAG.on) { HX.t = null; return; }   // name column keeps its swipe drawer
+  if (!t || e.touches.length !== 1 || e.target.closest('.rmain>.lp') || e.target.closest('.tier') || e.target.closest('.predcards') || TIERDRAG.on) { HX.t = null; return; }   // name column keeps its swipe drawer
   const p = e.touches[0];
   Object.assign(HX, { t, x0: p.clientX, y0: p.clientY, v0: getV(t), mode: null, vx: 0, lx: p.clientX, lt: e.timeStamp, b: vBounds(t) });
 }, { capture: true, passive: true });
@@ -294,6 +301,7 @@ document.addEventListener('touchend', endH, { capture: true });
 document.addEventListener('touchcancel', endH, { capture: true });
 document.addEventListener('wheel', e => {               // trackpads / mice: sideways only when the gesture is mostly sideways
   if (e.ctrlKey) return;                                // a trackpad pinch belongs to the tier spread
+  if (e.target.closest && e.target.closest('.predcards')) return;   // locked prediction cards scroll their own stats
   if (e.target.closest && e.target.closest('.prow.drawn')) return;   // a row with its drawer open: the swipe closes the drawer
   if (ROWSWIPE.on && e.timeStamp - ROWSWIPE.t < 160) { ROWSWIPE.t = e.timeStamp; e.preventDefault(); return; }   // rest of a drawer swipe
   ROWSWIPE.on = false;
@@ -467,7 +475,7 @@ function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, draggin
     onOpen && onOpen(id);
   };
   const act = fn => () => { setOff(0); fn(id); };
-  return html`<div class=${cx('prow', dragging && 'lifted', off && 'drawn', photo && 'photo')} style=${style} ref=${rowRef} data-n=${n} data-pid=${id} onWheel=${wheel}>
+  return html`<div class=${cx('prow', dragging && 'lifted', off && 'drawn', photo && 'photo', S.inList(s, 'target', id) && 'istgt', S.inList(s, 'avoid', id) && 'isavd')} style=${style} ref=${rowRef} data-n=${n} data-pid=${id} onWheel=${wheel}>
     ${actions && html`<div class="ractions" aria-hidden=${off ? 'false' : 'true'}>
       <button class=${cx('ra', S.inList(s, 'avoid', id) && 'on avd')} onClick=${act(actions.avoid)} aria-label="Avoid"><${Icon} n="avoid" s=${32} /></button>
       <button class=${cx('ra', S.inList(s, 'target', id) && 'on tgt')} onClick=${act(actions.target)} aria-label="Target"><${Icon} n="target" s=${32} /></button>
@@ -1154,10 +1162,27 @@ function rowActions(s, set, ui) {
 
 // Blue overlay: board picker (sport is chosen elsewhere, per Kyle) (Figma "Overlay - Position").
 function BoardsSheet({ s, set, ui, onClose, rolled }) {
-  const pick = b => { set(S.update(s, x => { x.board = b; })); };
-  return html`<${Sheet} blue title="Choose rankings" onClose=${onClose}>${close => html`
-    <div class="bgrid top">${['overall', 'hitters', 'pitchers'].map(b => html`<button class=${cx(s.board === b && 'on')} onClick=${() => { pick(b); close(); }}>${S.boardLabel(b)}</button>`)}</div>
-    <div class="bgrid">${['C', '1B', '2B', 'SS', '3B', 'OF', 'DH', 'UTIL', 'SP', 'RP'].map(b => html`<button class=${cx(s.board === b && 'on')} data-long=${b.length > 2 || undefined} onClick=${() => { pick(b); close(); }}>${b}</button>`)}</div>
+  // Kyle (Dec 21): picking a board slides the white highlight over to it, pauses, then the sheet falls out.
+  const wrap = useRef(null), puck = useRef(null), busy = useRef(false);
+  const [sel, setSel] = useState(s.board);
+  const pick = (b, close) => {
+    if (busy.current) return;
+    if (b === sel) { close(); return; }
+    busy.current = true;
+    const W = wrap.current, P = puck.current, at = el => { const r = el.getBoundingClientRect(), w = W.getBoundingClientRect(); return { l: r.left - w.left, t: r.top - w.top, w: r.width, h: r.height, rad: getComputedStyle(el).borderRadius }; };
+    const from = W.querySelector('button.on'), to = W.querySelector(`button[data-b="${b}"]`), D = ms('base');
+    const place = g => Object.assign(P.style, { left: g.l + 'px', top: g.t + 'px', width: g.w + 'px', height: g.h + 'px', borderRadius: g.rad });
+    if (from && to && P) {
+      P.style.transition = 'none'; place(at(from)); W.classList.add('moving'); P.getBoundingClientRect();
+      P.style.transition = `left ${D}ms var(--e-move), top ${D}ms var(--e-move), width ${D}ms var(--e-move), height ${D}ms var(--e-move), border-radius ${D}ms var(--e-move)`;
+      place(at(to));
+    }
+    setSel(b);
+    setTimeout(() => { set(S.update(s, x => { x.board = b; })); close(); }, D + 300);
+  };
+  return html`<${Sheet} blue title="Choose rankings" onClose=${onClose}>${close => html`<div class="bwrap" ref=${wrap}><i class="bpuck" ref=${puck} aria-hidden="true"></i>
+    <div class="bgrid top">${['overall', 'hitters', 'pitchers'].map(b => html`<button data-b=${b} class=${cx(sel === b && 'on')} onClick=${() => pick(b, close)}>${S.boardLabel(b)}</button>`)}</div>
+    <div class="bgrid">${['C', '1B', '2B', 'SS', '3B', 'OF', 'DH', 'UTIL', 'SP', 'RP'].map(b => html`<button data-b=${b} class=${cx(sel === b && 'on')} data-long=${b.length > 2 || undefined} onClick=${() => pick(b, close)}>${b}</button>`)}</div></div>
     <button class=${cx('xround', rolled && 'rollin')} aria-label="Close" onClick=${close}>${rolled && html`<svg class="xseams" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" /></svg>`}<${Icon} n="close" s=${32} /></button>`}
   </${Sheet}>`;
 }
@@ -1553,7 +1578,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
           ${on('keepers') && html`<button class="kchip" onClick=${() => ui.sheet({ type: 'keeper', ids: [id] })}><${TinyLock} />${S.keeperTeam(s, id) ? S.keeperTeam(s, id).name : 'Pick a team'}${s.keeperOf?.[id]?.na ? html`<em>NA</em>` : ''}</button>`}
           <dl><div><dt>Age</dt><dd>${p.age}</dd></div><div><dt>League</dt><dd>${S.teamLeague(p.team)}</dd></div>
             ${p.bats && html`<div><dt>Bats</dt><dd>${p.bats}</dd></div>`}${p.throws && html`<div><dt>Throws</dt><dd>${p.throws}</dd></div>`}</dl></div>
-        <div class="pcphoto" onClick=${photoTap} title="Double tap to add your own photo">
+        <div class="pcphoto" style=${`--glow:${on('target') ? '#31A906' : on('avoid') ? '#D80101' : 'transparent'}`} onClick=${photoTap} title="Double tap to add your own photo">
           <${Thumb} p=${p} size=${160} />
           <input ref=${fileRef} class="pcfile" type="file" accept="image/*" aria-label=${PHOTOS[id] ? 'Change photo' : 'Add photo'} onClick=${e => e.stopPropagation()} onChange=${async e => {
             const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1606,6 +1631,8 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull }) {
     </nav>`;
 }
 
+// Kyle (Dec 21, later): taller peeks (were 62px) so the main card has less empty space around its stats.
+const PEEK_H = 84, PEEK_MAX = 110, PEEK_MIN = 32;   // Kyle (Dec 21): spare height first grows the peeks (up to 110), the rest grows the main card's photo; the 2-row stats keep one size
 function PlayerCard({ s, set, ui, id: id0, seq }) {
   const [id, setId] = useState(id0);
   const [full, setFull] = useState(false);   // Kyle: expand icon = single player detail view, no peeks
@@ -1621,17 +1648,32 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
   const layerOf = () => { const u = Object.values(units.current).find(el => el && el.isConnected); return u && u.parentElement; };
   const geom = () => {
     const layer = layerOf(); if (!layer) return null;
-    if (!L.current.g || L.current.g.vh !== layer.clientHeight || L.current.g.W !== layer.clientWidth) {
+    if (!L.current.g || L.current.g.vh !== layer.clientHeight || L.current.g.W !== layer.clientWidth || L.current.g.N !== (L.current.N || 0)) {
       const pr = document.createElement('div'); pr.style.cssText = 'position:absolute;visibility:hidden;height:var(--sat);width:var(--sab)'; layer.appendChild(pr);
       const sat = pr.offsetHeight, sab = pr.offsetWidth; pr.remove();
-      L.current.g = { vh: layer.clientHeight, W: layer.clientWidth, sat, sab, Ht: sat + 62, Hb: 62 + Math.round(Math.min(12, sab * 0.35)), Tf: sat + 28 };   // Kyle (Dec 21): slimmer peeks (62px), so the main card gets more room   // Kyle (Dec 21): bottom peek about as tall as the top one
+      const bb = Math.round(Math.min(12, sab * 0.35)), vh = layer.clientHeight, N = L.current.N || 0;
+      const extra = N ? vh - (sat + PEEK_H) - (PEEK_H + bb) - 2 * CU_GAP - N : 0;
+      const P = extra >= 0 ? PEEK_H + Math.min(PEEK_MAX - PEEK_H, Math.round(extra * 0.25)) : Math.max(PEEK_MIN, PEEK_H + Math.round(extra / 2));   // short screens: peeks give up room first
+      L.current.g = { vh, W: layer.clientWidth, sat, sab, P, N, Ht: sat + P, Hb: P + bb, Tf: sat + 28 };   // Kyle (Dec 21): slimmer peeks (62px), so the main card gets more room   // Kyle (Dec 21): bottom peek about as tall as the top one
     }
     return L.current.g;
   };
   // Where the expanded card sits when player i is the current one (fq blends toward the single-player view).
   const topAt = (G, i, fq) => lerp(order && i > 0 ? G.Ht + CU_GAP : G.Tf, G.Tf, fq);
   const botAt = (G, i, fq) => lerp(order && i < order.length - 1 ? G.Hb + CU_GAP : 0, 0, fq);
+  // Natural height of the open card's content (header at its own size), so spare room can go to the peeks and the photo.
+  const natural = el => {
+    const b = el && el.querySelector('.scroll.body'); if (!b) return 0;
+    const bs = getComputedStyle(b); let n = el.offsetHeight - b.clientHeight + parseFloat(bs.paddingTop) + parseFloat(bs.paddingBottom);
+    for (const c of b.children) {
+      if (c.classList.contains('pchead')) { const cs = getComputedStyle(c), id2 = c.querySelector('.pcid');
+        n += Math.max(parseFloat(cs.minHeight) || 0, (id2 ? id2.offsetHeight : 0) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)); }
+      else n += c.offsetHeight;
+    }
+    return Math.round(n);
+  };
   const measure = () => {
+    { const N = natural(units.current[id]); if (N) L.current.N = N; }
     // Kyle (Dec 21): every card's name starts on one shared left edge, so the rank column is as wide as the longest rank on screen.
     const live = Object.values(units.current).filter(el => el && el.isConnected), layer = live[0] && live[0].parentElement;
     if (layer) layer.style.setProperty('--rkd', Math.max(1, ...live.map(el => ((el.querySelector('.pcrkt') || {}).textContent || '').trim().length)));
@@ -1676,13 +1718,14 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
       const tgt = [];   // compact spot for each part: [left, top, scale]
       if (name && meta) {
         const nH = name.h * sN, sM = 13 / 15, mH = meta.h * sM;   // peeks keep a 13px team line
-        const midB = (box - Math.max(0, box - 62)) / 2 - (nH + 2 + mH) / 2;   // Kyle (Dec 21): bottom peek text centred in its visible 62px, clear of the home bar
-        const nameT = above ? box - 8 - mH - 2 - nH : midB, metaT = above ? box - 8 - mH : midB + nH + 2;
+        const midB = G.P / 2 - (nH + 2 + mH) / 2;   // Kyle (Dec 21): bottom peek text centred in its visible 62px, clear of the home bar
+        const midT = box - G.P / 2 - (nH + 2 + mH) / 2;   // Kyle (Dec 21): top peek text centred in its visible part too
+        const nameT = above ? midT : midB, metaT = above ? midT + nH + 2 : midB + nH + 2;
         const nx = name.l;   // Kyle (Dec 21): peek names keep the main card's left edge, so all three names line up
         tgt[1] = [nx, nameT, sN]; tgt[2] = [nx, metaT, sM];
         if (rk) tgt[0] = [16, nameT + (nH - rk.h * sN) / 2, sN];
       }
-      if (ph) { const kk = 74 / ph.h;   /* Kyle (Dec 21): peek photos fill the slimmer peeks */ tgt[3] = [ph.l + ph.cx * (1 - kk) - (above ? 0 : 16), box - ph.h * kk, kk]; }   /* Kyle (Dec 21): bottom peek photo sits on the card's bottom edge, nudged 16px left */   // Kyle (Dec 20, later): every card's photo shares one vertical centre line, so photos only move up and down
+      if (ph) { const kk = (G.P + 14) / ph.h;   /* Kyle (Dec 21): peek photos fill the slimmer peeks */ tgt[3] = [ph.l + ph.cx * (1 - kk) - (above ? 0 : 16), box - ph.h * kk, kk]; }   /* Kyle (Dec 21): bottom peek photo sits on the card's bottom edge, nudged 16px left */   // Kyle (Dec 20, later): every card's photo shares one vertical centre line, so photos only move up and down
       mm.parts.forEach((pt, j) => {
         if (!pt) return;
         // Kyle (Dec 20): the big photo stays put until the card's bottom edge reaches the photo's bottom, then rides that edge
@@ -1847,6 +1890,11 @@ function Lists({ s, set, ui }) {
   // Kyle: deleting a list always asks first, whether from the trash button, the Delete drawer or a full swipe.
   const askDelete = (l, onNo) => ui.confirm({ text: `Delete “${l.name}”? Its ${l.players.length} player${l.players.length === 1 ? '' : 's'} stay in your rankings.`, action: 'Delete list', danger: true,
     onYes: () => { set(S.update(s, x => { x.lists = x.lists.filter(y => y.id !== l.id); })); ui.toast(`Deleted “${l.name}”`); }, onNo });
+  // Kyle (Dec 21): predictions get their own section and show their lock state (no season tag: Kyle, it's always this season).
+  const listRow = l => html`<${SwipeDelete} key=${l.id} off=${l.system} onDelete=${back => askDelete(l, back)}>
+        <button class=${cx('lrow', l.kind === 'prediction' && 'predrow')} onClick=${() => ui.push({ type: 'list', id: l.id })}>
+        <${ListBadge} l=${l} /><b>${l.name}</b>${l.kind === 'prediction' && html`<span class="prstate">${l.lockedAt ? html`<${Icon} n="lock" s=${13} />Locked ${new Date(l.lockedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : 'Not locked'}</span>`}<span class="cnt">${l.players.length}</span></button></${SwipeDelete}>`;
+
   return html`<div class="screen">
     <${Header} title="Lists" right=${html`<${TextBtn} onClick=${() => setEdit(!edit)}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`} />
     <div class=${cx('scroll body', !edit && 'hasfoot')}>
@@ -1855,9 +1903,9 @@ function Lists({ s, set, ui }) {
         ? s.lists.map((l, k) => html`<div class=${cx('lrowdrag', ro.dragging === k && 'dragging')} key=${l.id} ref=${el => { if (el) ro.refs.current[k] = el; }} style=${ro.styleFor(k)}>
           <div class="lrow"><${ListBadge} l=${l} /><b>${l.name}</b><span class="cnt">${l.players.length}</span>
           ${!l.system && html`<span class="ibtn sm danger" role="button" aria-label="Delete list" onClick=${e => { e.stopPropagation(); askDelete(l); }}><${Icon} n="trash" s=${28} /></span>`}${ro.handle(k)}</div></div>`)
-        : s.lists.map(l => html`<${SwipeDelete} key=${l.id} off=${l.system} onDelete=${back => askDelete(l, back)}>
-        <button class="lrow" onClick=${() => ui.push({ type: 'list', id: l.id })}>
-        <${ListBadge} l=${l} /><b>${l.name}</b><span class="cnt">${l.players.length}</span></button></${SwipeDelete}>`)}</div>
+        : s.lists.filter(l => l.kind !== 'prediction').map(listRow)}</div>
+      ${!edit && s.lists.some(l => l.kind === 'prediction') && html`<h3 class="sect predsect">Predictions</h3>
+        <div class="card">${s.lists.filter(l => l.kind === 'prediction').map(listRow)}</div>`}
       <${AdRow} show=${!!s.ads && !edit} ui=${ui} seed=${3} />
     </div>
     <${Presence} show=${!edit} render=${m => html`<button class=${cx('fab', m)} aria-label="Add a list" onClick=${() => ui.sheet({ type: 'newlist' })}><${Icon} n="plus" s=${28} /></button>`} />
@@ -1877,6 +1925,22 @@ function numberRounds(list, len, style) {
 function ListDetail({ s, set, ui, id }) {
   const l = S.listById(s, id);
   const [edit, setEdit] = useState(false);
+  // Kyle (Dec 21): a prediction can be locked in. It gets a timestamp and can't be edited after (no reorder, add, remove or Edit).
+  const locked = !!(l && l.lockedAt);
+  const [lockAsk, setLockAsk] = useState(false);
+  // Kyle (Dec 21): demo testing. Triple tap the list name to unlock a locked prediction.
+  const taps = useRef([]);
+  const titleTap = () => {
+    if (!locked) return;
+    const t = Date.now(); taps.current = [...taps.current.filter(x => t - x < 600), t];
+    if (taps.current.length >= 3) { taps.current = []; set(S.update(s, x => { delete S.listById(x, id).lockedAt; })); ui.toast('Unlocked for testing'); }
+  };
+  // Kyle (Dec 21): locking in slams a big rubber stamp across the screen once, then it slides away down.
+  const [stamp, setStamp] = useState(null);
+  const lockIn = () => {
+    set(S.update(s, x => { S.listById(x, id).lockedAt = Date.now(); })); setLockAsk(false);
+    setStamp('in'); setTimeout(() => setStamp('out'), 1500); setTimeout(() => setStamp(null), 1500 + ms('slow'));
+  };
   // Kyle (Dec 20): after moving players in a list, offer to carry that order into the rankings everywhere.
   const [offer, setOffer] = useState(false);
   const commit = (from, to) => { set(S.update(s, x => { const ll = S.listById(x, id); const [m] = ll.players.splice(from, 1); ll.players.splice(to, 0, m); })); setOffer(true); };
@@ -1884,11 +1948,11 @@ function ListDetail({ s, set, ui, id }) {
   const applyOrder = () => { set(S.writeBoardOrder(s, 'overall', l.players)); setOffer(false); ui.toast('Rankings updated to match this list', 'green'); };
   // Kyle (Dec 19): press and hold a player to lift and move them, like Rankings (Edit's grips do the same).
   const tblRef = useRef(null);
-  const lift = e => { if (e.target.closest('.ractions, button:not(.tapfor), input')) return; holdLift(e, tblRef.current, (from, to) => { const pid = l.players[from]; commit(from, to); return pid; }); };
+  const lift = e => { if (locked) return; if (e.target.closest('.ractions, button:not(.tapfor), input')) return; holdLift(e, tblRef.current, (from, to) => { const pid = l.players[from]; commit(from, to); return pid; }); };
   // Kyle (Dec 20): draft rounds in a list. Pull two players apart (two fingers, or a trackpad pinch) to drop a round
   // divider between them, just like tiers in Rankings. Rounds are numbered top to bottom and renumber themselves;
   // a name you type yourself is kept. Stored on the list as tiers: [[players above, name], ...].
-  const [seam, setSeam] = useTierSpread(tblRef, !edit && id !== 'keepers' && !!l && l.players.length > 1);
+  const [seam, setSeam] = useTierSpread(tblRef, !edit && !locked && id !== 'keepers' && !!l && l.players.length > 1);
   const seamText = useRef(null), [fresh, setFresh] = useState(null);
   const rounds = (l && l.tiers) || [];
   const rstyle = roundStyle(l);
@@ -1930,53 +1994,103 @@ function ListDetail({ s, set, ui, id }) {
     return none.length ? [...out, [{ id: 'none', name: 'No team' }, none]] : out;
   })() : null;
   const rankOf = (pid, k) => rm[0] === 'overall' ? S.overallRank(s, pid) : rm[0] === 'pos' ? S.boardRank(s, posPick(s, pid), pid) : k + 1;
-  return html`<div class="screen">
+  return html`<div class=${cx('screen inlist-' + l.id, l.kind === 'prediction' && 'predscreen')}>
     <${Header} title=${back}
       right=${html`<${IconBtn} n="filter" label="Filter" active=${S.activeFilterChips(s.filters).length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
-        ${!BUILTIN_LISTS.has(l.id) && html`<${IconBtn} n="share" label="Share list" onClick=${() => ui.sheet({ type: 'share', title: l.name, ids: l.players })} />`}
-        <${TextBtn} onClick=${() => setEdit(!edit)}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`}
-      sub=${html`<div class="lhead"><${ListBadge} l=${l} /><b>${l.name}</b><span class="cnt">${l.players.length}</span></div>`} />
+        ${!BUILTIN_LISTS.has(l.id) && html`<${IconBtn} n="share" label="Share list" onClick=${() => ui.sheet({ type: 'share', title: l.name, ids: l.players, list: l })} />`}
+        ${!locked && html`<${TextBtn} onClick=${() => setEdit(!edit)}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`}`}
+      sub=${html`<div class="lhead"><${ListBadge} l=${l} /><b onClick=${titleTap}>${l.name}</b><span class="cnt">${l.players.length}</span></div>`} />
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tblRef}>
       <${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: 'hitters' })}
         label=${edit ? 'Player' : html`<button class="rmode" onClick=${nextRm} aria-label=${`Showing ${rm[1]}. Tap to switch.`}>${rm[1]}</button>`} />
       ${edit && rounds.length > 0 && html`<div class="rstyle"><span>Round names</span><div class="seg" role="group" aria-label="Round names">${ROUND_STYLES.map(x => html`<button class=${cx(rstyle.id === x.id && 'on')} aria-pressed=${rstyle.id === x.id} onClick=${() => setRoundStyle(x.id)}>${x.label}</button>`)}</div></div>`}
+      ${l.kind === 'prediction' && !edit && html`<div class=${cx('predbar', locked && 'locked', lockAsk && 'ask')}>
+        <span class="predlock"><${Icon} n=${locked ? 'lock' : 'stopwatch'} s=${30} /></span>
+        ${locked ? html`<span><b>Locked in</b><small>${lockStamp(l.lockedAt)}</small></span>
+          <button class="predshare" onClick=${() => ui.sheet({ type: 'share', title: l.name, ids: l.players, list: l })}><${Icon} n="share" s=${18} />Share</button>`
+        : lockAsk ? html`<span><b>Lock it in?</b><small>No edits after this</small></span>
+          <button class="predno" onClick=${() => setLockAsk(false)}>Cancel</button><button class="predshare" onClick=${lockIn}>Lock</button>`
+        : html`<span><b>${PREDICT_SEASON} prediction</b><small>${l.players.length >= 5 ? 'Lock it in to timestamp it' : `Add ${5 - l.players.length} more, then lock it in`}</small></span>
+          <button class="predshare" disabled=${!l.players.length} onClick=${() => setLockAsk(true)}>Lock it in</button>`}
+      </div>`}
       ${!l.players.length && html`<div class="empty"><${ListBadge} l=${l} size=${54} /><p>No players yet. Add a few, then rank them here or in Compare.</p></div>`}
       ${teamSecs ? teamSecs.map(([t, ids]) => html`<div class="tier kthead" key=${'kt-' + t.id}><span>${t.name}</span>${t.id !== 'none' && html`<small>${S.teamCounts(s, t.id).reg}/${S.KEEP_LIMIT.reg}${S.teamCounts(s, t.id).na ? ` · NA ${S.teamCounts(s, t.id).na}/${S.KEEP_LIMIT.na}` : ''}</small>`}</div>
         ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${c}
           onOpen=${x => ui.push({ type: 'player', id: x, seq: teamSecs.flatMap(t => t[1]) })} actions=${rowActions(s, set, ui)} />`)}`)
-      : l.players.map((pid, k) => html`${roundsAt(k)}${seamAt(k)}<${PlayerRow} key=${pid} n=${k} s=${s} id=${pid} rank=${edit ? k + 1 : rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${edit ? null : c}
+      : l.players.map((pid, k) => locked && l.kind === 'prediction' && k < 5 ? (k === 0 ? html`<${PredCards} key="predcards" ids=${l.players} ui=${ui} listId=${l.id} />` : null) : html`${l.kind === 'prediction' && k === 5 && html`<div class="tier predcut" key="predcut"><span>Also in the running</span></div>`}${roundsAt(k)}${seamAt(k)}<${PlayerRow} key=${pid} n=${k} s=${s} id=${pid} rank=${edit ? k + 1 : rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${edit ? null : c}
         rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
         onOpen=${edit ? null : x => ui.push({ type: 'player', id: x, seq: { list: l.id } })} actions=${edit ? null : rowActions(s, set, ui)}
         trailing=${edit && html`<button class="ibtn sm danger" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(k)}`} />${(k + 1) % adEvery(s) === 0 && html`<${AdRow} key=${'ad-' + k} show=${!!s.ads && !edit} ui=${ui} seed=${(k + 1) / adEvery(s)} />`}`)}
       ${!teamSecs && roundsAt(l.players.length)}${!teamSecs && seamAt(-1)}
-      ${(groups.hitters.length > 1 || groups.pitchers.length > 1) && html`<div class="btnrow">
+      ${!locked && (groups.hitters.length > 1 || groups.pitchers.length > 1) && html`<div class="btnrow">
         <button class="ghost" onClick=${() => { const g = groups.hitters.length > 1 ? 'hitters' : 'pitchers'; ui.goCompare(g, groups[g], l.name); }}><${Icon} n="clist" s=${24} />Rank in Compare</button>
       </div>`}
       <div class="fabspace"></div>
     </div>
-    <${Presence} show=${!edit && !offer} render=${m => html`<button class=${cx('fab', m)} aria-label="Add players" onClick=${() => ui.sheet({ type: 'pick', listId: id })}><${Icon} n="plus" s=${28} /></button>`} />
+    ${stamp && html`<div class=${cx('lockstamp', stamp)} aria-hidden="true"><div><b>LOCKED IN</b><small>${lockStamp(l.lockedAt)}</small></div></div>`}
+    <${Presence} show=${!edit && !offer && !locked} render=${m => html`<button class=${cx('fab', m)} aria-label="Add players" onClick=${() => ui.sheet({ type: 'pick', listId: id })}><${Icon} n="plus" s=${28} /></button>`} />
     <${Presence} show=${offer && l.players.length > 1} render=${m => html`<div class=${cx('applybar', m)} role="status">
       <span><b>Apply to your rankings?</b><small>Match this order everywhere</small></span>
       <button class="ab-no" onClick=${() => setOffer(false)}>Not now</button><button class="ab-yes" onClick=${applyOrder}>Apply</button></div>`} />
   </div>`;
 }
 
+// Kyle (Dec 21): once a prediction is locked in, its top 5 turn into the share card's look: team-colour blocks,
+// predicted finish far left, then photo (Kyle), name/team/position and the player's stats (swipe sideways for all of them).
+const PRED_SUF = ['st', 'nd', 'rd', 'th', 'th'];
+// 5x5 categories first (all five fit on the card), then every other stat when you swipe sideways.
+const PRED_FIVE = { hitters: ['r', 'hr', 'rbi', 'sb', 'avg'], pitchers: ['w', 'sv', 'k', 'era', 'whip'] };
+const predStats = p => { const st = SPORTS.baseball.groups[p.group].stats, five = PRED_FIVE[p.group] || [];
+  return [...five.map(k => st.find(x => x[1] === k)).filter(Boolean), ...st.filter(([, k]) => !five.includes(k) && k !== 'age')].filter(([, k]) => p.s[k] != null && p.s[k] !== '–'); };
+// Mouse drag scrolls the stats too (touch and trackpads scroll natively).
+const dragScroll = e => {
+  if (e.pointerType !== 'mouse') return;
+  const el = e.currentTarget, x0 = e.clientX, s0 = el.scrollLeft;
+  const mv = ev => { el.scrollLeft = s0 - (ev.clientX - x0); };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+};
+function PredCards({ ids, ui, listId }) {
+  return html`<div class="predcards">${ids.slice(0, 5).map((pid, i) => { const p = BY_ID[pid], g = SPORTS.baseball.groups[p.group];
+    return html`<button class=${cx('predcard', i === 0 && 'first')} key=${pid} style=${`--tc:${S.teamColor(p.team)};animation-delay:${i * 60}ms`} onClick=${() => ui.push({ type: 'player', id: pid, seq: { list: listId } })}>
+      <span class="pcfin"><b>${i + 1}</b><sup>${PRED_SUF[i]}</sup></span>
+      <span class="pcimg"><${Portrait} p=${p} /></span>
+      <span class="pcwho"><small>${p.first}</small><b style=${p.last.length > 13 ? 'font-size:16px' : p.last.length > 10 ? 'font-size:19px' : ''}>${p.last}</b><em>${TEAM_NAME[p.team] || p.team} · ${posLabel(p)}</em>
+</span>
+    </button>`; })}</div>`;
+}
+
+const lockStamp = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+
 function NewListSheet({ s, set, ui, onClose, then }) {
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('crown');
   const [color, setColor] = useState(LIST_COLORS[0]);
+  // Kyle (Dec 21): a new list is either a plain List or a Prediction (preseason award picks or top 5, shared as a graphic).
+  const [kind, setKind] = useState('list');
+  const [award, setAward] = useState(PREDICTIONS[0][0]);
+  const aw = PREDICTIONS.find(x => x[0] === award);
+  const predName = name.trim() || (award === 'custom' ? '' : aw[1]);
+  const make = (close, opts) => { const [ns, id] = S.createList(s, opts); set(ns); close(); then ? then(ns, id) : ui.push({ type: 'list', id }); };
+  const submit = close => {
+    if (kind === 'prediction') { if (!predName) return; return make(close, { name: predName, icon: icon === 'crown' ? 'trophy' : icon, color, kind: 'prediction', predict: award, predictTitle: predName }); }
+    if (!name.trim()) return; make(close, { name: name.trim(), icon, color });
+  };
   // Kyle: suggested lists live here, in the add-a-list flow, not on the Lists screen.
   const used = new Set(s.lists.map(l => l.name));
   const sugg = LIST_TEMPLATES.filter(t => !used.has(t[0]));
   return html`<${Sheet} title="Create new list" onClose=${onClose}>${close => html`
-    <form class="newlist" onSubmit=${e => { e.preventDefault(); if (!name.trim()) return; const [ns, id] = S.createList(s, { name: name.trim(), icon, color }); set(ns); close(); then ? then(ns, id) : ui.push({ type: 'list', id }); }}>
-      <div class="namefield"><span class="nfbadge"><${ListBadge} l=${{ icon, color }} size=${32} /></span>
-        <input id="newListName" value=${name} onInput=${e => setName(e.target.value)} placeholder="Name your list" aria-label="List name" autofocus /></div>
+    <form class="newlist" onSubmit=${e => { e.preventDefault(); submit(close); }}>
+      <div class="seg lkind" role="group" aria-label="List type">${[['list', 'List'], ['prediction', 'Prediction']].map(([k, l]) => html`<button type="button" class=${cx(kind === k && 'on')} aria-pressed=${kind === k} onClick=${() => setKind(k)}>${l}</button>`)}</div>
+      ${kind === 'prediction' && html`<p class="lkhint">Pick your ${PREDICT_SEASON} award winners or top 5. Your first five become a graphic to share.</p>
+        <div class="awards">${PREDICTIONS.map(([k, l]) => html`<button type="button" class=${cx(award === k && 'on')} aria-pressed=${award === k} onClick=${() => setAward(k)}>${l}</button>`)}</div>`}
+      <div class="namefield"><span class="nfbadge"><${ListBadge} l=${{ icon: kind === 'prediction' && icon === 'crown' ? 'trophy' : icon, color }} size=${32} /></span>
+        <input id="newListName" value=${name} onInput=${e => setName(e.target.value)} placeholder=${kind === 'prediction' ? (award === 'custom' ? 'Name your prediction' : aw[1]) : 'Name your list'} aria-label="List name" autofocus /></div>
       <h3 class="sect">Select an avatar</h3>
       <div class="avatars">${AV_ICONS.map(i => html`<button type="button" class=${cx(icon === i && 'on')} aria-label=${i} onClick=${() => setIcon(i)}><${Icon} n=${i} s=${30} /></button>`)}</div>
       <div class="swatches">${LIST_COLORS.map(c => html`<button type="button" class=${cx(color === c && 'on')} style=${`--c:${c}`} aria-label="Colour" onClick=${() => setColor(c)}></button>`)}</div>
-      <button class="primary wide" disabled=${!name.trim()}>Create List</button>
-      ${sugg.length > 0 && html`<h3 class="sect">Suggested lists</h3>
+      <button class="primary wide" disabled=${kind === 'prediction' ? !predName : !name.trim()}>${kind === 'prediction' ? 'Create Prediction' : 'Create List'}</button>
+      ${kind === 'list' && sugg.length > 0 && html`<h3 class="sect">Suggested lists</h3>
       <div class="card sugg">${sugg.map(([n, ic, col]) => html`<button type="button" class="lrow tpl" onClick=${() => { const [ns, id] = S.createList(s, { name: n, icon: ic, color: col }); set(ns); close(); then ? then(ns, id) : ui.push({ type: 'list', id }); }}>
         <${ListBadge} l=${{ icon: ic, color: col }} /><b>${n}</b><${Icon} n="pluso" s=${32} cls="mute" /></button>`)}</div>`}
     </form>`}
@@ -2091,36 +2205,127 @@ function AddToSheet({ s, set, ui, ids, onClose }) {
   </${Sheet}>`;
 }
 
-function ShareSheet({ s, title, ids, poll, onClose, ui }) {
+// Kyle (Dec 21): Compare and Prediction shares are images in the app's look, sized for Instagram, X and Facebook.
+// Compare = two players side by side in team colours; Prediction = 5 stacked players with their predicted finish.
+const SHARE_TITLES = ['Who would you rather have?', 'Who you got?', 'Who goes first?'];
+const sharePhoto = p => [PHOTOS[p.id], p.img ? IMG(p.id) : null, silOf(p)].filter(Boolean);
+function ShareSheet({ s, title, ids, poll, list, onClose, ui }) {
+  const pred = list && list.kind === 'prediction';
+  const graphic = poll || pred;
+  const [size, setSize] = useState(() => localStorage.getItem('frk:sharesize') || 'portrait');
+  const [ttl, setTtl] = useState(0);
+  const [img, setImg] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const cv = useRef(null);
+  const sz = SHARE_SIZES.find(x => x.id === size) || SHARE_SIZES[0];
+  const qTitle = SHARE_TITLES[ttl];
+  useEffect(() => {
+    if (!graphic) return;
+    let live = true;
+    const c = cv.current || (cv.current = document.createElement('canvas'));
+    const color = p => S.teamColor(p.team);
+    const job = poll ? (() => {
+      const a = BY_ID[ids[0]], b = BY_ID[ids[1]];
+      const g = a.group === b.group ? SPORTS.baseball.groups[a.group] : null;
+      const keys = g ? g.compare.filter(k => k !== 'g') : ['age'];
+      const stats = keys.map(k => [statLabel(a.group, k), k, k === 'age' || (g && g.lowerBetter.includes(k))]);
+      return drawCompare(c, { a, b, title: qTitle, stats, color, photo: sharePhoto, w: sz.w, h: sz.h });
+    })() : drawPrediction(c, { teamName: t => TEAM_NAME[t], players: ids.slice(0, 5).map(id => BY_ID[id]), title: list.predictTitle || list.name, eyebrow: `My ${PREDICT_SEASON} prediction`, locked: list.lockedAt && `Locked in ${new Date(list.lockedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`, color, photo: sharePhoto, w: sz.w, h: sz.h });
+    job.then(() => live && setImg(c.toDataURL('image/png'))).catch(() => live && setImg(null));
+    return () => { live = false; };
+  }, [size, ttl, ids.join(), graphic]);
+  const pick = id => { setSize(id); try { localStorage.setItem('frk:sharesize', id); } catch (e) {} };
   const lines = poll
-    ? [`Who would you rather have?`, `${nm(BY_ID[ids[0]])} or ${nm(BY_ID[ids[1]])}`, '', 'Vote on Fantasy Rank Kings']
+    ? [qTitle, `${nm(BY_ID[ids[0]])} or ${nm(BY_ID[ids[1]])}`, '', 'Vote on Fantasy Rank Kings']
+    : pred ? [`My ${PREDICT_SEASON} ${list.predictTitle || list.name} prediction`, ...ids.slice(0, 5).map((id, i) => `${i + 1}. ${nm(BY_ID[id])} (${BY_ID[id].team} · ${posLabel(BY_ID[id])})`), ...(list.lockedAt ? ['', `Locked in ${lockStamp(list.lockedAt)}`] : []), '', 'Made with Fantasy Rank Kings']
     : [`${title} · Fantasy Rank Kings`, ...ids.slice(0, 25).map((id, i) => `${i + 1}. ${nm(BY_ID[id])} (${BY_ID[id].team} · ${posLabel(BY_ID[id])})`)];
   const text = lines.join('\n');
   const copyIt = async () => { try { await navigator.clipboard.writeText(text); ui.toast('Copied. Paste it anywhere.', 'green'); } catch (e) { ui.toast('Copy was blocked. Select the text and copy it.'); } };
+  const shareImg = async () => {
+    if (!cv.current || !img) return;
+    setBusy(true);
+    const r = await shareCanvas(cv.current, poll ? 'rank-kings-compare' : 'rank-kings-prediction', lines[0]);
+    setBusy(false);
+    if (r === 'saved') ui.toast('Image saved. Post it from your photos.', 'green');
+    if (r === 'failed') ui.toast('Sharing was blocked. Press and hold the image to save it.');
+  };
   return html`<${Sheet} dark title="Share" onClose=${onClose}>${close => html`
-    <div class="shead"><span></span><b>${poll ? 'Share Compare' : 'Share your list'}</b><button class="tbtn" onClick=${close}>Done</button></div>
-    ${poll && html`<div class="pollcard">
-      <span class="vote">Vote</span><h4>Who would you rather have?</h4>
-      <div class="pollduo">${ids.slice(0, 2).map((id, i) => html`<div style=${`--tc:${S.teamColor(BY_ID[id].team)}`}><small>${BY_ID[id].first}</small><b>${BY_ID[id].last}</b><${Portrait} p=${BY_ID[id]} /></div>${i === 0 && html`<span class="or">or</span>`}`)}</div>
+    <div class="shead"><span></span><b>${poll ? 'Share Compare' : pred ? 'Share prediction' : 'Share your list'}</b><button class="tbtn" onClick=${close}>Done</button></div>
+    ${graphic && html`<div class="shimg">
+      ${poll && html`<div class="shttl" role="group" aria-label="Question">${SHARE_TITLES.map((t, i) => html`<button class=${cx(ttl === i && 'on')} aria-pressed=${ttl === i} onClick=${() => setTtl(i)}>${t}</button>`)}</div>`}
+      <div class="shprev" style=${`--ar:${sz.w}/${sz.h}`}>${img ? html`<img src=${img} alt=${lines.join(' ')} />` : html`<span class="shload">Drawing…</span>`}</div>
+      <div class="shsizes" role="group" aria-label="Image size">${SHARE_SIZES.map(x => html`<button class=${cx(size === x.id && 'on')} aria-pressed=${size === x.id} onClick=${() => pick(x.id)}>
+        <i style=${`aspect-ratio:${x.w}/${x.h}`}></i><b>${x.label}</b><small>${x.sub}</small></button>`)}</div>
+      <button class="primary wide" disabled=${!img || busy} onClick=${shareImg}><${Icon} n="share" s=${18} />Share image</button>
+      <button class="ghost onDark wide" onClick=${copyIt}><${Icon} n="copy" s=${18} />Copy as text</button>
+      <p class="hint">${poll ? 'Live voting arrives with accounts. For now the image carries the question.' : 'Press and hold the image to save it to Photos.'}</p>
     </div>`}
-    <pre class="sharetext">${text}</pre>
+    ${!graphic && html`<pre class="sharetext">${text}</pre>
     <button class="primary wide" onClick=${copyIt}><${Icon} n="copy" s=${18} />Copy to share</button>
-    <p class="hint">Posting straight to social apps and live polls arrive with accounts.</p>`}
+    <p class="hint">Posting straight to social apps and live polls arrive with accounts.</p>`}`}
   </${Sheet}>`;
 }
 
 // ---------------------------------------------------------------- Find
 
-function RestoreSheet({ set, ui, onClose }) {
+// Kyle (Dec 21): Import a backup file (or pasted backup text). Shows what's in it before replacing this phone's data;
+// the data it replaces is kept so "Undo restore" in Profile can bring it back.
+function RestoreSheet({ s, set, ui, onClose }) {
   const [txt, setTxt] = useState('');
+  const [got, setGot] = useState(null);
+  const [err, setErr] = useState('');
+  const read = text => { try { setGot(B.parseBackup(text)); setErr(''); } catch (e) { setGot(null); setErr(e.message); } };
+  const pick = async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; try { read(await f.text()); } catch (x) { setErr('That file could not be read.'); } };
   const go = close => {
-    try { const d = JSON.parse(txt); if (d.v !== 2 || !d.order) throw 0; set({ ...S.initialState(), ...d }); ui.toast('Backup restored', 'green'); close(); }
-    catch (e) { ui.toast('That does not look like a Rank Kings backup.', 'red'); }
+    if (!got) return;
+    B.keepPreRestore();
+    const reload = B.restoreExtras(got.extras);
+    const st = { ...S.initialState(), ...got.state };
+    S.save(st); set(st); ui.toast('Backup restored', 'green'); close();
+    if (reload) setTimeout(() => location.reload(), 1200);
   };
-  return html`<${Sheet} title="Restore backup" onClose=${onClose}>${close => html`
-    <div class="shead light"><span></span><b>Restore backup</b><button class="tbtn" onClick=${close}>Cancel</button></div>
-    <textarea id="restoreText" class="restore" value=${txt} onInput=${e => setTxt(e.target.value)} placeholder="Paste a backup here" aria-label="Backup text"></textarea>
-    <button class="primary wide" disabled=${!txt.trim()} onClick=${() => go(close)}>Restore</button>`}
+  const when = got && got.exportedAt ? new Date(got.exportedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : null;
+  return html`<${Sheet} title="Import backup" onClose=${onClose}>${close => html`
+    <div class="shead light"><span></span><b>Import backup</b><button class="tbtn" onClick=${close}>Cancel</button></div>
+    <label class="ghost wide bkfile"><${Icon} n="plus" s=${17} />Choose backup file<input id="restoreFile" type="file" accept=".json,application/json,text/plain" onChange=${pick} /></label>
+    <textarea id="restoreText" class="restore" value=${txt} onInput=${e => { setTxt(e.target.value); e.target.value.trim() ? read(e.target.value) : (setGot(null), setErr('')); }} placeholder="Or paste a backup here" aria-label="Backup text"></textarea>
+    ${err && html`<p class="hint left bkerr" role="alert">${err}</p>`}
+    ${got && html`<p class="hint left bkok">${when ? `Backup from ${when}: ` : 'Backup: '}${B.summarize(got.state)}. Importing replaces the rankings and lists on this phone.</p>`}
+    <button id="restoreGo" class="primary wide" disabled=${!got} onClick=${() => go(close)}>Import</button>`}
+  </${Sheet}>`;
+}
+
+// Kyle (Dec 21): league-mates send feedback from Profile. On the live site it goes to Netlify Forms (the hidden
+// "feedback" form in index.html; submissions show in Netlify > Forms). Anywhere else, or if that fails, the
+// phone's share sheet opens so it can go by text instead.
+const FB_KINDS = ['Idea', 'Bug', 'Love it'];
+function FeedbackSheet({ s, ui, onClose }) {
+  const [kind, setKind] = useState('Idea');
+  const [msg, setMsg] = useState('');
+  const [who, setWho] = useState(() => (s.name && s.name !== 'Rank King') ? s.name : '');
+  const [busy, setBusy] = useState(false);
+  const send = async close => {
+    const text = msg.trim(); if (!text || busy) return;
+    setBusy(true);
+    const data = { 'form-name': 'feedback', kind, message: text, name: who.trim(), device: navigator.userAgent.slice(0, 200) };
+    try {
+      if (!/netlify\.app$/.test(location.hostname)) throw 0;
+      const r = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(data).toString() });
+      if (!r.ok) throw 0;
+      ui.toast('Thanks! Your feedback was sent.', 'green'); close(); return;
+    } catch (e) { }
+    const body = `Fantasy Rank Kings feedback (${kind})${who.trim() ? ' from ' + who.trim() : ''}:\n${text}`;
+    try { if (navigator.share) { await navigator.share({ text: body }); close(); return; } } catch (e) { setBusy(false); return; }
+    try { await navigator.clipboard.writeText(body); ui.toast('Copied. Paste it in your league chat.', 'green'); close(); }
+    catch (e) { ui.toast('Could not send. Try again in a bit.', 'red'); setBusy(false); }
+  };
+  return html`<${Sheet} title="Send feedback" onClose=${onClose}>${close => html`
+    <div class="shead light"><span></span><b>Send feedback</b><button class="tbtn" onClick=${close}>Cancel</button></div>
+    <p class="hint left">What should we add, fix or keep? Every note gets read.</p>
+    <div class="seg fbseg">${FB_KINDS.map(k => html`<button class=${cx(kind === k && 'on')} onClick=${() => setKind(k)}>${k}</button>`)}</div>
+    <textarea id="fbText" class="restore fbtext" value=${msg} onInput=${e => setMsg(e.target.value)} placeholder=${{ Idea: 'I wish it could…', Bug: 'What happened, and where?', 'Love it': 'What do you like most?' }[kind]} aria-label="Your feedback"></textarea>
+    <input id="fbName" class="fbname" value=${who} onInput=${e => setWho(e.target.value)} placeholder="Your name (optional)" aria-label="Your name" autocomplete="name" />
+    <button class="primary wide" disabled=${!msg.trim() || busy} onClick=${() => send(close)}>${busy ? 'Sending…' : 'Send'}</button>`}
   </${Sheet}>`;
 }
 
@@ -2407,12 +2612,15 @@ function Profile({ s, set, ui }) {
       <h3 class="sect">League format</h3>
       <div class="seg">${['Roto', 'H2H Categories', 'Points', 'Auction'].map(f => html`<button class=${cx(s.format === f && 'on')} onClick=${() => set(S.update(s, x => { x.format = f; }))}>${f === 'H2H Categories' ? 'H2H' : f}</button>`)}</div>
       <h3 class="sect">Appearance</h3>
-      <div class="seg">${[['day', 'Day', 'sun'], ['night', 'Night', 'moon']].map(([k, l, i]) => html`<button class=${cx(s.theme === k && 'on')} onClick=${() => set(S.update(s, x => { x.theme = k; }))}><${Icon} n=${i} s=${16} />${l}</button>`)}</div>
+      <div class="seg">${[['auto', 'Auto', 'auto'], ['day', 'Day', 'sun'], ['night', 'Night', 'moon'], ['board', 'Board', 'ball']].map(([k, l, i]) => html`<button class=${cx(s.theme === k && 'on')} onClick=${() => set(S.update(s, x => { x.theme = k; }))}><${Icon} n=${i} s=${16} />${l}</button>`)}</div>
       <h3 class="sect">League</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'keepteams', k: 'keepteams' })}>
         <span class="lbadge" style="--lc:#6B767A;--sz:28px"><${Icon} n="lock" s=${17} /></span><b>Keeper teams</b><span class="cnt">${(s.keeperTeams || []).length} ${(s.keeperTeams || []).length === 1 ? 'team' : 'teams'}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
       <div class="card flush tcentry"><button class="lrow" onClick=${() => ui.push({ type: 'teamcolors', k: 'teamcolors' })}>
         <span class="lbadge" style="--lc:#A71930;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Team colours</b><span class="cnt">${Object.keys(s.teamColors || {}).length ? 'Your picks' : 'Club colours'}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
+      <h3 class="sect">Feedback</h3>
+      <div class="card flush"><button class="lrow" onClick=${() => ui.sheet({ type: 'feedback' })}>
+        <span class="lbadge" style="--lc:#31A906;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Send feedback</b><span class="cnt">Ideas, bugs, likes</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
       <h3 class="sect">App previews</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'previews', k: 'previews' })}>
         <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="play" s=${17} /></span><b>Preview the app</b><span class="cnt">Sign-up, tips, ads</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
@@ -2427,9 +2635,10 @@ function Profile({ s, set, ui }) {
       <h3 class="sect">Data</h3>
       <div class="card note"><p><b>2026 stats</b> from ${SOURCES.stats}. <b>Starting order</b> from ${SOURCES.ranks}. Player photos are placeholders until licensed headshots are in place; a live data feed comes next.</p></div>
       <h3 class="sect">Backup</h3>
-      <p class="hint left">Rankings and lists save on this device automatically. Copy a backup to keep a safe copy or move to another device.</p>
-      <div class="btnrow"><button class="ghost" onClick=${async () => { try { await navigator.clipboard.writeText(JSON.stringify(s)); ui.toast('Backup copied. Paste it into Notes to keep it.', 'green'); } catch (e) { ui.toast('Copy was blocked on this device.'); } }}><${Icon} n="copy" s=${17} />Copy backup</button>
-        <button class="ghost" onClick=${() => ui.sheet({ type: 'restore' })}><${Icon} n="undo" s=${17} />Restore</button></div>
+      <p class="hint left">Rankings, lists and predictions live only on this phone. Export a backup file now and then (Save to Files), and import it to move to a new phone or after clearing Safari.</p>
+      <div class="btnrow"><button id="exportBackup" class="ghost" onClick=${async () => { try { const r = await B.exportBackup(s); if (r !== 'cancelled') ui.toast(r === 'shared' ? 'Backup ready' : 'Backup saved to Downloads', 'green'); } catch (e) { try { await navigator.clipboard.writeText(JSON.stringify(B.buildBackup(s))); ui.toast('Backup copied. Paste it into Notes to keep it.', 'green'); } catch (x) { ui.toast('Export was blocked on this device.', 'red'); } } }}><${Icon} n="share" s=${17} />Export backup</button>
+        <button id="importBackup" class="ghost" onClick=${() => ui.sheet({ type: 'restore' })}><${Icon} n="undo" s=${17} />Import</button></div>
+      ${B.preRestore() && html`<button class="ghost wide" onClick=${() => ui.confirm({ text: 'Go back to the data you had before the last import?', action: 'Undo import', onYes: () => { const p = B.preRestore(); if (p) { set({ ...S.initialState(), ...p }); localStorage.removeItem(B.PRE_RESTORE_KEY); ui.toast('Import undone', 'green'); } } })}>Undo last import</button>`}
       <button class="ghost wide danger" onClick=${() => ui.confirm({ text: 'Reset every ranking, list and tier back to the starting board?', action: 'Reset app', danger: true, onYes: () => { set(S.initialState()); ui.toast('Back to the starting board'); } })}>Reset app data</button>
       <p class="foot">Fantasy Rank Kings · So long spreadsheets.</p>
     </div>
@@ -2542,7 +2751,7 @@ function CompareHome({ s, set, ui }) {
         <small>Picks ${SET_SIZE} ${g} close together on your board where you're least settled: near a tier line, or far from ADP.</small></div>`}
       <${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: g })} />
       ${ids.map(id => html`<${PlayerRow} key=${id} s=${s} id=${id} rank=${S.overallRank(s, id)} onOpen=${x => ui.push({ type: 'player', id: x, seq: ids })}
-        rowRef=${el => { if (el) el.onpointerdown = edit ? null : toss(id); }}
+        rowRef=${el => { if (el) el.onpointerdown = edit ? null : toss(id); }} actions=${edit ? null : rowActions(s, set, ui)}
         c=${edit ? null : c} trailing=${edit && html`<button class="ibtn sm danger" aria-label="Remove from Compare" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, 'compare', [id], false)); }}><${Icon} n="closec" s=${28} /></button>`} />`)}
       <div class="fabspace"></div>
     </div>
@@ -2705,6 +2914,10 @@ function Duel({ s, set, ui, group, ids, from }) {
 
   // Swipe a whole side up (rank higher) or down (rank lower).
   const gs = useRef({});
+  // Kyle (Dec 21): press and hold a face to tag that player (Avoid / Target / Add) without leaving the duel.
+  const [hold, setHold] = useState(null);
+  const holdT = useRef(0);
+  const acts = rowActions(s, set, ui);
   // Kyle: only the face moves a player. A drag anywhere above it scrolls the stats instead.
   const onFace = e => {
     const c = e.currentTarget.querySelector('.cutout'); if (!c) return true;
@@ -2714,6 +2927,9 @@ function Duel({ s, set, ui, group, ids, from }) {
     if (busy.current) return;
     if (!onFace(e)) { gs.current = { stats: true, y: e.clientY, top: pill.current.scrollTop, id: e.pointerId, on: false }; return; }
     gs.current = { side, y: e.clientY, x: e.clientX, id: e.pointerId, on: false };
+    setHold(null); clearTimeout(holdT.current);
+    const st = gs.current;
+    holdT.current = setTimeout(() => { if (gs.current === st && !st.on) { st.held = true; haptic(); setHold({ side, id: cur[side] }); } }, 450);
   };
   const pmove = e => {
     const st = gs.current;
@@ -2723,15 +2939,16 @@ function Duel({ s, set, ui, group, ids, from }) {
       if (st.on) pill.current.scrollTop = st.top - dy;
       return;
     }
-    if (!st.side) return;
+    if (!st.side || st.held) return;
     const dy = e.clientY - st.y;
+    if (!st.on && Math.hypot(e.clientX - st.x, dy) > 8) clearTimeout(holdT.current);
     if (!st.on && Math.abs(dy) > 8) { st.on = true; e.currentTarget.setPointerCapture(st.id); }
     if (st.on) setDrag({ side: st.side, dy: dy * (Math.abs(dy) > 140 ? .6 : 1) });
   };
   const pup = e => {
-    const st = gs.current; gs.current = {};
+    const st = gs.current; gs.current = {}; clearTimeout(holdT.current);
     if (st.stats) { snapPill(); return; }
-    if (!st.side) return;
+    if (!st.side || st.held) return;
     const dy = e.clientY - st.y;
     if (st.on && dy < -70) decide(st.side);
     else if (st.on && dy > 70) decide(st.side === 'left' ? 'right' : 'left');
@@ -2770,6 +2987,10 @@ function Duel({ s, set, ui, group, ids, from }) {
       ${!extra.ghost && drag.side === side && drag.dy < -30 && html`<div class="cue up"><${Icon} n="up" s=${24} />Higher</div>`}
       ${!extra.ghost && d > 30 && html`<div class="cue down"><${Icon} n="down" s=${24} />Lower</div>`}
       ${pr >= 0 && !extra.ghost && html`<span class="prov">#${pr + 1}</span>`}
+      ${!extra.ghost && hold && hold.side === side && hold.id === id && html`<div class="dhold" onPointerDown=${e => e.stopPropagation()}>
+        <button class=${cx('ra', S.inList(s, 'avoid', id) && 'on avd')} aria-label="Avoid" onClick=${() => { acts.avoid(id); setHold(null); }}><${Icon} n="avoid" s=${28} /><small>Avoid</small></button>
+        <button class=${cx('ra', S.inList(s, 'target', id) && 'on tgt')} aria-label="Target" onClick=${() => { acts.target(id); setHold(null); }}><${Icon} n="target" s=${28} /><small>Target</small></button>
+        <button class="ra" aria-label="Add to list" onClick=${() => { acts.add(id); setHold(null); }}><${Icon} n="plusc" s=${28} /><small>Add</small></button></div>`}
       <button class="sr" onClick=${() => decide(side)}>Rank ${nm(p)} higher</button>
     </div>`;
   };
@@ -2849,7 +3070,7 @@ function Results({ s, set, ui, group, sess, before, from, onAgain, onUndo }) {
     <div class="scroll rlist">
       ${order.map((id, i) => {
         const was = before.filter(x => order.includes(x)).indexOf(id), mv = was - i;   // skipped players don't count
-        return html`<div class="rrow" style=${`--tc:${S.teamColor(BY_ID[id].team)}`}><span class="rk">${i + 1}</span><${Thumb} p=${BY_ID[id]} size=${38} />
+        return html`<div class="rrow" role="button" style=${`--tc:${S.teamColor(BY_ID[id].team)}`} onClick=${() => ui.push({ type: 'player', id, seq: order })}><span class="rk">${i + 1}</span><${Thumb} p=${BY_ID[id]} size=${38} />
           <span class="who"><b>${nm(BY_ID[id])}</b><small>${BY_ID[id].team} · ${posLabel(BY_ID[id])}</small></span>
           <span class=${cx('mv', mv > 0 && 'up', mv < 0 && 'down')}>${mv > 0 ? `▲ ${mv}` : mv < 0 ? `▼ ${-mv}` : '–'}</span></div>`;
       })}
@@ -2872,13 +3093,19 @@ const TABS = [['rankings', 'Rankings', 'rankings'], ['lists', 'Lists', 'list'], 
 function App({ boot }) {
   const [s, setS] = useState(boot);
   S.setTeamPicks(s.teamColors);
+  // Kyle (Dec 21): Auto follows the phone's Day/Night setting live; Day or Night overrides it.
+  const [sysDark, setSysDark] = useState(() => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
+  useEffect(() => { const q = window.matchMedia && matchMedia('(prefers-color-scheme: dark)'); if (!q) return; const f = e => setSysDark(e.matches);
+    q.addEventListener ? q.addEventListener('change', f) : q.addListener(f); return () => q.removeEventListener ? q.removeEventListener('change', f) : q.removeListener(f); }, []);
+  const board = s.theme === 'board';  // scoreboard theme rides on night
+  const night = board || s.theme === 'night' || (s.theme !== 'day' && sysDark);
   const [tab, setTab] = useState(() => TABS.some(t => '#' + t[0] === location.hash) ? location.hash.slice(1) : 'rankings');
   const [stack, setStack] = useState([]);
   const [sheet, setSheet] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [toast, setToast] = useState(null);
   const [acct, setAcct] = useState(null);   // mock account flow: { mode: 'create' | 'login', k, leaving }
-  const [tour, setTour] = useState(null);   // onboarding or a feature wizard: { kind: 'onb' | 'tip', id, leaving }
+  const [tour, setTour] = useState(() => NEW_USER ? { kind: 'onb', welcome: true, k: 1 } : null);   // onboarding or a feature wizard: { kind: 'onb' | 'tip', id, leaving }
   const sRef = useRef(s); sRef.current = s;
 
   const set = ns => { setS(ns); S.save(ns); };
@@ -2924,7 +3151,7 @@ function App({ boot }) {
 
   const inlist = stack.some(x => x.type === 'list');   // Kyle (Dec 20): no tab bar inside a list; it slides away
   const adsUp = !!s.ads && !fullscreen && !cardup && !inlist && !(tour && !tour.leaving) && !(acct && !acct.leaving);   // sample ad banner rides above the tab bar
-  return html`<div class=${cx('app', s.theme === 'night' && 'night', cardup && 'cardup', top && top.type === 'player' && 'cardin', inlist && 'inlist', adsUp && 'adsup')}>
+  return html`<div class=${cx('app', night && 'night', board && 'board', cardup && 'cardup', top && top.type === 'player' && 'cardin', inlist && 'inlist', adsUp && 'adsup')}>
     <div class="stage">
       <${base} ...${props} />
       ${stack.map((v, i) => html`<div class=${cx('pushed', v.type === 'duel' && 'up', v.type === 'player' && 'card', v.from && v.from.hero && 'morph', v.leaving && 'leaving')} key=${v.type + (v.id || v.k || i)} style=${`z-index:${10 + i}`}
@@ -2942,10 +3169,10 @@ function App({ boot }) {
     <${AdBanner} show=${adsUp} ui=${ui} />
     ${!fullscreen && html`<nav class="tabbar" aria-label="Main">${TABS.map(([k, l, i]) => html`
       <a href=${'#' + k} class=${cx(tab === k && !live.length && 'on')} aria-current=${tab === k ? 'page' : null} onClick=${e => { e.preventDefault(); ui.tab(k); }}><${Icon} n=${i} s=${30} /><span>${l}</span></a>`)}</nav>`}
-    ${tour && tour.kind === 'onb' && html`<${Onboarding} key=${tour.k} s=${s} leaving=${tour.leaving} onDone=${how => { armTips(); ui.tab('rankings'); if (how === 'skip') return ui.closeTour(); ui.account(how === 'login' ? 'login' : 'create'); setTimeout(() => setTour(x => x && x.kind === 'onb' ? null : x), ms('slow') + 80); }} />`}
+    ${tour && tour.kind === 'onb' && html`<${Onboarding} key=${tour.k} s=${s} welcome=${tour.welcome} leaving=${tour.leaving} onDone=${how => { armTips(); ui.tab('rankings'); if (how === 'skip' || tour.welcome) return ui.closeTour(); ui.account(how === 'login' ? 'login' : 'create'); setTimeout(() => setTour(x => x && x.kind === 'onb' ? null : x), ms('slow') + 80); }} />`}
     ${tour && tour.kind === 'tip' && html`<${Wizard} key=${tour.k} id=${tour.id} s=${s} set=${set} toast=${ui.toast} leaving=${tour.leaving} onClose=${ui.closeTour} />`}
     ${acct && html`<${AccountFlow} key=${acct.k} mode=${acct.mode} s=${s} set=${set} toast=${ui.toast} leaving=${acct.leaving} onClose=${ui.closeAcct} />`}
-    <div class=${cx('sbar', (fullscreen || s.theme === 'night' || (tour && !tour.leaving) || (acct && !acct.leaving)) && 'light')} aria-hidden="true">
+    <div class=${cx('sbar', (fullscreen || night || (tour && !tour.leaving) || (acct && !acct.leaving)) && 'light')} aria-hidden="true">
       <span>9:41</span><i class="island"></i>
       <span class="sicons">
         <svg width="19" height="12" viewBox="0 0 19 12" fill="currentColor"><rect x="0" y="7.5" width="3.2" height="4.5" rx="1"/><rect x="5" y="5" width="3.2" height="7" rx="1"/><rect x="10" y="2.5" width="3.2" height="9.5" rx="1"/><rect x="15" y="0" width="3.2" height="12" rx="1"/></svg>
@@ -2953,7 +3180,7 @@ function App({ boot }) {
         <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.8" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2.5" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" fill="currentColor" opacity=".45"/></svg>
       </span>
     </div>
-    <i class=${cx('homeind', cardup && s.theme !== 'night' && 'dark')} aria-hidden="true"></i>
+    <i class=${cx('homeind', cardup && !night && 'dark')} aria-hidden="true"></i>
     ${toast && html`<div class=${cx('toast', toast.tone, fullscreen && 'hi', toast.out && 'out')} key=${toast.k} role="status">${toast.text}</div>`}
     ${sheet && html`<div class="layer">
       ${sheet.type === 'boards' && html`<${BoardsSheet} ...${props} rolled=${sheet.from === 'pull'} onClose=${() => setSheet(null)} />`}
@@ -2968,7 +3195,8 @@ function App({ boot }) {
       ${sheet.type === 'adp' && html`<${AdpSheet} ...${props} id=${sheet.id} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'price' && html`<${PriceSheet} ...${props} Sheet=${Sheet} id=${sheet.id} name=${nm(BY_ID[sheet.id])} fromBoard=${sheet.fromBoard} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'restore' && html`<${RestoreSheet} ...${props} onClose=${() => setSheet(null)} />`}
-      ${sheet.type === 'share' && html`<${ShareSheet} ...${props} title=${sheet.title} ids=${sheet.ids} poll=${sheet.poll} onClose=${() => setSheet(null)} />`}
+      ${sheet.type === 'feedback' && html`<${FeedbackSheet} ...${props} onClose=${() => setSheet(null)} />`}
+      ${sheet.type === 'share' && html`<${ShareSheet} ...${props} title=${sheet.title} ids=${sheet.ids} poll=${sheet.poll} list=${sheet.list} onClose=${() => setSheet(null)} />`}
     </div>`}
     ${confirm && html`<${Confirm} ...${confirm} onClose=${() => setConfirm(null)} />`}
   </div>`;
