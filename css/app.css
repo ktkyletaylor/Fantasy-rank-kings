@@ -1653,3 +1653,195 @@ a.xrow{color:inherit;text-decoration:none}
 .app.night .slstart small{color:var(--mid2)}
 .sltags{flex:1;display:flex;flex-wrap:wrap;gap:6px}
 .sltags em{font-style:normal;font-size:13px;font-weight:700;color:#fff;background:var(--blue);padding:5px 10px;border-radius:14px;white-space:nowrap}
+/* Kyle (Dec 21): the two stat rows keep one size; spare height grows the main card's header and its photo (peeks grow in JS) */
+.pcard .scroll.body>.spages{flex:none}
+.pcard .spages>.sgrid.spage,.pcard .spages>.slock>.sgrid{align-content:start;padding-top:12px;padding-bottom:8px}
+.pcard .scroll.body:has(>.spages)>.pchead{flex:1 0 auto}
+.pchead .pcphoto{width:auto;aspect-ratio:432/342;max-width:78%}
+/* Kyle (Dec 21): stat values in ranking and list rows are regular weight, not bold (leader highlight too) */
+.prow .cv,.prow .cv.lead em,.prow .one,.prow .one.lead em{font-weight:400}
+/* Kyle (Dec 21): the main card's name and rank are the same size as the peeks' (19px), so nothing changes size between cards */
+.pchead .pcid h2,.pchead .pcid .pcrkt{font-size:19px;line-height:25px}
+/* Kyle (Dec 21, later): row stats back to semibold (600), stat leaders one step heavier (bold 700) */
+.prow .cv,.prow .one{font-weight:600}
+.prow .cv.lead em,.prow .one.lead em{font-weight:600}   /* Kyle: leaders stay 600 too */
+/* Send feedback sheet (Profile) */
+.fbseg{margin:4px 16px 8px}
+.fbtext{font-family:inherit;font-size:16px;line-height:1.4;min-height:130px}
+.fbname{display:block;box-sizing:border-box;width:calc(100% - 32px);margin:6px 16px 12px;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--subtle);padding:0 12px;font:inherit;font-size:16px;color:var(--ink)}
+
+/* Scoreboard theme (Dec 21 mockup): old hand-operated ballpark board. Rides on .night, then
+   swaps navy for board green; numerals are white block figures on dark slot tiles. Oswald (OFL) in fonts/. */
+@font-face{font-family:"FRK Board";src:url(../fonts/oswald-600.woff2) format("woff2");font-weight:500 700;font-display:swap}
+.app.night.board{--bg:#14432E;--soft:#0F3725;--card:#0F3725;--line:#1F5A3E;--subtle:#0F3725;--thumb:#0F3725;--drawer:#0A2A1C;--dark:#0A2A1C;--dark2:#0F3725;--navy:#0A2A1C;--black:#061A11;
+  --blue:#1E7B4A;--blue2:#16613A;--blue3:#F2C230;--slot:#0B1B13;--slotink:#F4F1E6;--bfont:"FRK Board","DIN Condensed","Arial Narrow",Impact,sans-serif;--ic-b:#8FB5A0;--muted:#9DBFAD;--mid2:#9DBFAD}
+html:has(.app.night.board),html:has(.app.night.board) body{background:#14432E}
+.app.board .tabbar{background:#0A2A1C;box-shadow:inset 0 1px 0 #ffffff14}
+.app.board .tabbar a.on{color:#F2C230}
+.app.board :is(.ibtn.on,.secname,.lrow.addlist b,.dim+.blue,.addrow,.addrow .ic,.pillbtn.on,.srclink,.rmode,.rmode .ic,.likehint,.colhead button.cv.on){color:#F2C230}
+/* slot tiles: painted behind the number so no row widths change */
+.app.board .rtable .sec .cv,.app.board .rtable .rmain>.lp .rk{font-family:var(--bfont);font-weight:600;letter-spacing:.02em;color:var(--slotink);
+  background:linear-gradient(var(--slot),var(--slot)) center/calc(100% - 6px) 30px no-repeat;border-radius:0;text-shadow:0 1px 0 #000}
+.app.board .rtable .sec .cv{font-size:16px}
+.app.board .rtable .rmain>.lp .rk{color:#F2C230;font-size:18px}
+.app.board .colhead{font-family:var(--bfont);letter-spacing:.08em}
+.app.board .tier{font-family:var(--bfont);text-transform:uppercase;letter-spacing:.06em;font-weight:600;color:var(--slotink);background:var(--soft);box-shadow:inset 0 -2px 0 #0A2A1C}
+.app.board .ranksbar{background:var(--slot)}
+.app.board .ranksbar b,.app.board .sgrid b{font-family:var(--bfont);font-weight:600;letter-spacing:.02em}
+.app.board .ranksbar b{color:#F2C230}
+.app.board .sgrid b{display:inline-block;min-width:52px;padding:2px 4px;background:var(--slot);color:var(--slotink);text-shadow:0 1px 0 #000}
+.app.board .sgrid b.lead em{background:none;color:#F2C230;padding:0;min-width:0}
+.app.board .sgrid small{letter-spacing:.06em}
+.app.board :is(h1,.title,.pchead h2){font-family:var(--bfont);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
+/* Board: stat leaders light up in yellow on their slot (like a lit bulb) instead of the gold tile */
+.app.board .sgrid div:has(>b.lead){background:transparent}
+.app.board .sgrid div:has(>b.lead) small{color:#F2C230}
+.app.board .sgrid b.lead,.app.board .sgrid b.lead em{color:#F2C230}
+.app.board .cv.lead em,.app.board .one.lead em{background:none;color:#F2C230;padding:0;min-width:0}
+.app.board .pcard .sdrop label{background:var(--slot)}
+/* Kyle (Dec 21): Target / Avoid rows get a wash of their colour straight in from the left, BEHIND the text */
+.prow.istgt>.rmain>.lp,.prow.isavd>.rmain>.lp{background:linear-gradient(90deg,var(--wash) 0,transparent 170px),var(--bg)}
+.prow.istgt>.rmain>.lp .rk,.prow.isavd>.rmain>.lp .rk,.rtable .prow.istgt .rmain>.lp .rk,.rtable .prow.isavd .rmain>.lp .rk{background:transparent}
+.prow.istgt>.rmain{--wash:#31A90638}
+.prow.isavd>.rmain{--wash:#D801012e}
+.app.night .prow.istgt>.rmain{--wash:#31A9064d}
+.app.night .prow.isavd>.rmain{--wash:#D8010144}
+/* Kyle (Dec 21): the Predictions section header matches the Lists page title */
+.sect.predsect{font-size:28px;line-height:32px;font-weight:700;letter-spacing:0;text-transform:none;margin:28px 16px 12px}
+/* Kyle (Dec 21): a sunset glow behind the card headshot (Target green, Avoid red, else team colour):
+   a big half circle rising from the bottom edge, bleeding well past the photo */
+.pcphoto::before{content:"";position:absolute;left:-45%;right:-45%;top:-30%;bottom:0;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 50% 100% at 50% 100%,color-mix(in srgb,var(--glow,transparent) 46%,transparent) 0,color-mix(in srgb,var(--glow,transparent) 20%,transparent) 50%,transparent 100%)}
+.app.night .pcphoto::before{background:radial-gradient(ellipse 50% 100% at 50% 100%,color-mix(in srgb,var(--glow,transparent) 62%,transparent) 0,color-mix(in srgb,var(--glow,transparent) 26%,transparent) 50%,transparent 100%)}
+.pcphoto .thumb{z-index:1}
+
+/* Kyle (Dec 21): board picker highlight slides to the new pick, pauses, then the sheet drops (BoardsSheet). */
+.bwrap{position:relative}
+.bwrap .bpuck{position:absolute;display:none;background:#fff;pointer-events:none;z-index:0}
+.bwrap.moving .bpuck{display:block}
+.bwrap .bgrid button{position:relative;z-index:1}
+.bwrap.moving .bgrid button.on{background:transparent;transition:color var(--m-fast) var(--e-move) var(--m-base)}
+
+/* Kyle (Dec 21): card photo 24px further left; peeks follow (they share its centre line via photoCx). */
+.pchead .pcphoto{right:24px}
+/* Inside the Targets / Avoid lists: no Target / Avoid mark or row wash; header gets the tint instead (Kyle, Dec 21) */
+.inlist-target .prow.istgt>.rmain>.lp,.inlist-avoid .prow.isavd>.rmain>.lp{background:var(--bg)}
+.inlist-target .prow .tiny.tag[aria-label="Target"],.inlist-avoid .prow .tiny.tag[aria-label="Avoid"]{display:none}
+.results .rrow{cursor:pointer}
+
+/* Kyle (Dec 21): press and hold a duel face = quick tag menu (Avoid / Target / Add). Slides up from the face. */
+.panel .dhold{position:absolute;z-index:4;left:50%;bottom:30px;transform:translateX(-50%);display:flex;gap:6px;padding:8px;background:#000613;box-shadow:0 0 0 1px #ffffff26;border-radius:16px;animation:dholdin var(--m-base) var(--e-enter) both;cursor:default}
+@keyframes dholdin{from{transform:translate(-50%,24px)}to{transform:translate(-50%,0)}}
+.panel .dhold .ra{width:46px;display:grid;justify-items:center;gap:2px;color:#ffffff;background:none;padding:2px 0;--ic-a:#fff;--ic-b:#ffffff80}
+.panel .dhold .ra small{font-size:10px;font-weight:600;color:#ffffffb3}
+.panel .dhold .ra.avd{color:var(--red)}.panel .dhold .ra.tgt{color:var(--green)}
+
+/* Kyle (Dec 21): set progress fills around the middle stat pill; the top strip is retired. */
+.duel .dbar{display:none}
+.pillwrap .pring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.pillwrap .pring rect{fill:none;stroke-width:3;stroke-linecap:round}
+.pillwrap .pring .bg{stroke:#ffffff1f}
+.pillwrap .pring .fg{stroke:var(--green);transition:stroke-dasharray var(--m-slow) var(--e-move)}
+
+/* Kyle (Dec 21): duel pick labels sit over the bottom of each photo, together, then drop away.
+   Winner: green up triangle; the other: red down triangle (Figma "Toast Ranking Update" tokens). */
+.dtoast.two{left:0;right:0;bottom:44px;transform:none;display:grid;grid-template-columns:1fr 1fr;justify-items:center;gap:0;animation:dpick 1.5s both}
+.dtoast.two span{background:#020B1F;color:#fff;font-weight:600;font-size:15px;padding:8px 14px 8px 10px;border-radius:20px;gap:6px;box-shadow:0 6px 18px #0006}
+.dtoast.two .tri{width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent}
+.dtoast.two .u .tri{border-bottom:8px solid var(--green)}
+.dtoast.two .d .tri{border-top:8px solid var(--red)}
+@keyframes dpick{0%{transform:translateY(90px)}12%,80%{transform:none}100%{transform:translateY(90px)}}
+.app.night .dtoast.two span{background:#020B1F;color:#fff}
+.screen.inlist-target>.hdr{background:radial-gradient(130% 150% at 0 0,#31A90638 0,#31A90614 45%,transparent 75%),var(--bg)}
+.app.night .screen.inlist-target>.hdr{background:radial-gradient(130% 150% at 0 0,#31A9064d 0,#31A9061f 45%,transparent 75%),var(--bg)}
+.screen.inlist-avoid>.hdr{background:radial-gradient(130% 150% at 0 0,#D8010138 0,#D8010114 45%,transparent 75%),var(--bg)}
+.app.night .screen.inlist-avoid>.hdr{background:radial-gradient(130% 150% at 0 0,#D801014d 0,#D801011f 45%,transparent 75%),var(--bg)}
+/* Lists rows sit on the screen background, no card tint (Kyle, Dec 21) */
+.swdel .swfront{background:var(--bg)}
+
+/* Kyle (Dec 21): Find header = one real search field; the stat line row is the only filter entry; chips + Edit/Clear inside the 16px margins */
+.findbar{padding:0 16px;margin:2px 0 6px}
+.findbar .search{background:var(--subtle);border-radius:12px;min-height:44px;padding:0 4px 0 12px;gap:8px}
+.findbar .search>.ic{width:22px;height:22px;color:var(--mid);flex:none}
+.findbar .search input{font-size:17px;font-weight:500;padding:0;height:44px}
+.findbar .search input::placeholder{color:var(--mid)}
+.findbar .search .ibtn.sm{min-width:36px;min-height:36px;width:36px;height:36px}
+.slbar.on{padding:6px 16px 8px;gap:4px}
+.slbar.on .sltags{flex-wrap:nowrap;overflow-x:auto;min-width:0;scrollbar-width:none}
+.slbar.on .sltags::-webkit-scrollbar{display:none}
+.slbar.on .tbtn{flex:none;font-size:15px;padding:10px 0 10px 12px}
+
+/* Kyle (Dec 21): swipe the Compare hero sideways to change group; the pair slides, dots show which group */
+.chero{display:block;touch-action:pan-y}
+.chero .cpair{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;will-change:transform}
+.chero .cpair>div{background:var(--tc);position:relative;overflow:hidden}
+.chero .cdots{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:none;z-index:2}
+.chero .cdots i{width:7px;height:7px;border-radius:50%;background:#ffffff59;transition:background var(--m-fast) var(--e-move)}
+.chero .cdots i.on{background:#fff}
+/* Find: tap a column name to pick stats; ring in the header selects the whole block (Kyle, Dec 21) */
+.srow.fhead .cv.fcol{background:none;border:0;padding:0;color:inherit;font:inherit;justify-content:center;text-align:center;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.srow.fhead .selall{width:44px;flex:none;height:24px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--mid)}
+.srow.fhead .selall[aria-pressed="true"]{color:var(--blue)}
+.fcseg{margin:4px 16px 8px}
+.onestat .och .ocn{font-style:normal;font-size:11px;font-weight:700;margin-right:6px;display:inline-grid;place-items:center;width:16px;height:16px;border-radius:8px;background:#fff;color:var(--blue)}
+.fcreset{margin:12px 16px 0}
+
+/* Kyle (Dec 21): Find uses the Rankings table (sideways stats, your Find columns) and a Select mode for adding many */
+.findt .colhead{margin-top:4px}
+.findt .colhead .lp>span{color:var(--ink);font-weight:700;letter-spacing:.06em}
+.findt .colhead .fsall{margin-left:auto;padding:0 16px 0 8px;font-size:13px;color:var(--blue);text-transform:none;letter-spacing:0}
+.app.night .findt .colhead .fsall{color:#4F94E3}
+.findt .prow .selc{display:grid;place-items:center;width:44px;margin-left:auto;color:var(--blue)}
+.findt .frclear{display:flex;justify-content:flex-end;padding:0 16px}
+.selbar.fsel{display:flex;gap:12px}
+.selbar.fsel .fscount{font-weight:600;font-size:15px;color:var(--ink)}
+.selbar.fsel .primary:disabled{opacity:.5}
+/* Find search panel (Kyle, Dec 21): search icon opposite the title slides in a full panel; Recent lives there */
+.screen:has(>.fspanel){position:relative}
+.fspanel{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;background:var(--bg);padding-top:var(--sat);transform:translateX(100%);pointer-events:none;transition:transform var(--m-base) var(--e-exit)}
+.fspanel.on{transform:none;pointer-events:auto;transition-timing-function:var(--e-enter)}
+.fsbar{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px}
+.fsbar .search{flex:1;display:flex;align-items:center;background:var(--subtle);border-radius:12px;min-height:44px;padding:0 4px 0 12px;gap:8px}
+.fsbar .search>.ic{width:22px;height:22px;color:var(--mid);flex:none}
+.fsbar .search input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;font-size:17px;font-weight:500;padding:0;height:44px;outline:0}
+.fsbar .search input::placeholder{color:var(--mid)}
+.fsbar .search .ibtn.sm{min-width:36px;min-height:36px;width:36px;height:36px}
+.fsbar .tbtn{flex:none;padding:0 8px}
+.fsres{flex:1;min-height:0}
+/* Kyle (Dec 21): a little neon in the early corner of Target/Avoid rows, fading into the soft wash */
+.prow.istgt>.rmain>.lp,.prow.isavd>.rmain>.lp{background:linear-gradient(90deg,var(--neon) 0,transparent 64px),linear-gradient(90deg,var(--wash) 0,transparent 170px),var(--bg)}
+.prow.istgt>.rmain{--neon:#3DFF1A59}
+.prow.isavd>.rmain{--neon:#FF1F4A4d}
+.app.night .prow.istgt>.rmain{--neon:#4DFF2A70}
+.app.night .prow.isavd>.rmain{--neon:#FF2E5566}
+/* Kyle (Dec 21): search is a full-screen navy-grey takeover that fades in gradually (his own ask, so a fade is fine);
+   the field and recents ease up a touch as it lands. Closing runs the same transition backwards. */
+.fspanel{--bg:#1A2436;--soft:#243048;--card:#243048;--subtle:#243048;--thumb:#243048;--line:#2E3B55;--ink:#fff;--muted:#9AA6B2;--mid:#9AA6B2;--sortcol:#243048;
+  color:var(--ink);transform:none;opacity:0;transition:opacity var(--m-slow) var(--e-exit)}
+.fspanel.on{opacity:1;transition:opacity var(--m-slow) var(--e-enter)}
+.fspanel>.fsbar,.fspanel>.fsres{transform:translateY(14px);transition:transform var(--m-slow) var(--e-exit)}
+.fspanel.on>.fsbar,.fspanel.on>.fsres{transform:none;transition:transform var(--m-slow) var(--e-enter)}
+.fspanel.on>.fsres{transition-delay:60ms}
+.fspanel .fsbar{padding-top:calc(8px + var(--sat))}
+.fspanel{padding-top:0}
+.fspanel .fsbar .tbtn{color:#fff}
+.tabbar{transition:transform var(--m-base) var(--e-move),opacity var(--m-slow) var(--e-exit)}
+.app.srchup .tabbar{opacity:0;pointer-events:none}
+.app.srchup .stage{overflow:visible;z-index:31}
+.app.srchup .fspanel{bottom:-240px;padding-bottom:240px}
+/* Kyle (Dec 21): more air above the first section header (Trending / Matches) under the stat-line bar */
+.findt .slbar+.colhead{margin-top:24px}
+/* Kyle (Dec 21): only an itsy bitsy bit of neon, just in the corner */
+.prow.istgt>.rmain>.lp,.prow.isavd>.rmain>.lp{background:radial-gradient(circle at 0 50%,var(--neon) 0,transparent 30px),linear-gradient(90deg,var(--wash) 0,transparent 170px),var(--bg)}
+.prow.istgt>.rmain{--neon:#3DFF1A2e}
+.prow.isavd>.rmain{--neon:#FF1F4A26}
+.app.night .prow.istgt>.rmain{--neon:#4DFF2A3d}
+.app.night .prow.isavd>.rmain{--neon:#FF2E5533}
+/* Kyle (Dec 21): the same tiny bit of neon in the corner of the Targets / Avoid list headers */
+.screen.inlist-target>.hdr{background:radial-gradient(circle at 0 0,#3DFF1A33 0,transparent 64px),radial-gradient(130% 150% at 0 0,#31A90638 0,#31A90614 45%,transparent 75%),var(--bg)}
+.app.night .screen.inlist-target>.hdr{background:radial-gradient(circle at 0 0,#4DFF2A40 0,transparent 64px),radial-gradient(130% 150% at 0 0,#31A9064d 0,#31A9061f 45%,transparent 75%),var(--bg)}
+.screen.inlist-avoid>.hdr{background:radial-gradient(circle at 0 0,#FF1F4A2b 0,transparent 64px),radial-gradient(130% 150% at 0 0,#D8010138 0,#D8010114 45%,transparent 75%),var(--bg)}
+.app.night .screen.inlist-avoid>.hdr{background:radial-gradient(circle at 0 0,#FF2E5538 0,transparent 64px),radial-gradient(130% 150% at 0 0,#D801014d 0,#D801011f 45%,transparent 75%),var(--bg)}
+/* Kyle (Dec 21): search takeover = darker navy for the list and background; the search field is the darkest */
+.fspanel{--bg:#111B30;--soft:#1A2540;--card:#1A2540;--subtle:#1A2540;--thumb:#1A2540;--line:#223050;--sortcol:#1A2540}
+.fspanel .fsbar .search{background:#000613}

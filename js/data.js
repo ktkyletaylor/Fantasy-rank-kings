@@ -92,7 +92,8 @@ export const TEAM_NAME = {
   HOU: 'Houston Astros', KC: 'Kansas City Royals', LAA: 'Los Angeles Angels', LAD: 'Los Angeles Dodgers', MIA: 'Miami Marlins',
   MIL: 'Milwaukee Brewers', MIN: 'Minnesota Twins', NYM: 'New York Mets', NYY: 'New York Yankees', ATH: 'Athletics',
   PHI: 'Philadelphia Phillies', PIT: 'Pittsburgh Pirates', SD: 'San Diego Padres', SF: 'San Francisco Giants', SEA: 'Seattle Mariners',
-  STL: 'St. Louis Cardinals', TB: 'Tampa Bay Rays', TEX: 'Texas Rangers', TOR: 'Toronto Blue Jays', WSH: 'Washington Nationals'
+  STL: 'St. Louis Cardinals', TB: 'Tampa Bay Rays', TEX: 'Texas Rangers', TOR: 'Toronto Blue Jays', WSH: 'Washington Nationals',
+  FA: 'Free agent'
 };
 
 // ---------- data provider ----------
@@ -136,6 +137,35 @@ const ESPN_HEADSHOTS = [
   'zack-gelof', 'zack-wheeler', 'zebby-matthews'
 ];
 ESPN_HEADSHOTS.forEach(id => CUTOUTS.add(id));
+
+// Dec 21: the rest of Pouliot's top 300 (same ESPN crop).
+const ESPN_HEADSHOTS_300 = [
+  'aaron-ashby', 'abner-uribe', 'addison-barger', 'adley-rutschman', 'adrian-morejon', 'alec-bohm', 'andrew-vaughn',
+  'austin-riley', 'braden-montgomery', 'brandon-marsh', 'brandon-nimmo', 'brendan-donovan', 'brett-bateman',
+  'brett-baty', 'bryan-baker', 'bryce-eldridge', 'bryson-stott', 'caleb-durbin', 'cam-smith', 'carlos-rodon',
+  'carter-jensen', 'casey-schmitt', 'ceddanne-rafaela', 'charlie-condon', 'chase-delauter', 'christian-scott',
+  'christian-walker', 'christian-yelich', 'cody-ponce', 'cole-carrigg', 'colson-montgomery', 'colt-keith',
+  'cooper-pratt', 'corbin-burnes', 'curtis-mead', 'daniel-palencia', 'dansby-swanson', 'daulton-varsho',
+  'devin-williams', 'didier-fuentes', 'dillon-dingler', 'dominic-canzone', 'emerson-hancock', 'emilio-pagan',
+  'esmerlyn-valdez', 'eugenio-suarez', 'evan-phillips', 'ezequiel-tovar', 'felix-bautista', 'foster-griffin',
+  'framber-valdez', 'freddy-peralta', 'gabriel-moreno', 'garrett-mitchell', 'george-lombard-jr', 'george-springer',
+  'gleyber-torres', 'grant-taylor', 'hayden-wesneski', 'heriberto-hernandez', 'ian-happ', 'ian-seymour',
+  'isaac-paredes', 'jackson-holliday', 'jacob-wilson', 'jake-burger', 'jake-mccarthy', 'jeff-hoffman', 'jj-bleday',
+  'jo-adell', 'joe-musgrove', 'jordan-lawlar', 'jordan-westburg', 'jose-altuve', 'jose-soriano', 'josh-bell',
+  'josh-jung', 'joshua-baez', 'jung-hoo-lee', 'justin-martinez', 'justin-steele', 'kazuma-okamoto', 'kenley-jansen',
+  'kevin-gausman', 'kody-clemens', 'kris-bubic', 'kyle-harrison', 'kyle-karros', 'kyle-leahy', 'kyle-stowers',
+  'lars-nootbaar', 'lawrence-butler', 'luis-arraez', 'luis-robert-jr', 'luke-raley', 'mackenzie-gore',
+  'maikel-garcia', 'masyn-winn', 'matt-chapman', 'matt-mclain', 'matthew-boyd', 'max-meyer', 'max-muncy',
+  'michael-busch', 'michael-king', 'michael-soroka', 'michael-wacha', 'nathan-eovaldi', 'nathaniel-lowe',
+  'nick-martinez', 'nico-hoerner', 'noah-cameron', 'noelvi-marte', 'nolan-arenado', 'nolan-schanuel', 'ozzie-albies',
+  'raisel-iglesias', 'ranger-suarez', 'river-ryan', 'robert-gasser', 'robert-suarez', 'roki-sasaki', 'royce-lewis',
+  'ryan-helsley', 'ryan-o-hearn', 'ryan-weathers', 'samuel-basallo', 'sandy-alcantara', 'shane-mcclanahan',
+  'shota-imanaga', 'spencer-jones', 'spencer-steer', 'spencer-torkelson', 'steven-kwan', 'taj-bradley',
+  'tanner-bibee', 'taylor-ward', 'teoscar-hernandez', 'tj-rumfield', 'tommy-edman', 'travis-bazzana',
+  'trent-grisham', 'trevor-story', 'trey-yesavage', 'troy-melton', 'ty-france', 'tyler-glasnow', 'victor-mesa-jr',
+  'vinnie-pasquantino', 'will-smith', 'willy-adames', 'wilyer-abreu', 'xander-bogaerts', 'xavier-edwards'
+];
+ESPN_HEADSHOTS_300.forEach(id => CUTOUTS.add(id));
 
 const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
 const f3 = n => n.toFixed(3).replace(/^0/, '');

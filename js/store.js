@@ -4,7 +4,7 @@ const KEY = 'frk:v2';
 
 export function initialState() {
   const s0 = {
-    v: 2, sport: 'baseball', board: 'overall', theme: 'day', format: 'Roto', name: 'Rank King',
+    v: 2, sport: 'baseball', board: 'overall', theme: 'auto', themeAuto: 1, format: 'Roto', name: 'Rank King',
     order: { baseball: SEED_ORDER.slice() },
     tiers: { baseball: JSON.parse(JSON.stringify(SEED_TIERS)) },
     lists: JSON.parse(JSON.stringify(SYSTEM_LISTS)),
@@ -26,6 +26,8 @@ export function load() {
       const known = new Set(s.order.baseball);
       for (const id of SEED_ORDER) if (!known.has(id)) s.order.baseball.push(id);
       s.order.baseball = s.order.baseball.filter(id => BY_ID[id]);
+      // Kyle (Dec 21): Day/Night follows the phone's appearance by default; Day or Night in Profile overrides it. Once, move to Auto.
+      if (!raw.themeAuto) { s.theme = 'auto'; s.themeAuto = 1; save(s); }
       // Check raw, not s: the fresh base already carries the flag.
       if ((raw.leagueImport || 0) < LEAGUE_IMPORT) { const m = importLeague(s); save(m); return m; }
       // Kyle (Dec 20): Scouting Report replaced Classic as the default tier names. Once, rename preset-named tiers to it.
@@ -204,7 +206,7 @@ export function setTierSystem(s0, id) {
 export function toggleInList(s0, listId, ids, on) {
   const s = copy(s0);
   const l = listById(s, listId);
-  if (!l) return s;
+  if (!l || l.lockedAt) return s;   // a locked-in prediction can't change (Kyle, Dec 21)
   for (const id of ids) {
     const has = l.players.includes(id);
     const want = on === undefined ? !has : on;
@@ -276,10 +278,10 @@ export function removeKeeperTeam(s0, tid) {
   return s;
 }
 
-export function createList(s0, { name, icon, color, plain }) {
+export function createList(s0, { name, icon, color, plain, ...extra }) {   // extra: kind 'prediction', predict, predictTitle (Dec 21)
   const s = copy(s0);
   const id = 'l' + Date.now().toString(36);
-  s.lists.push({ id, name, icon, color, ...(plain != null && { plain }), system: false, players: [] });
+  s.lists.push({ id, name, icon, color, ...(plain != null && { plain }), ...extra, system: false, players: [] });
   return [s, id];
 }
 

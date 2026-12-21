@@ -115,7 +115,9 @@ const SLIDES = [
   ['Rule Your League', 'So long spreadsheets. Your rankings, lists and tiers all live right here.', OnbCrown],
 ];
 
-export function Onboarding({ s, leaving, onDone }) {
+// welcome: the first-launch version for league-mates (Kyle, Dec 21): no sign-up, the last slide says how it works.
+const WELCOME_LAST = ['Rule Your League', 'You’re one of the first to try it. Your rankings save on this phone. Tell us what you think in Profile › Send feedback.'];
+export function Onboarding({ s, leaving, onDone, welcome }) {
   const [idx, setIdx] = useState(0);
   const pg = usePager(SLIDES.length, idx, setIdx);
   const last = idx === SLIDES.length - 1;
@@ -124,14 +126,14 @@ export function Onboarding({ s, leaving, onDone }) {
     <div class="otop"><${LogoF} /><button class="oskip" onClick=${() => onDone('skip')}>SKIP</button></div>
     <div class="otrack" ...${pg.on}>
       <div class=${cx('orail', pg.dragging && 'drag')} style=${`transform:translateX(calc(${-idx * 100}% + ${pg.dx}px))`}>
-        ${SLIDES.map(([t, d, V], i) => html`<section class=${cx('oslide', i === idx && 'on')} aria-hidden=${i !== idx}>
-          <${V} s=${s} /><h2>${t}</h2><p>${d}</p></section>`)}
+        ${SLIDES.map(([t, d, V], i) => { if (welcome && i === SLIDES.length - 1) [t, d] = WELCOME_LAST; return html`<section class=${cx('oslide', i === idx && 'on')} aria-hidden=${i !== idx}>
+          <${V} s=${s} /><h2>${t}</h2><p>${d}</p></section>`; })}
       </div>
     </div>
     <div class="obot">
-      <button class="obtn" onClick=${() => last ? onDone('create') : setIdx(idx + 1)}>${last ? 'Create Account' : 'Next'}</button>
+      <button class="obtn" onClick=${() => last ? onDone('create') : setIdx(idx + 1)}>${last ? (welcome ? 'Get Started' : 'Create Account') : 'Next'}</button>
       <${Dots} n=${SLIDES.length} idx=${idx} go=${setIdx} />
-      <button class="olink" onClick=${() => onDone('login')}>Log In</button>
+      ${welcome ? html`<span class="olink ospace" aria-hidden="true"> </span>` : html`<button class="olink" onClick=${() => onDone('login')}>Log In</button>`}
     </div>
   </div>`;
 }

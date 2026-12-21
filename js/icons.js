@@ -8,6 +8,8 @@ const C = 'currentColor';
 const p = (d, fill = C) => `<path d="${d}" fill-rule="evenodd" clip-rule="evenodd" fill="${fill}"/>`;
 
 const F32 = {
+  // Kyle (Dec 21): a real gold trophy (cup, handles, stem, base) for predictions
+  trophygold: p('M9 5h14v6a7 7 0 0 1-14 0zM9 7H5.5A1.5 1.5 0 0 0 4 8.5V10a6 6 0 0 0 5.6 6l.4-2.2A4 4 0 0 1 6.5 10V9.5H9zM23 7h3.5A1.5 1.5 0 0 1 28 8.5V10a6 6 0 0 1-5.6 6l-.4-2.2A4 4 0 0 0 25.5 10V9.5H23zM14.5 17.6h3v4.4h-3z', '#FABD1B') + p('M11.5 21.5h9v2.5h-9zM9 24h14v3.5H9z', '#E0A100') + p('M11.6 7.5h2.2v4.2c0 1 .4 1.9 1 2.6-1.9-.4-3.2-2.1-3.2-4z', '#FFE38A'),
   // Trait list icons, drawn Figma-style (solid ~3px weight; Figma frame 7038:33415, Kyle Dec 19)
   dumbbell: "<path d=\"M3 12a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM8 9a1 1 0 0 1 1-1h2.5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1zM19.5 9a1 1 0 0 1 1-1H23a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1zM25 12a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1zM12.5 14.5h7v3h-7z\" fill=\"currentColor\"/>",
   speed: "<path d=\"M14 7.5a1 1 0 0 1 1.55-.83l11.9 8.5a1 1 0 0 1 0 1.66l-11.9 8.5A1 1 0 0 1 14 24.5zM3.5 10h7a1.5 1.5 0 0 1 0 3h-7a1.5 1.5 0 0 1 0-3zM6 14.5h4.5a1.5 1.5 0 0 1 0 3H6a1.5 1.5 0 0 1 0-3zM3.5 19h7a1.5 1.5 0 0 1 0 3h-7a1.5 1.5 0 0 1 0-3z\" fill=\"currentColor\"/>",
@@ -107,6 +109,7 @@ const S = {
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
   moon: 'M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z',
+  auto: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 3v18M12 7h4.5M12 11h6.5M12 15h6M12 19h3',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   sparkle: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
   news: 'M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4',

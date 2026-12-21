@@ -26,8 +26,12 @@
   <link rel="stylesheet" href="css/account.css">
   <link rel="stylesheet" href="css/ads.css">
   <link rel="stylesheet" href="css/auction.css">
+  <link rel="stylesheet" href="css/share.css">
+  <link rel="stylesheet" href="css/backup.css">
 </head>
 <body>
+  <!-- Netlify Forms: lets Netlify find the feedback form at deploy (the app posts to it from Profile > Send feedback) -->
+  <form name="feedback" data-netlify="true" netlify-honeypot="bot-field" hidden><input name="kind"><textarea name="message"></textarea><input name="name"><input name="device"><input name="bot-field"></form>
   <div id="root"><p class="boot">Loading Fantasy Rank Kings…</p></div>
   <script type="module" src="js/app.js"></script>
   <script src="js/pwa.js" defer></script>
