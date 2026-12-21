@@ -647,11 +647,13 @@ function usePullDown(ref, onPull, enabled = true) {
   useEffect(() => {
     const el = ref.current; if (!el || !enabled) return;
     const host = el.parentElement, MAX = 140, GO = 92, SETTLE = 220;
-    let y0 = null, x0 = 0, d = 0, live = false, armed = false, raf = 0, want = 0, lastScroll = 0;
+    let y0 = null, x0 = 0, d = 0, live = false, armed = false, raf = 0, want = 0, lastScroll = 0, still = 0;
+    // Kyle (Dec 21): the ball spins while the finger holds still, and launches straight up on release.
+    const spin = on => { clearTimeout(still); host.classList.remove('pullspin'); if (on) still = setTimeout(() => host.classList.add('pullspin'), 140); };
     const onScroll = () => { lastScroll = performance.now(); };
     const paint = v => {
       d = v; el.style.transform = v ? `translateY(${v}px)` : '';
-      host.style.setProperty('--pull', String(Math.min(1, v / GO)));
+      host.style.setProperty('--pull', String(Math.min(1, v / GO))); host.style.setProperty('--pullv', String(v));
       host.classList.toggle('pullready', v >= GO);
     };
     const queue = v => { want = v; if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(want); }); };
@@ -674,12 +676,13 @@ function usePullDown(ref, onPull, enabled = true) {
       const v = resist(Math.max(0, e.touches[0].clientY - y0));
       if (!armed && v >= GO) { armed = true; haptic(); host.classList.add('pulltick'); setTimeout(() => host.classList.remove('pulltick'), 260); }
       else if (armed && v < GO - 10) armed = false;
-      queue(v);
+      spin(true); queue(v);
     };
-    const settle = () => { cancelAnimationFrame(raf); raf = 0; el.style.transition = `transform ${ms('base')}ms ${cb(motion().enter)}`; paint(0); live = false; armed = false; };
+    const settle = () => { spin(false); host.classList.add('pullback'); setTimeout(() => host.classList.remove('pullback'), ms('base') + 40); cancelAnimationFrame(raf); raf = 0; el.style.transition = `transform ${ms('base')}ms ${cb(motion().enter)}`; paint(0); live = false; armed = false; };
     const end = () => {
       if (y0 == null) return; y0 = null;
       const fire = live && armed;
+      if (fire) { host.style.setProperty('--pbfrom', (d - 38) + 'px'); host.classList.remove('pulllaunch'); void host.offsetWidth; host.classList.add('pulllaunch'); setTimeout(() => host.classList.remove('pulllaunch'), 700); }
       settle();
       // Kyle (Dec 20): open the sheet once the list has eased back, so it slides in at the same pace as a tap on the title.
       if (fire) setTimeout(() => requestAnimationFrame(() => onPullRef.current()), ms('fast'));
@@ -1067,7 +1070,7 @@ function Rankings({ s, set, ui }) {
     <${Header} title=${S.boardLabel(board)} onTitle=${() => ui.sheet({ type: 'boards' })} sub=${sub}
       right=${html`        <${IconBtn} n="filter" label="Filter" active=${chips.length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
         <${TextBtn} onClick=${() => { setEdit(!edit); setSel([]); }}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`} />
-    <div class="pullhint" aria-hidden="true"><${Icon} n="down" s=${20} /><span class="ph1">Pull for positions</span><span class="ph2">Release for positions</span></div>
+    <div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="12" r="10.5" fill="#fff" /><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" fill="none" stroke="#D80101" stroke-width="1.5" stroke-dasharray="1.4 1.6" /></svg></i></i></div>
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tableRef}>
       ${sort && html`<style>${`.rtable .prow .sec${isV(sort.key) ? '' : `[data-g="${sort.group}"]`} .cv[data-k="${sort.key}"]{background:var(--sortcol);align-self:stretch;height:auto;display:flex;align-items:center;justify-content:center}`}</style>`}
       <${ColHead} s=${s} c=${edit || photo ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}

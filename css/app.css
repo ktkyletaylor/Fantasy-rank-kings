@@ -1489,3 +1489,21 @@ a.xrow{color:inherit;text-decoration:none}
 
 /* Kyle (Dec 20): in Night mode the card's action bar is the same deep navy as the card */
 .app.night .pcard .abar{background:var(--bg);box-shadow:inset 0 1px 0 #15223D}
+
+/* Kyle (Dec 21): pull for positions = pinball launch. Pulling reveals solid blue; a baseball rides down with the list,
+   spins while you hold, and shoots straight up when you let go past the line (then the Positions sheet opens). */
+.pullhint.ball{opacity:1;display:block}
+.pullhint.ball>*{transform:none}
+.pullhint.ball .pbbg{position:absolute;left:0;right:0;top:0;height:calc(var(--pullv,0) * 1px);background:var(--blue)}
+.pullhint.ball .pblane{position:absolute;left:0;right:0;top:0;height:160px;overflow:hidden;pointer-events:none}
+.pullhint.ball .pbroll{position:absolute;left:50%;top:0;width:26px;height:26px;margin-left:-13px;
+  transform:translateY(calc(var(--pullv,0) * 1px - 38px)) rotate(calc(var(--pullv,0) * 4deg))}
+.pullhint.ball .pbspin{display:block;filter:drop-shadow(0 1px 2px #03102E40)}
+.pullspin .pullhint.ball .pbspin{animation:pbspin .45s linear infinite}
+.pulllaunch .pullhint.ball .pbroll{animation:pblaunch .32s cubic-bezier(.55,0,.9,.4) forwards}
+.pulllaunch .pullhint.ball .pbspin{animation:pbspin .2s linear infinite}
+@keyframes pbspin{to{transform:rotate(360deg)}}
+@keyframes pblaunch{from{transform:translateY(var(--pbfrom,54px))}to{transform:translateY(-60px)}}
+.pullback .pullhint.ball .pbbg{transition:height var(--m-base) var(--e-enter)}
+.pullback .pullhint.ball .pbroll{transition:transform var(--m-base) var(--e-enter)}
+.pullhint.ball{z-index:2}
