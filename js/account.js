@@ -3,6 +3,7 @@
 // Motion (Kyle): the flow slides up to open and down to close; steps slide sideways, back mirrors forward.
 import { html, useState, useEffect, useRef } from './vendor/preact-htm.js';
 import * as S from './store.js';
+import { Icon } from './icons.js';
 
 const cx = (...a) => a.filter(Boolean).join(' ');
 const AKEY = 'frk:account:v1';
@@ -101,7 +102,7 @@ export function AccountFlow({ mode: mode0 = 'create', s, set, leaving, onClose, 
     <div class="alogo"><${Lockup} /></div>
     <div class="abtns">${['Email', 'Apple', 'Facebook', 'Twitter'].map(n => html`<button class="abtn" onClick=${() => n === 'Email' ? (setVia('Email'), go(dark ? 'login' : 'email')) : social(n)}>Continue with ${n}</button>`)}</div>
     <button class="aswap" onClick=${() => { setMode(dark ? 'create' : 'login'); }}>${dark ? 'New here? Create an account' : 'Have an account? Log in'}</button>
-    <button class="aclose" aria-label="Close" onClick=${onClose}><${IcX} /></button>
+    <button class="aclose xclose" aria-label="Close" onClick=${onClose}><${Icon} n="close" s=${30} /></button>
   </div>`;
 
   const head = id => { const [t, d, n] = titles[id]; return html`<header class="ahead">

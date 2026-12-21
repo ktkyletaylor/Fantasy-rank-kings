@@ -11,9 +11,10 @@ const unit = (s, k) => (hash(s + ':' + k) % 10000) / 10000;
 // SAMPLE PANEL: made-up analysts with made-up ranks, so the tab can show its layout.
 // Deliberately no real names: a real person's name next to an invented rank would read as their opinion.
 const PANEL = [
-  ['a', 'Sample Analyst A', 'Upside lean', 0.9], ['b', 'Sample Analyst B', 'Safe floor', 0.6], ['c', 'Sample Analyst C', 'Stats model', 0.4],
-  ['d', 'Sample Analyst D', 'Prospect fan', 1.2], ['e', 'Sample Analyst E', 'Roto specialist', 0.7], ['f', 'Sample Analyst F', 'Points leagues', 1.0],
-  ['g', 'Sample Analyst G', 'Contrarian', 1.6], ['h', 'Sample Analyst H', 'Keeper focus', 0.8]
+  // Kyle (Dec 21): made-up names (fictional, not real analysts) instead of Sample Analyst A-H
+  ['a', 'Dez Whitlock', 'Upside lean', 0.9], ['b', 'Marisol Kearney', 'Safe floor', 0.6], ['c', 'Tobin Ashgrove', 'Stats model', 0.4],
+  ['d', 'Priya Castellano', 'Prospect fan', 1.2], ['e', 'Hank Rudabaugh', 'Roto specialist', 0.7], ['f', 'Wes Okonkwo-Hale', 'Points leagues', 1.0],
+  ['g', 'Lena Brightwater', 'Contrarian', 1.6], ['h', 'Casey Thornbury', 'Keeper focus', 0.8]
 ];
 const ORDER = PLAYERS.slice().sort((a, b) => a.rank - b.rank);
 function samplePanel() {

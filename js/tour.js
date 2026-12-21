@@ -259,7 +259,7 @@ export function Wizard({ id, s, set, leaving, onClose, toast }) {
         <${PV} s=${s} picked=${picked} setPicked=${setPicked} /></section>`)}
     </div>
     ${pages.length > 1 && html`<${Dots} n=${pages.length} idx=${idx} go=${setIdx} cls="wd" />`}
-    <button class=${cx('wclose', picked.length && 'hide')} aria-label="Close tips" onClick=${onClose}><${Icon} n="x" s=${28} w=${2.6} /></button>
+    <button class=${cx('wclose', picked.length && 'hide')} aria-label="Close tips" onClick=${onClose}><${Icon} n="close" s=${32} /></button>
     <div class=${cx('wcta nodrag', picked.length && 'on')}><button onClick=${create}>Create ${picked.length || ''} ${picked.length === 1 ? 'List' : 'Lists'}</button>
       <button class="skip" onClick=${() => setPicked([])}>Not now</button></div>
   </div>`;
