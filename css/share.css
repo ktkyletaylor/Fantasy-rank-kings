@@ -59,18 +59,11 @@
 .predcard .pcwho small{font-size:12px;font-weight:600;opacity:.9}
 .predcard .pcwho>b{font-size:20px;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.1;padding-right:10px}
 .predcard .pcwho em{font-style:normal;font-size:12px;font-weight:600;opacity:.85;margin-bottom:6px}
-.predcard .pcstats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-right:10px;touch-action:pan-x;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
-.predcard .pcstats::-webkit-scrollbar{display:none}
-.predcard .pcstats i{flex:none;font-style:normal;font-size:13px;font-weight:700;background:#ffffff2e;border-radius:6px;padding:3px 7px;display:flex;gap:4px;align-items:baseline}
-.predcard .pcstats i small{font-size:10px;font-weight:600;opacity:.8}
 /* Kyle (Dec 21): place far left, photo right of it, smaller last name, stats stacked (label over value) with no chip */
 .predcard .pcfin{width:auto;min-width:44px;padding-left:12px}
 .predcard .pcimg{width:100px}
 .predcard .pcimg .cutout{left:-8px;height:100px}
 .predcard .pcwho>b{font-size:17px}
-.predcard .pcstats{gap:14px}
-.predcard .pcstats i{background:none;padding:0;flex-direction:column;align-items:flex-start;gap:0;font-size:15px;line-height:1.15}
-.predcard .pcstats i small{font-size:10px;letter-spacing:.03em}
 .predcard .pcfin{width:64px;min-width:0;box-sizing:border-box}   /* same photo position on every card */
 /* Kyle (Dec 21): condensed. Photo tucks behind the place number; shorter cards; the five 5x5 stats fit without scrolling. */
 .predcard{height:100px}
@@ -78,10 +71,7 @@
 .predcard .pcimg{width:84px;margin-left:-18px}
 .predcard .pcimg .cutout{left:-4px;height:94px}
 .predcard .pcwho{position:relative;z-index:2}
-.predcard .pcstats{gap:11px;cursor:grab}
-.predcard .pcstats i{font-size:14px}
-.rtable>.predcards{gap:6px}
-.predcard .pcstats{overflow:visible;-webkit-mask-image:none;mask-image:none;cursor:default;touch-action:auto}   /* same 5 stats as the share image, no sideways scroll */
+.rtable>.predcards{gap:6px}   /* same 5 stats as the share image, no sideways scroll */
 .predcard .pcimg{width:108px}.predcard .pcimg .cutout{left:0}   /* photo overlaps the place only, never the stats */
 /* Kyle (Dec 21): no stats on predictions; bigger, cleaner name block */
 .predcard .pcwho small{font-size:14px}

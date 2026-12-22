@@ -1,10 +1,18 @@
 /* Design tokens from the Figma file "Foundation" (Colors + Typography pages).
    Type is Avenir Next (built into iPhone, iPad and Mac); Figtree stands in elsewhere. */
-:root{--blue:#2172D1;--blue2:#19579F;--blue3:#4F94E3;--gold:#FABD1B;--green:#31A906;--red:#D80101;
+:root{
+  /* Sport colors, from the Figma "sport" variables. Anything that should change with the sport uses these, or --blue/2/3,
+     which start as the sport color but can be changed by a theme (Board does). <html data-sport> picks the set. */
+  --sport:#2172D1;--sport-dark:#19579F;--sport-light:#4F94E3;
+  --blue:var(--sport);--blue2:var(--sport-dark);--blue3:var(--sport-light);--gold:#FABD1B;--green:#31A906;--red:#D80101;
   --ink:#020B1F;--mid:#6B767A;--mid2:#8F9DA3;--subtle:#EBEEEF;--line:#D7DCDE;--white:#fff;
   --dark:#03102E;--dark2:#15223D;--drawer:#111B30;--black:#010713;--navy:#111B30;
   --bg:#fff;--soft:#EBEEEF;--card:#fff;--muted:#6B767A;--thumb:#fff;
   font-family:"Avenir Next",Avenir,Figtree,ui-sans-serif,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+/* Dark = Figma 300 step, light = 200 step. Baseball is the default above. */
+html[data-sport="football"]{--sport:#00803A;--sport-dark:#0B8C45;--sport-light:#87F6B9}
+html[data-sport="basketball"]{--sport:#D64000;--sport-dark:#C03718;--sport-light:#F4B7AA}
+html[data-sport="hockey"]{--sport:#008079;--sport-dark:#097E78;--sport-light:#7FF6F0}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#050B18;overflow:hidden}
 body{display:grid;grid-template-rows:minmax(0,100%);grid-template-columns:minmax(0,100%);place-items:center;font-size:16px;font-weight:500;color:var(--ink)}
@@ -134,7 +142,7 @@ button:disabled{opacity:.4;cursor:default}
 .ebar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:0;font-size:11px;font-weight:600;padding:4px 0;color:var(--mid)}
 .ebar button .ic{color:var(--ink)}
 .selbar{justify-content:space-between;align-items:center;padding:8px 16px}
-/* Figma "Tab Bar": #2172D1, 24px icons, 11 Demi labels, inactive at 80% */
+/* Figma "Tab Bar": sport color, 24px icons, 11 Demi labels, inactive at 80% */
 .tabbar{flex:none;display:flex;background:var(--blue);padding:0 0 calc(14px + var(--sab));position:relative;z-index:30}
 .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;text-decoration:none;font-size:11px;line-height:20px;font-weight:600;padding:8px 8px 4px;opacity:.8}
 .tabbar a .ic{opacity:.62}
@@ -168,8 +176,7 @@ button:disabled{opacity:.4;cursor:default}
 .lrow>.ibtn{width:auto;padding:0 16px 0 4px}
 .lrow>.cnt+.ibtn{padding-left:0}
 .card.light .lrow b,.card.light .lrow>*{border-color:var(--subtle)}
-.cnt{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;font-size:16px}
-.dim{color:var(--mid2)}.blue{color:var(--blue)}
+.cnt{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;font-size:16px}.blue{color:var(--blue)}
 .lbadge{width:var(--sz);height:var(--sz);border-radius:50%;background:var(--lc,var(--mid));color:#fff;display:grid;place-items:center;flex:none}
 .lbadge.plain{background:none;border-radius:0;color:var(--lc,#111B30)}
 .lbadge.plain .ic{width:var(--sz);height:var(--sz)}
@@ -177,8 +184,6 @@ button:disabled{opacity:.4;cursor:default}
 .lrow .lbadge:not(.plain){width:24px;height:24px;margin:0 12px 0 4px}
 .lrow .lbadge:not(.plain) .ic{width:14px;height:14px}
 .sect{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);margin:20px 16px 8px}
-.addrow{display:flex;align-items:center;gap:12px;width:100%;padding:12px 12px;font-weight:600;color:var(--blue)}
-.addrow .ic{color:var(--blue)}
 
 /* sheets */
 .layer{position:absolute;inset:0;z-index:60;pointer-events:none}
@@ -188,7 +193,7 @@ button:disabled{opacity:.4;cursor:default}
 /* Only the shade dims; the sheet or dialog inside keeps full opacity and slides (opacity on the scrim faded them too). */
 @keyframes dimin{from{background-color:#01071300}}@keyframes dimout{to{background-color:#01071300}}
 .scrim.center{align-items:center;justify-content:center;padding:24px;z-index:80}
-@keyframes fade{from{opacity:0}}@keyframes fadeout{to{opacity:0}}
+@keyframes fade{from{opacity:0}}
 .sheet{position:relative;width:100%;max-height:92%;background:var(--bg);border-radius:16px 16px 0 0;display:flex;flex-direction:column;
   padding-bottom:calc(12px + var(--sab));animation:sheetup var(--m-base) var(--e-enter) both;overflow:hidden}
 .sheet.out{animation:sheetdown var(--m-base) var(--e-exit) both}
@@ -220,13 +225,8 @@ button:disabled{opacity:.4;cursor:default}
 .bgrid button[data-long]{font-size:15px}
 /* Figma 4.2.2 filter: #15223D cards, 16 Demi label, value + chevron right */
 .frows{display:grid;gap:16px;padding:8px 16px}
-.frow{display:flex;align-items:center;gap:8px;background:var(--dark2);border-radius:6px;padding:0 12px 0 16px;height:48px;font-weight:600;font-size:16px;position:relative;color:var(--mid2)}
-.frow.set,.frow:first-child{color:#fff}
-.frow>span:first-child{flex:1}
-.frow>.ic{color:#fff}
 .fval{font-style:normal;font-weight:600;font-size:14px;color:#fff}
 /* Position filter: multi-select pills (Kyle). */
-.fpos{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px}
 .fp{min-width:48px;height:36px;padding:0 12px;border-radius:18px;background:var(--dark2);color:var(--mid2);font-weight:600;font-size:14px;transition:background-color var(--m-fast) var(--e-move),color var(--m-fast) var(--e-move)}
 .fp.on{background:#fff;color:var(--blue)}
 .tog{display:flex;align-items:center;gap:16px}.tog small{font-weight:600;font-size:14px;color:#fff}
@@ -248,28 +248,12 @@ button:disabled{opacity:.4;cursor:default}
 .search input::placeholder{color:var(--ink)}
 .sheet .search{margin:4px 8px;background:var(--subtle);border-radius:8px}
 .sheet .search input::placeholder{color:var(--mid)}
-.findbar{display:flex;align-items:center;gap:8px;margin:8px 0 4px;padding:0 16px 0 8px}
-.pillbtn{display:flex;align-items:center;gap:6px;padding:0 4px;min-height:44px;font-weight:600;font-size:18px}
-.pillbtn.on{color:var(--blue)}
 .pick{flex:1}
 .srow{display:flex;align-items:center;gap:8px;width:100%;padding:0 12px 0 4px;text-align:left;height:60px}
 .srow .who{align-self:stretch}
 .srow.static{padding-left:12px}
 .srow.static .rk{width:28px;padding:0}
-.kcol{width:16px;display:grid;place-items:center;flex:none}
-.srowmain{flex:1;display:flex;align-items:center;gap:8px;text-align:left;height:60px}
-.srowmain .who{align-self:stretch}
-.srowmain .cv{display:flex;flex-direction:column;width:44px;font-size:13px;align-self:stretch;justify-content:center;border-bottom:1px solid var(--line)}
-.srowmain .cv small{font-size:9.5px;color:var(--mid);font-weight:700}
 .srow>.selc,.srow>.ibtn{align-self:stretch;height:auto;border-bottom:1px solid var(--line)}
-.mini{position:relative;margin:4px 16px 8px;border-radius:8px;overflow:hidden;background:#fff;color:var(--ink);min-height:120px;display:flex}
-.mini>div:first-child{padding:16px;flex:1;z-index:1}
-.mini h4{margin:6px 0 2px;font-size:22px;font-weight:700}
-.mini h4 em{font-style:normal;color:var(--blue);font-size:15px}
-.mini p{margin:0;color:var(--mid);font-size:13px;font-weight:600}
-.mrank{font-size:22px;font-weight:700;display:flex;align-items:baseline;gap:4px}.mrank small{font-size:11px;color:var(--mid)}
-.mini .cutout{position:absolute;right:-6px;bottom:0;height:118%;width:auto}
-.mini .sil-wrap{width:110px;height:120px;color:var(--mid);right:4px}
 .newlist{display:flex;flex-direction:column;padding:4px 0}
 .namefield{display:flex;align-items:center;gap:12px;margin:6px 16px;padding:8px 10px;background:var(--subtle);border-radius:8px}
 .namefield input{flex:1;border:0;background:none;font-size:18px;font-weight:600;outline:none;padding:8px 0}
@@ -282,14 +266,6 @@ button:disabled{opacity:.4;cursor:default}
 .quick{display:flex;gap:6px;padding:10px 16px;overflow-x:auto}
 .quick button{flex:none;padding:8px 12px;border-radius:20px;background:var(--subtle);font-weight:600;font-size:13px}
 .sharetext{margin:8px 16px;padding:12px 14px;background:var(--dark2);border-radius:8px;font:500 13px/1.5 "Avenir Next",Figtree,sans-serif;white-space:pre-wrap;max-height:180px;overflow:auto}
-.pollcard{margin:4px 16px 4px;border-radius:8px;overflow:hidden;background:var(--dark2);text-align:center;padding-top:12px}
-.vote{display:inline-block;background:#fff;color:var(--ink);font-weight:700;font-size:11px;padding:2px 6px;border-radius:4px;text-transform:uppercase}
-.pollcard h4{margin:6px 0 10px;font-size:18px;font-weight:600}
-.pollduo{display:grid;grid-template-columns:1fr 1fr;position:relative}
-.pollduo>div{background:var(--tc);height:170px;position:relative;overflow:hidden;padding-top:10px}
-.pollduo small{display:block;font-size:13px;font-weight:600}.pollduo b{font-size:22px;font-weight:700}
-.pollduo .cutout{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:110px;width:auto}
-.pollduo .sil-wrap{width:90px;height:100px;color:#ffffff55}
 .or{position:absolute;left:50%;top:24px;transform:translateX(-50%);width:28px;height:28px;border-radius:50%;background:#fff;color:var(--ink);font-weight:700;font-size:11px;display:grid;place-items:center;z-index:2;text-transform:uppercase}
 
 /* confirm + toast (Figma "Toast Ranking Update") */
@@ -312,7 +288,6 @@ button:disabled{opacity:.4;cursor:default}
 .pcnav b{font-size:18px;font-weight:600}
 .pcard>.scroll{background:var(--bg)}
 .pchead{display:flex;align-items:flex-start;gap:12px;padding:12px 0 0 16px;min-height:120px;background:var(--bg)}
-.pcrk{font-size:18px;font-weight:600;width:24px;text-align:center;padding-top:6px}
 .pcid{flex:1;padding-top:4px}
 .pcid h2{margin:0 0 4px;font-size:22px;line-height:29px;font-weight:600;display:flex;align-items:center;gap:6px}
 .pcid dl{display:grid;grid-template-columns:auto auto;gap:4px 16px;margin:10px 0 12px;width:max-content}
@@ -354,7 +329,6 @@ button:disabled{opacity:.4;cursor:default}
 .chero{position:relative;display:grid;grid-template-columns:1fr 1fr;width:100%;height:190px;overflow:hidden;background:var(--drawer)}
 .chero>div{background:var(--tc);position:relative;overflow:hidden}
 .chero .cutout{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:178px;width:auto}
-.chero .sil-wrap{width:120px;height:150px;color:#ffffff40}
 .chero .cempty{grid-column:1/3;display:grid;place-items:center;color:#fff;background:var(--drawer)}
 .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:var(--ink);border-radius:40px;padding:10px 18px 10px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 10px 30px #0006;white-space:nowrap}
 .play b{font-weight:700}.play small{color:var(--mid);font-weight:600}
@@ -369,11 +343,8 @@ button:disabled{opacity:.4;cursor:default}
 .panel.pghost.left{left:0}.panel.pghost.right{right:0}
 /* Kyle: a conveyor, not a swap. The leaving player and the next one move as one strip (same curve, exactly one
    panel apart), starting from wherever the drag left them: no gap, no overlap, no fade. */
-.out-down,.out-up,.in-top,.in-bottom,.in-settle{transition:none;animation-duration:var(--m-slow);animation-timing-function:var(--e-move);animation-fill-mode:both}
-.out-down{animation-name:outdown}.out-up{animation-name:outup}.in-top{animation-name:intop}.in-bottom{animation-name:inbottom}.in-settle{animation-name:settle}
+.in-top,.in-bottom,.in-settle{transition:none;animation-duration:var(--m-slow);animation-timing-function:var(--e-move);animation-fill-mode:both}.in-top{animation-name:intop}.in-bottom{animation-name:inbottom}.in-settle{animation-name:settle}
 @keyframes settle{from{transform:translateY(var(--from,0px))}to{transform:none}}
-@keyframes outdown{from{transform:translateY(var(--from,0px))}to{transform:translateY(100%)}}
-@keyframes outup{from{transform:translateY(var(--from,0px))}to{transform:translateY(-100%)}}
 @keyframes intop{from{transform:translateY(calc(var(--from,0px) - 100%))}to{transform:none}}
 @keyframes inbottom{from{transform:translateY(calc(var(--from,0px) + 100%))}to{transform:none}}
 .pname{padding:0 26px 0 8px;line-height:1;height:66px}
@@ -391,7 +362,6 @@ button:disabled{opacity:.4;cursor:default}
 .pvin span.lead em{background:#fff3}   /* Figma Compare: category leader sits on a white 20% tile */
 .panel.left .pvin span{padding-right:22px}.panel.right .pvin span{padding-left:22px}
 .panel .cutout{position:absolute;z-index:1;left:50%;bottom:22px;transform:translateX(-50%);height:min(30%,220px);width:auto;pointer-events:none}
-.panel .sil-wrap{width:70%;height:26%;color:#ffffff38}
 .pull{position:absolute;bottom:0;left:0;right:0;height:22px;background:color-mix(in srgb,var(--tc) 80%,#000)}
 .pull:after{content:"";position:absolute;left:50%;top:9px;transform:translateX(-50%);width:32px;height:4px;border-radius:4px;background:#ffffff80}
 .prov{position:absolute;bottom:30px;left:10px;font-size:11px;font-weight:700;background:#0006;padding:3px 7px;border-radius:6px}
@@ -421,10 +391,7 @@ button:disabled{opacity:.4;cursor:default}
 @keyframes swipe{0%{transform:translateY(40px);opacity:0}20%{opacity:1}70%{transform:translateY(-40px);opacity:1}100%{transform:translateY(-50px);opacity:0}}
 .dock{flex:none;display:flex;align-items:center;gap:16px;background:#fff;color:var(--ink);padding:12px 16px calc(12px + var(--sab));cursor:pointer;height:calc(57px + var(--sab))}
 .dock b{font-weight:600;font-size:16px}
-.dprog{flex:1;height:4px;background:var(--subtle);border-radius:4px;overflow:hidden}
-.dprog i{display:block;height:100%;background:var(--green);transition:width var(--m-base) var(--e-move)}
 .dock small{font-weight:600;font-variant-numeric:tabular-nums;color:var(--mid);font-size:12px}
-.dopen{width:26px;height:26px;border-radius:50%;background:var(--black);color:#fff;display:grid;place-items:center}
 
 /* results */
 .results{position:absolute;inset:0;background:var(--dark);color:#fff;display:flex;flex-direction:column;padding-top:calc(var(--sat) + 10px);text-align:center}
@@ -453,12 +420,8 @@ button:disabled{opacity:.4;cursor:default}
 .hint.left{text-align:left;margin:0 16px}
 .restore{margin:6px 16px;min-height:160px;border-radius:8px;border:1px solid var(--line);background:var(--subtle);padding:12px;font:13px/1.4 ui-monospace,monospace;color:var(--ink);resize:vertical}
 .experts{padding:14px 16px;display:grid;gap:10px}
-.xrow{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:8px;background:var(--subtle);font-weight:600}
-.xrow small{display:block;font-size:12px;color:var(--mid);font-weight:600}
-.xrow b{font-size:28px;font-weight:700}
 .verdict{margin:4px 0;font-weight:600;font-size:16px;text-align:center}
 .verdict.hi{color:var(--green)}.verdict.lo{color:var(--red)}
-.srclink{text-align:center;color:var(--blue);font-weight:600}
 .ovl{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 
 /* condensed name column while stats are scrolled: photo tucks behind the rank, scroll-linked */
@@ -482,11 +445,6 @@ button:disabled{opacity:.4;cursor:default}
 .pullready .pullhint .ph2{display:inline;color:var(--blue)}
 .rtable{position:relative;z-index:1;background:var(--bg)}
 
-.tfn{display:none;flex-direction:column;align-items:flex-end;line-height:14px}
-.tfn small{font-size:10px;color:var(--mid2);letter-spacing:.04em}
-.rtable:not(.sx) .tapfor .tfw{display:none}
-.rtable:not(.sx) .tapfor .tfn{display:flex}
-
 /* simulated iPhone 18 Pro status bar + Dynamic Island + home indicator (framed desktop view only) */
 .sbar,.homeind{display:none}
 @media (min-width:600px) and (min-height:700px){
@@ -503,9 +461,6 @@ button:disabled{opacity:.4;cursor:default}
 .ownwrap{display:grid;place-items:end center}
 .ownwrap img.own{width:min(78%,260px);aspect-ratio:1;object-fit:cover;border-radius:50% 50% 0 0;box-shadow:0 0 0 4px #ffffff30}
 .pcphoto{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px}
-.addphoto{position:relative;font-size:12px;font-weight:600;color:var(--blue);padding:6px 10px;border-radius:14px;background:var(--subtle);cursor:pointer;overflow:hidden}
-.addphoto input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
-.rmphoto{font-size:11px;color:var(--mid);font-weight:600}
 
 /* motion tokens (defaults; js/motion.js writes the tuned values on :root) */
 :root{--m-fast:160ms;--m-base:300ms;--m-slow:460ms;--e-enter:cubic-bezier(.2,.8,.2,1);--e-exit:cubic-bezier(.4,0,1,1);--e-move:cubic-bezier(.65,0,.35,1)}
@@ -591,11 +546,6 @@ button:disabled{opacity:.4;cursor:default}
 .swdel .swact{position:absolute;top:0;bottom:0;right:0;width:max(96px,calc(-1 * var(--sx)));background:var(--red);color:#fff;font-weight:700;font-size:15px;text-transform:uppercase;letter-spacing:.04em}
 .swdel .swfront{position:relative;background:var(--card,var(--bg));transform:translateX(var(--sx));transition:transform var(--m-base) var(--e-move)}
 .swdel.drag .swfront{transition:none}
-.startlists{overflow:hidden}
-.startlists.m-in{animation:fadeup var(--m-base) var(--e-enter) both}
-.startlists.m-out{animation:fadedown var(--m-base) var(--e-exit) both}
-@keyframes fadeup{from{transform:translateY(100vh)}to{transform:none}}
-@keyframes fadedown{from{transform:none}to{transform:translateY(100vh)}}
 /* Kyle: the rank number condenses along with the name column. */
 .rtable .rmain>.lp .rk{width:calc(52px - 18px * var(--tp,0));padding-left:calc(12px - 8px * var(--tp,0));margin-right:calc(6px - 4px * var(--tp,0));font-size:calc(16px - 3px * var(--tp,0))}
 
@@ -616,7 +566,7 @@ button:disabled{opacity:.4;cursor:default}
 .lrow>.cnt{white-space:nowrap;flex:none}
 .lrow b{flex:1 1 auto}
 .primary,.ghost{white-space:nowrap}
-.lrow:active,.xrow:active{background:var(--subtle)}
+.lrow:active{background:var(--subtle)}
 .primary:active{background:var(--blue2)}
 .ghost:active{filter:brightness(.93)}
 .seg button:not(.on):active{background:#0000000d}
@@ -680,7 +630,6 @@ button:disabled{opacity:.4;cursor:default}
 .atinfo dd{margin:0;font-size:14px;font-weight:600}
 .atph{position:relative;width:132px;flex:none;align-self:stretch}
 .atph .cutout{position:absolute;right:-4px;bottom:0;height:128px;width:auto}
-.atph .sil-wrap{width:120px;height:120px;color:var(--mid)}
 .atdots{position:absolute;left:0;right:0;bottom:6px;display:flex;justify-content:center;gap:6px;z-index:3}
 .atdots i{width:6px;height:6px;border-radius:50%;background:#D7DCDE;transition:background-color var(--m-fast) var(--e-move)}
 .atdots i.on{background:var(--ink)}
@@ -699,13 +648,8 @@ button:disabled{opacity:.4;cursor:default}
 .atrk{grid-template-rows:auto auto auto auto}
 .atinfo h4{text-wrap:balance}
 /* Kyle (Dec 19): "Add a list" always sits just above the tab bar; a long list scrolls under it behind a white fade. */
-.listfoot{position:absolute;left:0;right:0;bottom:0;z-index:5;padding:28px 0 6px;background:linear-gradient(color-mix(in srgb,var(--bg) 0%,transparent),var(--bg) 26px);pointer-events:none}
-.listfoot .lrow{pointer-events:auto;background:none}
-.listfoot .lrow b{border-bottom:0}
 .scroll.body.hasfoot{padding-bottom:96px}
-.startlists.listfoot.m-in{animation:footin var(--m-base) var(--e-enter) both}
-.startlists.listfoot.m-out{animation:footout var(--m-base) var(--e-exit) both}
-@keyframes footin{from{transform:translateY(100%)}}@keyframes footout{to{transform:translateY(100%)}}
+@keyframes footin{from{transform:translateY(100%)}}
 .tabbar a{gap:2px;padding-top:6px}
 /* Compare: press and hold a player, throw it into the trash circle to remove it (Kyle). Slides up in, down out. */
 .trashdrop{position:absolute;left:50%;bottom:28px;width:72px;height:72px;margin-left:-36px;border-radius:50%;background:var(--dark2);color:#fff;display:grid;place-items:center;z-index:20;box-shadow:0 8px 24px #0004;transition:transform var(--m-fast) var(--e-move),background-color var(--m-fast) var(--e-move)}
@@ -721,8 +665,6 @@ button:disabled{opacity:.4;cursor:default}
 .cv.lead em{display:inline-flex;align-items:center;justify-content:center;gap:2px;font-style:normal;background:var(--gold);color:#03102E;border-radius:6px;padding:3px 5px;min-width:40px;box-sizing:border-box;position:relative}
 /* Leader toggle in the Rankings header: a filled gold star while the highlight is on. */
 /* Same sparkle button as Compare, on a light header: grey when off, gold with dark icon when on. */
-.dbtn.hlbtn{background:var(--soft);color:var(--muted);backdrop-filter:none;align-self:center;margin-right:4px}
-.dbtn.hlbtn.on{background:var(--gold);color:#03102E}
 .ranksbar b{font-size:18px;line-height:22px;font-weight:600}.ranksbar small{font-size:11px}.ranksbar{height:64px}
 /* Kyle (Dec 19): season and splits are two separate dropdowns with space between */
 .sdrop{background:none;gap:10px;margin:12px 16px 4px;height:auto}
@@ -784,9 +726,6 @@ button:disabled{opacity:.4;cursor:default}
 /* Create new list (Kyle): bigger avatar icons, Circle / Icon only choice, tidy suggested rows */
 .avatars button .ic{width:30px;height:30px}
 .nfbadge{width:40px;height:40px;display:grid;place-items:center;flex:none}
-.seg.bgseg{margin:10px 16px 16px}
-.seg.bgseg button{min-height:40px;gap:8px}
-.seg.bgseg button.on .lbadge:not(.plain){background:#fff;color:var(--blue)}
 .newlist>.primary.wide{margin-top:4px}
 .newlist .sect+.sugg{margin-top:2px}
 .newlist .sugg .lrow.tpl{padding-left:16px;min-height:56px}
@@ -803,8 +742,6 @@ button:disabled{opacity:.4;cursor:default}
 .pcnav.grabonly .pcgrab{top:8px;border:0;padding:0;cursor:pointer}
 .pcnav.grabonly .pcgrab::before{content:"";position:absolute;inset:-12px -40px}
 .pchead{padding-top:4px}
-.pcphoto .pcshare{position:absolute;top:0;right:0;z-index:2;width:44px;height:44px;margin:-6px -4px 0 0;display:grid;place-items:center;border-radius:50%;background:none;color:var(--ink)}
-.pcphoto .pcshare:active .ic{transform:scale(.88)}
 /* Player card image (Kyle, Figma treatment): big cut-out bleeding off the right and sitting on the ranks bar; double tap to add a photo */
 .pchead{position:relative;gap:12px;padding-right:0;min-height:150px}
 .pcphoto{align-self:flex-end;margin:0 -8px 0 auto;gap:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -812,7 +749,6 @@ button:disabled{opacity:.4;cursor:default}
 .pcphoto .thumb img{height:100%;bottom:0}
 .pcphoto .thumb img.own{object-fit:cover;object-position:50% 20%}
 .pcphoto .pcfile{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.pcphoto .pcshare{margin:-2px 4px 0 0}
 /* Player card image fits the header exactly (Kyle): fills its height, shoulders flush with the right edge and the ranks bar */
 .pcphoto{align-self:stretch;flex:none;width:168px;margin:0;position:relative}
 .pcphoto .thumb{position:absolute;top:6px;right:0;bottom:0;left:0;width:auto;height:auto;overflow:hidden}
@@ -820,25 +756,15 @@ button:disabled{opacity:.4;cursor:default}
 .pcphoto .thumb img.own{object-fit:cover;object-position:50% 20%}
 .pchead{gap:8px}
 .pcphoto{width:156px}
-.pcphoto .pcshare{top:2px;right:6px;margin:0;width:36px;height:36px;background:#fffd;box-shadow:0 1px 4px #15223D33}
 /* Kyle: bigger player image, no seam line under it */
 .pchead{min-height:178px}
 .pcphoto{width:172px}
 .pcphoto .thumb{top:0;bottom:-1px}
 .pcphoto .thumb img:not(.own){bottom:0}
 /* Filter: Position is a dropdown; its pills slide open below it (Kyle) */
-button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:600}
-.frow.fdrop>.ic{transition:transform var(--m-base) var(--e-move)}
-.frow.fdrop.open>.ic{transform:rotate(180deg)}
-.fposwrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--m-base) var(--e-move)}
-.fposwrap.open{grid-template-rows:1fr}
-.fposwrap>.fpos{overflow:hidden;min-height:0}
-.fposwrap:not(.open)>.fpos{padding-top:0;padding-bottom:0}
-.fposwrap{margin-top:-16px;transition:grid-template-rows var(--m-base) var(--e-move),margin-top var(--m-base) var(--e-move)}.fposwrap.open{margin-top:-4px}
 
 /* Keepers list: one titled section per league team (like tiers) */
 .tier.kthead small{font-size:13px;font-weight:600;color:var(--mid);flex:none}
-.fposwrap{align-self:start}
 /* Add players: a compact iOS-style search bar (Kyle: "more like a search bar, not so tall") */
 .sheet .search{margin:6px 16px 8px;min-height:38px;height:38px;padding:0 6px 0 6px;gap:4px;border-radius:10px}
 .sheet .search>.ic{width:22px;height:22px;color:var(--mid);flex:none}
@@ -846,14 +772,11 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .sheet .search .ibtn.sm{min-width:32px;min-height:32px;width:32px;height:32px}
 .sheet .search{flex:none}
 /* Kyle: position pills rise in from the bottom as the dropdown opens, and sink back as it closes (no fades) */
-.fposwrap .fp{transition:transform var(--m-base) var(--e-enter);transition-delay:calc(var(--i,0) * 18ms)}
-.fposwrap:not(.open) .fp{transform:translateY(160%);transition-timing-function:var(--e-exit);transition-delay:0ms}
 .sect.sub{color:var(--mid);margin-top:8px}
 .mlab .chips+.hint{margin-top:10px}
 /* Player card header balance (Kyle): image fills the header height (head near the top), text sits lower, names on one line */
 .pchead{position:relative;min-height:196px;padding:22px 0 18px 16px}
 .pcid{position:relative;z-index:1;padding-top:0;padding-right:130px;min-width:0}
-.pcrk{padding-top:2px}
 .pcphoto{position:absolute;top:10px;right:0;bottom:0;width:200px;margin:0}
 .pcphoto .thumb{top:0;bottom:-1px}
 .pcid h2.fitting{white-space:nowrap;overflow:hidden}
@@ -864,35 +787,13 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .colhead button.cv.on{color:var(--ink);font-weight:700;background:#D7DCDE;border-radius:6px;height:26px;align-self:center}
 .colhead button.cv.on:after{content:none}
 /* Player card from a ranking or list (Kyle, Dec 19): the players above and below peek out; tap one to move to them */
-.pushed.card>.pcard.pk-up{top:calc(var(--sat) + 86px)}
 .pushed.card>.pcard.pk-down{bottom:calc(var(--sab) + 82px);border-radius:14px}
 .pushed.card>.pcard.pk-down .abar{padding-bottom:8px}
-.pcpeek{position:absolute;left:0;right:0;z-index:2;display:flex;align-items:center;gap:12px;padding:0 0 0 16px;background:var(--bg);color:var(--ink);border:0;text-align:left;overflow:hidden;box-shadow:0 2px 14px #0003}
-.pcpeek.up{top:calc(var(--sat) + 4px);height:72px;border-radius:14px;animation:peekdown var(--m-slow) var(--e-enter) both}
-.pcpeek.down{bottom:0;height:calc(var(--sab) + 72px);padding-bottom:var(--sab);border-radius:14px 14px 0 0;animation:cardup var(--m-slow) var(--e-enter) both}
-.pushed.card.leaving>.pcpeek.up{animation:peekup var(--m-base) var(--e-exit) both}
-.pushed.card.leaving>.pcpeek.down{animation:carddown var(--m-base) var(--e-exit) both}
 @keyframes peekdown{from{transform:translateY(calc(-100% - var(--sat) - 8px))}}@keyframes peekup{to{transform:translateY(calc(-100% - var(--sat) - 8px))}}
-.pcpeek .pcrk{padding:0}
-.pcpeek .who{flex:1;min-width:0;display:flex;flex-direction:column}
-.pcpeek .who b{font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pcpeek .thumb{align-self:flex-end;border:0;background:none;margin-right:12px}
-.pcpeek.down .thumb{align-self:flex-start;margin-top:6px}
-.pcpeek:active{background:var(--subtle)}
-.scroll.body.sw-down{animation:swdown var(--m-base) var(--e-enter) both}
-.scroll.body.sw-up{animation:swup var(--m-base) var(--e-enter) both}
-@keyframes swdown{from{transform:translateY(48px)}}@keyframes swup{from{transform:translateY(-48px)}}
-.pcpeek .who{border:0;align-self:stretch;justify-content:center}.pcpeek.down .who{justify-content:flex-start;padding-top:12px}.pcpeek.up .who{padding-top:0}
+@keyframes swdown{from{transform:translateY(48px)}}
 /* Kyle (Dec 19): top peek comes in from above the top edge, like the bottom one comes up from below */
-.pushed.card>.pcard.pk-up{top:calc(var(--sat) + 70px)}
-.pcpeek.up{top:0;height:calc(var(--sat) + 72px);padding-top:var(--sat);border-radius:0 0 14px 14px}
-.pcpeek.up .who{justify-content:flex-end;padding-bottom:10px}
-.pcpeek.up .pcrk{align-self:flex-end;padding-bottom:18px}
-.pcpeek.up .thumb{align-self:flex-end;margin-bottom:0}
 /* Expand = single player view: peeks slide away, the card grows to full height (and back) */
 .pushed.card>.pcard{transition:top var(--m-base) var(--e-move),bottom var(--m-base) var(--e-move),border-radius var(--m-base) var(--e-move)}
-.pushed.card>.pcpeek.up.hid{animation:peekup var(--m-base) var(--e-exit) both}
-.pushed.card>.pcpeek.down.hid{animation:carddown var(--m-base) var(--e-exit) both}
 .pcexp{position:absolute;top:8px;right:10px;z-index:3;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:var(--subtle)}
 .pcexp:active{background:#D7DCDE}
 /* Column header lines up with the rows: menu over the rank number, label over the name */
@@ -905,24 +806,9 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 /* Add players: style-match hint */
 .likehint{display:block;font-size:12px;font-weight:600;color:var(--blue);margin-top:1px}
 /* Find with Stats on (Kyle, Dec 19): like the ranking lists, a grey header bar names the columns; cells are plain values */
-.findlist .srow>.selc,.findlist .srow>.ibtn{width:44px;min-width:44px}
-.findlist.stats .srow .cv{font-size:14px;font-weight:600;align-items:center;text-align:center;font-variant-numeric:tabular-nums}
-.srow.fhead{position:sticky;top:0;z-index:3;height:24px;margin-top:12px;background:var(--subtle);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mid)}
-.srow.fhead+.srow.fhead,.srow.fhead:first-child{margin-top:0}
-.srow.fhead .srowmain{height:24px;cursor:default}
-.srow.fhead .who{display:flex;align-items:center;padding-left:68px;color:var(--ink);font-weight:700;letter-spacing:.1em;white-space:nowrap}
-.srow.fhead .cv{border:0;font-size:11px;font-weight:600;line-height:24px}
-.srow.fhead .trail{width:44px;flex:none}
-.findlist.stats .srowmain>.thumb{display:none}
-.findlist.stats .srowmain>.who{padding-left:4px}
-.srow.fhead .srowmain>.who{flex:1;min-width:0;justify-content:flex-start;padding-left:4px;overflow:hidden;text-overflow:ellipsis;border:0}
-.srow.fhead .srowmain>.who{display:block;line-height:24px;text-align:left;align-self:stretch}
 /* Filter sheet = Figma 1363:85246 (Kyle, Dec 19): 48px rows 12px apart, smaller chevrons; flex column so the
    closed Position drawer takes no space (a grid track can't shrink below 0, which left a double gap) */
 .frows{display:flex;flex-direction:column;gap:12px}
-.frows>.frow{flex:none}
-.fposwrap{margin-top:-12px}.fposwrap.open{margin-top:-4px}
-.frow>.ic{width:18px;height:18px}
 .fval{font-size:13px}
 
 /* Rankings Photo view (Kyle, Dec 19): headshot rows with one stat column, like a league leaders board */
@@ -936,7 +822,6 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .onehead .cv{width:64px;padding:0;overflow:visible;white-space:nowrap;letter-spacing:0}
 .one{flex-direction:column;gap:1px}
 .one small{font-size:10px;font-weight:600;color:var(--mid);line-height:1}
-.dbtn.viewbtn.on{background:var(--blue);color:#fff}
 /* Filter blocks (Figma Open=True variants, Kyle Dec 19): tap a row to open it in place; one open at a time */
 .ftop{display:flex;justify-content:flex-end;padding:4px 16px 0;min-height:32px}
 .ftop .clearall{transition:color var(--m-fast) var(--e-move)}
@@ -1012,8 +897,6 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .colhead .lp>span:not(.onehead){margin-left:2px}
 /* Expand (Kyle): the card grows smoothly in place; peeks slide out at the same pace */
 .pushed.card>.pcard{transition:top var(--m-slow) var(--e-move),bottom var(--m-slow) var(--e-move),border-radius var(--m-slow) var(--e-move)}
-.pushed.card>.pcpeek.up.hid{animation:peekup var(--m-slow) var(--e-move) both}
-.pushed.card>.pcpeek.down.hid{animation:carddown var(--m-slow) var(--e-move) both}
 
 /* Kyle: photo rows: no gap right of the headshot; the divider runs into the image */
 .prow.photo .thumb{margin-right:0}
@@ -1058,7 +941,6 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .sgrid{padding:4px 12px 0;column-gap:0}
 .sgrid div{align-items:center;text-align:center}
 /* Kyle (Dec 19): tapping a peek grows that card into the full card in place */
-.pcpeek.growing{z-index:5;transition:top var(--m-base) var(--e-move),height var(--m-base) var(--e-move),border-radius var(--m-base) var(--e-move);border-radius:14px}
 /* Kyle (Dec 19): floating tab bar with rounded ends; screens keep their content clear of it */
 .app{--tabgap:max(10px,calc(var(--sab) - 14px));--tabspace:calc(64px + var(--tabgap) + 10px)}
 .tabbar{position:absolute;left:12px;right:12px;bottom:var(--tabgap);height:64px;padding:0 4px;border-radius:24px;box-shadow:0 8px 24px #15223D40,0 2px 6px #15223D26;align-items:center}
@@ -1094,7 +976,7 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 /* Tier names sheet (Kyle, Dec 19) */
 .tsys{padding:4px 16px 16px;display:flex;flex-direction:column;gap:8px}
 .tsopt{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line2,#D7DCDE);border-radius:12px;text-align:left;color:var(--ink);background:var(--card,#fff)}
-.tsopt.on{border-color:var(--blue,#2172D1);box-shadow:0 0 0 1px var(--blue,#2172D1) inset;color:var(--blue,#2172D1)}
+.tsopt.on{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset;color:var(--blue)}
 .tsopt>span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .tsopt b{font-size:16px}
 .tsopt small{font-size:13px;color:var(--mid);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1112,7 +994,7 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .app.night .switch.on{background:#EBEEEF}
 /* dialogs and docks go dark */
 .app.night .confirm{background:#15223D;color:#fff;box-shadow:0 20px 50px #000a}
-.app.night .cbtn:not(.danger){background:#ffffff14;color:#4F94E3}
+.app.night .cbtn:not(.danger){background:#ffffff14;color:var(--sport-light)}
 .app.night .dock{background:#15223D;color:#fff}
 /* Add to list sheet: dark deck */
 
@@ -1126,7 +1008,7 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .app.night .atdots i{background:#ffffff30}
 .app.night .atgrab{background:#ffffff40}
 /* blue text and links lift to light blue on navy */
-.app.night :is(.ibtn.on,.secname,.lrow.addlist b,.dim+.blue,.addrow,.addrow .ic,.pillbtn.on,.srclink,.pullready .pullhint .ic,.pullready .pullhint .ph2,.addphoto,.colhead button.cv.on,.ktadd .tbtn:not(:disabled),.rmode,.rmode .ic,.likehint){color:#4F94E3}
+.app.night :is(.ibtn.on,.secname,.lrow.addlist b,.dim+.blue,.addrow,.addrow .ic,.pillbtn.on,.srclink,.pullready .pullhint .ic,.pullready .pullhint .ph2,.addphoto,.colhead button.cv.on,.ktadd .tbtn:not(:disabled),.rmode,.rmode .ic,.likehint){color:var(--sport-light)}
 /* navy sheets get a hairline so their edge shows on the navy page */
 .app.night .sheet.dark{box-shadow:0 -1px 0 #ffffff1f,0 -12px 40px #0008}
 
@@ -1151,19 +1033,12 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .lrowdrag .lrow .ibtn{margin-left:8px}
 /* Find (Kyle, Dec 20): overall rank sits in the left column, keeper lock moves beside the name;
    one clean divider per row instead of a segment under each column */
-.findlist .kcol.frk{width:30px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--ink);text-align:center}
-.findlist .srow{position:relative}
-.findlist .srow .who,.findlist .srowmain .cv,.findlist .srow>.selc,.findlist .srow>.ibtn{border-bottom:0}
-.findlist .srow:not(.fhead)::after{content:"";position:absolute;left:110px;right:0;bottom:0;height:1px;background:var(--line);pointer-events:none}
-.findlist.stats .srow:not(.fhead)::after{left:42px}
-.findlist .srow:not(.fhead):has(+ .srow.fhead)::after,.findlist .srow:not(.fhead):has(+ h3)::after{display:none}
 /* night: row dividers show (Kyle, Dec 20) */
 .app.night{--line:#24324F}
 /* floating tab bar: "Lists", a little more room above and below the labels (Kyle, Dec 20) */
 .tabbar{height:64px}
 .tabbar a{padding:8px 4px 6px;gap:3px}
 .app{--tabspace:calc(64px + var(--tabgap) + 8px)}
-.findlist .srow.fhead .who{letter-spacing:.05em;text-overflow:clip}
 /* night: "Double tap" cue in translucent white so it takes on the midnight (Kyle, Dec 20) */
 .app.night .tapfor{color:#ffffff73}.app.night .tapfor .ic{color:#ffffff59}
 
@@ -1183,17 +1058,8 @@ button.frow.fdrop{width:100%;text-align:left;border:0;font:inherit;font-weight:6
 .pchead{gap:0}
 
 /* ---- ADP + player news (news/ADP thread, Dec 20). Sources live in js/sources/. ---- */
-.frow>span:first-child{display:flex;flex-direction:column;line-height:1.15}
-.frow .fsub{font-size:11px;font-weight:600;color:var(--mid2);opacity:.8}
-.adprow{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;align-items:center;column-gap:8px;width:100%;padding:9px 12px 9px 16px;border-bottom:1px solid var(--line);text-align:left;background:var(--bg)}
-.adprow .adpl{display:flex;align-items:center;gap:8px;grid-column:1}
-.adprow .adpl b{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-.adprow>small{grid-column:1;grid-row:2;font-size:12px;font-weight:600;color:var(--mid)}
-.adprow>.ic{grid-column:2;grid-row:1/3}
-.adprow:active{background:var(--subtle)}
 .smp{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#7a5800;background:#FABD1B40;border-radius:4px;padding:2px 5px}
 .app.night .smp{color:var(--gold)}
-button.xrow{width:100%;text-align:left;color:inherit}
 .cv.adpv{font-variant-numeric:tabular-nums}
 .cv.adpv.up{color:var(--green)}.cv.adpv.dn{color:var(--red)}
 .news{padding:12px 16px 0;display:grid;gap:10px}
@@ -1359,33 +1225,12 @@ button.xrow{width:100%;text-align:left;color:inherit}
 .ranksbar .rbadp small{gap:1px}
 .ranksbar .rbadp small .ic{width:18px;height:18px;flex:none}
 /* Experts tab: expert panel (Dec 20) */
-.xsect{margin:8px 0 -2px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
-a.xrow{color:inherit;text-decoration:none}
 .xsum{display:grid;grid-template-columns:repeat(4,1fr);background:var(--drawer);color:#fff;border-radius:8px;padding:10px 4px}
 .xsum div{display:flex;flex-direction:column;align-items:center;gap:2px}
 .xsum b{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}.xsum small{font-size:11px;font-weight:600;color:var(--mid2)}
-.xrange{position:relative;height:58px;margin:4px 14px 0}
-.xrange>i{position:absolute;top:18px;transform:translateX(-50%)}
-.xrange .xband{transform:none;height:6px;top:20px;border-radius:3px;background:var(--line)}
-.xrange .xdot{width:10px;height:10px;top:18px;border-radius:50%;background:var(--mid2);border:2px solid var(--bg)}
-.xrange .xcons{width:4px;height:22px;top:12px;border-radius:2px;background:var(--gold)}
-.xrange .xme{width:14px;height:14px;top:16px;border-radius:50%;background:var(--blue);border:2px solid var(--bg)}
-.xrange .xme em{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:700;color:var(--blue)}
-.xends{position:absolute;left:0;right:0;top:38px;display:flex;justify-content:space-between;font-size:11px;color:var(--mid);font-weight:600}
-.xlist{border-radius:10px;overflow:hidden;background:var(--subtle)}
-.xer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
-.xer:last-child{border-bottom:0}
-.xer span{display:flex;flex-direction:column}.xer span b{font-size:15px}.xer small{font-size:12px;color:var(--mid);font-weight:600}
-.xer>b{font-size:18px;font-variant-numeric:tabular-nums}.xer>b.best{color:var(--green)}.xer>b.worst{color:var(--red)}
 /* Experts tab, condensed (Kyle, Dec 20) */
 .xsum{grid-template-columns:repeat(4,1fr)}
 .xsum .xyou b{color:#7DB6FF}
-.xrange{height:44px;margin:0 10px}
-.xrange .xme{width:14px;height:14px;top:16px;background:#2172D1}
-.xends{top:34px;align-items:baseline}
-.xends .xv{font-weight:700;color:var(--ink)}.xends .xv.hi{color:var(--green)}.xends .xv.lo{color:var(--red)}
-.xer.pub{color:inherit;text-decoration:none}
-.xtag{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--blue);border:1px solid currentColor;border-radius:4px;padding:1px 4px;margin-left:4px;vertical-align:2px}
 .xnote{margin:0;font-size:12px;line-height:1.45;color:var(--mid)}
 .xnote .smp{margin-right:4px}
 /* Kyle (Dec 20): tab bar back to full width, edge to edge and flush with the bottom (no float, no radius, no shadow).
@@ -1499,11 +1344,7 @@ a.xrow{color:inherit;text-decoration:none}
 .pullhint.ball .pbroll{position:absolute;left:50%;top:0;width:26px;height:26px;margin-left:-13px;
   transform:translateY(calc(var(--pullv,0) * 1px - 38px)) rotate(calc(var(--pullv,0) * 4deg))}
 .pullhint.ball .pbspin{display:block;filter:drop-shadow(0 1px 2px #03102E40)}
-.pullspin .pullhint.ball .pbspin{animation:pbspin var(--pbspin,.45s) linear infinite}
-.pulllaunch .pullhint.ball .pbroll{animation:pblaunch var(--pbfly,.32s) cubic-bezier(.55,0,.9,.4) forwards}
-.pulllaunch .pullhint.ball .pbspin{animation:pbspin calc(var(--pbspin,.45s) * .6) linear infinite}
 @keyframes pbspin{to{transform:rotate(360deg)}}
-@keyframes pblaunch{from{transform:translateY(var(--pbfrom,54px))}to{transform:translateY(-60px)}}
 .pullback .pullhint.ball .pbbg{transition:height var(--m-base) var(--e-enter)}
 .pullback .pullhint.ball .pbroll{transition:transform var(--m-base) var(--e-enter)}
 .pullhint.ball{z-index:0}   /* Kyle (Dec 21): the list (z 1, solid bg) always sits over the blue, so it can never overlap the rows */
@@ -1521,7 +1362,6 @@ a.xrow{color:inherit;text-decoration:none}
 /* Kyle (Dec 21): ball is driven frame by frame in JS (centred in the blue gap); CSS keeps only its size and lane */
 .pullhint.ball .pbroll{width:34px;height:34px;margin-left:-17px;transform:translate3d(0,-60px,0);will-change:transform}
 .pullhint.ball .pbspin{will-change:transform}
-.pullspin .pullhint.ball .pbspin,.pulllaunch .pullhint.ball .pbspin,.pulllaunch .pullhint.ball .pbroll{animation:none}
 .pullback .pullhint.ball .pbroll{transition:none}
 .pullback .pullhint.ball .pbbg{transition:none}   /* height follows the list frame by frame (usePullDown follow) */
 
@@ -1589,18 +1429,6 @@ a.xrow{color:inherit;text-decoration:none}
 /* Kyle (Dec 21): Team colours screen (Profile) */
 .tcentry{margin-bottom:8px}
 .tclist{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-bottom:24px}
-.tcrow{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:12px;padding:8px 12px 8px 8px}
-.app:not(.night) .tcrow{background:var(--subtle)}
-.tcprev{flex:none;width:56px;height:56px;border-radius:10px;background:var(--tc);display:grid;place-items:center;color:#fff;transition:background-color var(--m-base) var(--e-move)}
-.tcprev b{font-size:15px;font-weight:800;letter-spacing:.02em}
-.tcwho{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.tcwho b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tcwho small{font-size:13px;color:var(--mid2)}
-.tcopts{flex:none;display:flex;gap:8px}
-.tcsw{position:relative;width:34px;height:34px;border-radius:50%;background:var(--sw);border:0;box-shadow:inset 0 0 0 1px #ffffff26;transition:transform var(--m-fast) var(--e-move),box-shadow var(--m-fast) var(--e-move)}
-.tcsw.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue)}
-.app.night .tcsw.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px #4F94E3}
-.tcsw:active{transform:scale(.9)}
 .tcmine{position:absolute;top:-2px;right:-2px;width:10px;height:10px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px var(--card)}
 .app:not(.night) .tcmine{box-shadow:0 0 0 2px var(--subtle)}
 .tclist{margin:12px 16px 0}
@@ -1613,10 +1441,9 @@ a.xrow{color:inherit;text-decoration:none}
 .tcgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tctile{position:relative;height:116px;border:0;padding:0;border-radius:12px;overflow:hidden;background:var(--tc);transition:transform var(--m-fast) var(--e-move),box-shadow var(--m-fast) var(--e-move)}
 .tctile .cutout{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:96px;width:auto;pointer-events:none}
-.tctile .sil-wrap{height:90px;width:72px;color:#ffffff40}
 .tctile .tcname{position:absolute;left:6px;top:6px;font-size:11px;font-weight:700;color:#fff;background:#00061399;padding:2px 7px;border-radius:10px;white-space:nowrap;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis}
 .tctile.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--blue)}
-.app.night .tctile.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #4F94E3}
+.app.night .tctile.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--sport-light)}
 .tctile:active{transform:scale(.96)}
 .tctile .tcmine{top:7px;right:7px;box-shadow:0 0 0 2px #00061366}
 .app:not(.night) .tctile .tcmine{box-shadow:0 0 0 2px #00061366}
@@ -1763,12 +1590,6 @@ html:has(.app.night.board),html:has(.app.night.board) body{background:#14432E}
 .swdel .swfront{background:var(--bg)}
 
 /* Kyle (Dec 21): Find header = one real search field; the stat line row is the only filter entry; chips + Edit/Clear inside the 16px margins */
-.findbar{padding:0 16px;margin:2px 0 6px}
-.findbar .search{background:var(--subtle);border-radius:12px;min-height:44px;padding:0 4px 0 12px;gap:8px}
-.findbar .search>.ic{width:22px;height:22px;color:var(--mid);flex:none}
-.findbar .search input{font-size:17px;font-weight:500;padding:0;height:44px}
-.findbar .search input::placeholder{color:var(--mid)}
-.findbar .search .ibtn.sm{min-width:36px;min-height:36px;width:36px;height:36px}
 .slbar.on{padding:6px 16px 8px;gap:4px}
 .slbar.on .sltags{flex-wrap:nowrap;overflow-x:auto;min-width:0;scrollbar-width:none}
 .slbar.on .sltags::-webkit-scrollbar{display:none}
@@ -1782,9 +1603,6 @@ html:has(.app.night.board),html:has(.app.night.board) body{background:#14432E}
 .chero .cdots i{width:7px;height:7px;border-radius:50%;background:#ffffff59;transition:background var(--m-fast) var(--e-move)}
 .chero .cdots i.on{background:#fff}
 /* Find: tap a column name to pick stats; ring in the header selects the whole block (Kyle, Dec 21) */
-.srow.fhead .cv.fcol{background:none;border:0;padding:0;color:inherit;font:inherit;justify-content:center;text-align:center;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
-.srow.fhead .selall{width:44px;flex:none;height:24px;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--mid)}
-.srow.fhead .selall[aria-pressed="true"]{color:var(--blue)}
 .fcseg{margin:4px 16px 8px}
 .onestat .och .ocn{font-style:normal;font-size:11px;font-weight:700;margin-right:6px;display:inline-grid;place-items:center;width:16px;height:16px;border-radius:8px;background:#fff;color:var(--blue)}
 .fcreset{margin:12px 16px 0}
@@ -1793,7 +1611,7 @@ html:has(.app.night.board),html:has(.app.night.board) body{background:#14432E}
 .findt .colhead{margin-top:4px}
 .findt .colhead .lp>span{color:var(--ink);font-weight:700;letter-spacing:.06em}
 .findt .colhead .fsall{margin-left:auto;padding:0 16px 0 8px;font-size:13px;color:var(--blue);text-transform:none;letter-spacing:0}
-.app.night .findt .colhead .fsall{color:#4F94E3}
+.app.night .findt .colhead .fsall{color:var(--sport-light)}
 .findt .prow .selc{display:grid;place-items:center;width:44px;margin-left:auto;color:var(--blue)}
 .findt .frclear{display:flex;justify-content:flex-end;padding:0 16px}
 .selbar.fsel{display:flex;gap:12px}
@@ -1919,7 +1737,7 @@ html,body{overscroll-behavior:none}
    so a white body showed as a white glow over dark full-screen views. The body takes the colour of whatever sits on top. */
 @media (max-width:500px){
   html:has(.duel),html:has(.duel) body{background:#000613!important}
-  html:has(.onb),html:has(.onb) body,html:has(.acct),html:has(.acct) body{background:#19579F!important}
+  html:has(.onb),html:has(.onb) body,html:has(.acct),html:has(.acct) body{background:var(--sport-dark)!important}
   html:has(.acct.dark),html:has(.acct.dark) body{background:#020B1F!important}
   html:has(.pushed.card),html:has(.pushed.card) body{background:#77787F!important}
   html:has(.app.night .pushed.card),html:has(.app.night .pushed.card) body{background:#010309!important}
@@ -1990,8 +1808,8 @@ button.xclose.xclose svg{width:30px;height:30px}
 .chint>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:18px;color:#D7DCDE}
 .chint b{font-size:15px;color:#fff}
 .chint .chud{display:flex;align-items:center;gap:2px;margin-top:4px;color:#8F9DA3;font-size:12px;line-height:16px}
-.chint .chud .ic{flex:none;color:#4F94E3}
-.chint button{flex:none;border:0;border-radius:18px;height:36px;padding:0 14px;background:#2172D1;color:#fff;font:inherit;font-size:14px;font-weight:700}
+.chint .chud .ic{flex:none;color:var(--sport-light)}
+.chint button{flex:none;border:0;border-radius:18px;height:36px;padding:0 14px;background:var(--sport);color:#fff;font:inherit;font-size:14px;font-weight:700}
 .chfing{flex:none;position:relative;width:36px;height:56px;border-radius:18px;background:#15223D;overflow:hidden}
 .chfing i{position:absolute;left:6px;top:28px;width:24px;height:24px;border-radius:50%;background:#C9CED6;animation:chswipe 1.8s var(--e-move) infinite}
 @keyframes chswipe{0%{transform:translateY(0) scale(0)}15%{transform:translateY(0) scale(1)}60%{transform:translateY(-24px) scale(1)}75%,100%{transform:translateY(-24px) scale(0)}}

@@ -1,22 +1,32 @@
-/* Fantasy Rank Kings service worker: lets the home-screen app open offline.
-   Network first, so every launch with signal gets the latest build; the cache
-   is only the fallback. Bump VERSION to force a clean cache. */
-const VERSION = 'frk-202612212249';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/tour.css', 'css/account.css', 'css/ads.css', 'css/auction.css', 'css/share.css', 'css/backup.css',
+/* Fantasy Rank Kings service worker: opens the home-screen app from the phone, with or without signal.
+   App files (SHELL) come from this build's own cache first, so a launch never waits on the network and never mixes
+   two builds. A new ship changes VERSION (the deploy scripts do it): the phone downloads that build in the background,
+   and js/pwa.js switches to it. Photos live in their own cache that survives a ship: shown at once, refreshed behind.
+   Every js, css, data and font file must be in SHELL (frk-tests/run.sh checks). */
+const VERSION = 'frk-202612221306';
+const MEDIA = 'frk-media';
+const SHELL = ['./', 'manifest.webmanifest', 'css/app.css', 'css/tour.css', 'css/account.css', 'css/ads.css', 'css/auction.css', 'css/share.css', 'css/backup.css',
   'js/app.js', 'js/data.js', 'js/engine.js', 'js/icons.js', 'js/motion.js', 'js/store.js', 'js/tour.js', 'js/account.js', 'js/ads.js', 'js/auction.js', 'js/sharecard.js', 'js/backup.js',
   'js/pwa.js', 'js/sources/adp.js', 'js/sources/news.js', 'js/sources/experts.js', 'js/vendor/preact-htm.js', 'data/mlb-2027-preseason.json',
-  'img/app/apple-touch-icon.png', 'img/app/icon-192.png',
-  'img/sil/sil1.webp', 'img/sil/sil2.webp', 'img/sil/sil3.webp'];
+  'fonts/oswald-600.woff2'];
+const PICS = ['img/app/apple-touch-icon.png', 'img/app/icon-192.png', 'img/sil/sil1.webp', 'img/sil/sil2.webp', 'img/sil/sil3.webp'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    // All or nothing: if one file fails, the phone keeps the build it has and tries again next time.
+    await (await caches.open(VERSION)).addAll(SHELL.map(u => new Request(u, { cache: 'no-cache' })));
+    await (await caches.open(MEDIA)).addAll(PICS).catch(() => {});
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== MEDIA).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+
+const home = new URL('./', self.location).pathname;
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -24,16 +34,26 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   const fonts = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (url.origin !== location.origin && !fonts) return;
+
+  if (fonts || url.pathname.startsWith(home + 'img/')) {      // show the saved copy now, refresh it for next time
+    const fresh = caches.open(MEDIA).then(async c => {
+      const res = await fetch(req, fonts ? undefined : { cache: 'no-cache' });
+      if (res.ok || res.type === 'opaque') await c.put(req, res.clone());
+      return res;
+    });
+    e.respondWith(caches.open(MEDIA).then(c => c.match(req)).then(hit => hit || fresh));
+    e.waitUntil(fresh.catch(() => {}));
+    return;
+  }
+
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
-    try {
-      const res = await fetch(req, fonts ? undefined : { cache: 'no-cache' });
-      if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
-      return res;
-    } catch (err) {
-      const hit = await cache.match(req, { ignoreSearch: true })
-        || (req.mode === 'navigate' && await cache.match('index.html'));
-      if (hit) return hit;
+    const page = req.mode === 'navigate' && (url.pathname === home || url.pathname === home + 'index.html');
+    const hit = await cache.match(page ? './' : req, { ignoreSearch: true });
+    if (hit) return hit;
+    try { return await fetch(req); } catch (err) {
+      const shell = req.mode === 'navigate' && await cache.match('./');
+      if (shell) return shell;
       throw err;
     }
   })());

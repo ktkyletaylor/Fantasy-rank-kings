@@ -18,8 +18,9 @@ export function initialState() {
 
 export function load() {
   const base = initialState();
+  let raw;
   try {
-    const raw = window.claude?.hot?.data?.state || JSON.parse(localStorage.getItem(KEY) || 'null');
+    raw = window.claude?.hot?.data?.state || JSON.parse(localStorage.getItem(KEY) || 'null');
     if (raw && raw.v === 2) {
       const s = { ...base, ...raw };
       // Keep any player added to the data later.
@@ -40,7 +41,9 @@ export function load() {
         const m = setTierSystem(s, (s.tierSys || {}).baseball || 'scouting'); m.tierNames4 = 1; save(m); return m; }
       return s;
     }
-  } catch (e) { /* storage unavailable: start fresh */ }
+  } catch (e) { /* storage unavailable or unreadable: start fresh */ }
+  // Saved rankings that can't be opened are set aside, not overwritten by the next save, so they can still be rescued.
+  try { const t = localStorage.getItem(KEY); if (t && t !== 'null') localStorage.setItem('frk:rescue:v1', t); } catch (e) { /* ignore */ }
   return base;
 }
 
@@ -64,8 +67,16 @@ export function boardIds(s, board = s.board) {
   return s.order[s.sport].filter(id => members.has(id));
 }
 
-export const overallRank = (s, id) => s.order[s.sport].indexOf(id) + 1;
-export const boardRank = (s, board, id) => boardIds(s, board).indexOf(id) + 1;
+// Ranks are looked up for every row on every draw, so each board is numbered once per order. Every change makes a new
+// order array (see copy() below), which starts a fresh set; never edit an order array in place after reading ranks from it.
+const RANKS = new WeakMap();
+function ranksOf(s, board) {
+  const order = s.order[s.sport];
+  let all = RANKS.get(order); if (!all) RANKS.set(order, all = {});
+  return all[board] || (all[board] = new Map((board === 'overall' ? order : boardIds(s, board)).map((id, i) => [id, i + 1])));
+}
+export const overallRank = (s, id) => ranksOf(s, 'overall').get(id) || 0;
+export const boardRank = (s, board, id) => ranksOf(s, board).get(id) || 0;
 
 export function boardLabel(board) {
   if (board === 'overall') return 'Overall';

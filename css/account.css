@@ -1,5 +1,5 @@
 /* Mock account flow (Figma page "1-3 - Login + Create"). Owned by the onboarding thread. */
-.acct{position:absolute;inset:0;z-index:90;background:#19579F;color:#fff;overflow:hidden;font-family:inherit;
+.acct{position:absolute;inset:0;z-index:90;background:var(--sport-dark);color:#fff;overflow:hidden;font-family:inherit;
   transform:translateY(100%);transition:transform var(--m-slow) var(--e-exit),background-color var(--m-base) var(--e-move)}
 .acct.in{transform:none;transition-timing-function:var(--e-enter),var(--e-move)}
 .acct.leaving{pointer-events:none}
@@ -7,7 +7,7 @@
 .acct button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 
 /* steps slide sideways; back mirrors forward */
-.apage{position:absolute;inset:0;display:flex;flex-direction:column;background:#19579F;
+.apage{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--sport-dark);
   transform:translateX(100%);transition:transform var(--m-slow) var(--e-move);will-change:transform}
 .acct.dark .apage{background:#020B1F}
 .apage.cur{transform:none}
@@ -31,7 +31,7 @@
 .acct .aback{width:40px;height:40px;margin-left:-10px;display:grid;place-items:center}
 .aback svg{width:24px;height:24px}
 .aprog{display:flex;gap:6px;margin:8px 0 18px}
-.aprog i{flex:1;height:4px;border-radius:2px;background:#4F94E3;transition:background-color var(--m-base) var(--e-move)}
+.aprog i{flex:1;height:4px;border-radius:2px;background:var(--sport-light);transition:background-color var(--m-base) var(--e-move)}
 .aprog i.on{background:#FABD1B}
 .ahead>span{display:block;height:18px}
 .ahead h2{margin:0;font-size:28px;font-weight:700;letter-spacing:-.3px}
@@ -42,17 +42,17 @@
 .acct.dark .asheet{background:#fff}
 .afield{display:flex;align-items:center;gap:12px;height:56px;border:1.5px solid #D7DCDE;border-radius:10px;padding:0 12px;margin-bottom:14px;background:#fff;
   transition:border-color var(--m-fast) var(--e-move)}
-.afield.on{border-color:#2172D1}
+.afield.on{border-color:var(--sport)}
 .afield.err{border-color:#D80101}
 .aic{color:#8F9DA3;display:grid;place-items:center;transition:color var(--m-fast) var(--e-move)}
-.afield.on .aic,.afield.filled .aic{color:#2172D1}
+.afield.on .aic,.afield.filled .aic{color:var(--sport)}
 .afield.err .aic{color:#D80101}
 .aic svg{width:22px;height:22px}
 .abox{flex:1;display:flex;flex-direction:column;justify-content:center;min-width:0;position:relative;height:100%}
 .abox small{font-size:16px;color:#8F9DA3;position:absolute;left:0;top:50%;transform:translateY(-50%);transform-origin:left center;
   transition:transform var(--m-fast) var(--e-move),color var(--m-fast) var(--e-move);pointer-events:none}
 .afield.on .abox small,.afield.filled .abox small{transform:translateY(-140%) scale(.75)}
-.afield.on .abox small{color:#2172D1}
+.afield.on .abox small{color:var(--sport)}
 .afield.err .abox small{color:#D80101}
 .abox input{border:0;outline:0;background:none;font:inherit;font-size:16px;color:#15223D;padding:14px 0 0;width:100%}
 .acct .aeye{color:#8F9DA3;width:32px;height:32px;display:grid;place-items:center}
@@ -70,8 +70,8 @@
 .asugs{max-height:0;overflow:hidden;transition:max-height var(--m-slow) var(--e-move)}
 .asugs.on{max-height:260px}
 .asugs h4{margin:8px 4px 6px;font-size:13px;color:#6B767A;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
-.acct .asugs button{display:block;width:100%;text-align:left;padding:12px 4px;border-bottom:1px solid #EBEEEF;color:#2172D1;font-weight:600;font-size:16px}
-.acct .aforgot{display:block;margin:8px auto 0;color:#2172D1;font-weight:600;font-size:15px}
+.acct .asugs button{display:block;width:100%;text-align:left;padding:12px 4px;border-bottom:1px solid #EBEEEF;color:var(--sport);font-weight:600;font-size:16px}
+.acct .aforgot{display:block;margin:8px auto 0;color:var(--sport);font-weight:600;font-size:15px}
 
 /* blue choice pages (2.7 / 2.8) */
 .abody{flex:1;padding:4px 20px calc(var(--sab) + 96px);display:flex;flex-direction:column;gap:12px;overflow-y:auto}
@@ -85,17 +85,17 @@
 .aopt.soon{opacity:.7}
 .aopt em{font-style:normal;font-size:12px;font-weight:700;color:#6B767A;background:#EBEEEF;border-radius:10px;padding:3px 8px}
 .aopt svg{width:24px;height:24px;color:#31A906;flex:none}
-.amini{width:44px;height:52px;border-radius:8px;background:#19579F;display:grid;place-items:center;flex:none}
+.amini{width:44px;height:52px;border-radius:8px;background:var(--sport-dark);display:grid;place-items:center;flex:none}
 .aradio{width:22px;height:22px;border-radius:50%;border:2px solid #D7DCDE;flex:none;position:relative;transition:border-color var(--m-fast) var(--e-move)}
-.aradio::after{content:"";position:absolute;inset:3px;border-radius:50%;background:#2172D1;transform:scale(0);transition:transform var(--m-fast) var(--e-enter)}
-.aopt.on .aradio{border-color:#2172D1}
+.aradio::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--sport);transform:scale(0);transition:transform var(--m-fast) var(--e-enter)}
+.aopt.on .aradio{border-color:var(--sport)}
 .aopt.on .aradio::after{transform:scale(1)}
 
 /* bottom CTA bar slides up when ready */
 .acta{position:absolute;left:0;right:0;bottom:0;padding:12px 20px calc(var(--sab) + 12px);display:flex;gap:10px;
   transform:translateY(110%);transition:transform var(--m-base) var(--e-exit)}
 .acta.on{transform:none;transition-timing-function:var(--e-enter)}
-.acct .acta button{flex:1;height:52px;border-radius:12px;background:#2172D1;color:#fff;font-size:17px;font-weight:700}
+.acct .acta button{flex:1;height:52px;border-radius:12px;background:var(--sport);color:#fff;font-size:17px;font-weight:700}
 .apage.blue .acta button{background:#FABD1B;color:#15223D}
 .acct .acta button.ghost{background:#EBEEEF;color:#15223D}
 .acct h2,.acct p{color:inherit}

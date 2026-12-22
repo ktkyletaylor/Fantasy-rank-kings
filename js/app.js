@@ -1,25 +1,25 @@
 import { html, render, useState, useEffect, useLayoutEffect, useRef, useMemo } from './vendor/preact-htm.js';
-import { Icon, Silhouette, TinyLock, TinyNote, TinyTarget, TinyAvoid } from './icons.js';
+import { Icon, TinyLock, TinyNote, TinyTarget, TinyAvoid } from './icons.js';
 
 // Player photos are hidden in ranking/list rows for now (Kyle, Dec 18); the
 // player card still shows them. Flip to true to bring them back.
 const ROW_PHOTOS = false;
-import { TEAM_NAME, TEAM_COLORS, SPORTS, PLAYERS, BY_ID, TRENDING, LIST_ICONS, LIST_COLORS, LIST_TEMPLATES, SEASON_LABEL, SOURCES, LEAGUE, ROUND_STYLES } from './data.js';
+import { TEAM_NAME, TEAM_COLORS, SPORTS, PLAYERS, BY_ID, TRENDING, LIST_ICONS, LIST_COLORS, LIST_TEMPLATES, SOURCES, LEAGUE, ROUND_STYLES } from './data.js';
 import * as S from './store.js';
 import * as E from './engine.js';
-import { Onboarding, Wizard, TIPS, tipSeen, markTip, tipsAuto, armTips, setTipsAuto } from './tour.js';
+import { Onboarding, Wizard, TIPS, tipSeen, markTip, tipsAuto, armTips } from './tour.js';
 import { AccountFlow, getAccount, signOut } from './account.js';
 // Kyle (Dec 21): league-mates opening the shared link for the first time get a short welcome. Anyone who already
 // has saved rankings (Kyle) never sees it by surprise. Checked before the app saves anything.
 const WKEY = 'frk:welcome:v1';
 const NEW_USER = (() => { try { return !localStorage.getItem('frk:v2') && !localStorage.getItem(WKEY); } catch (e) { return false; } })();
 try { localStorage.setItem(WKEY, '1'); } catch (e) { }
-import { Presence, ms, ease, motion, setMotion, resetMotion, useMotion, MOTION_DEFAULT, MOTION_PRESETS, bezier, cb } from './motion.js';
+import { Presence, ms, ease, motion, setMotion, resetMotion, useMotion, MOTION_PRESETS, bezier, cb } from './motion.js';
 import { loadAdp, adpMeta, ADP_CHOICES } from './sources/adp.js';
 import { AdBanner, AdRow, adEvery } from './ads.js';
 import { loadNews, NEWS_CHOICES, CATEGORY, STATUS, ago, hasHot } from './sources/news.js';
 import { loadExperts, EXPERT_CHOICES } from './sources/experts.js';
-import { drawCompare, drawPrediction, shareCanvas, keyStats, SHARE_SIZES, PREDICTIONS, PREDICT_SEASON } from './sharecard.js';
+import { drawCompare, drawPrediction, shareCanvas, SHARE_SIZES, PREDICTIONS, PREDICT_SEASON } from './sharecard.js';
 import { isAuction, priceOf, isSetPrice, byPrice, PriceSheet, playRows } from './auction.js';
 import * as B from './backup.js';
 
@@ -39,8 +39,9 @@ loadAdp('sample').then(r => { ADPC.sample = r; });
 function useAdp(s) {
   const id = s.adpSource || 'sample';
   const [, bump] = useState(0);
-  useEffect(() => { if (!ADPC[id]) loadAdp(id).then(r => { ADPC[id] = r; bump(x => x + 1); }); }, [id]);
-  return ADPC[id] || { meta: adpMeta(id), rows: {} };
+  const got = ADPC[id];                                  // missing when this was drawn: redraw once it lands, even if another screen loaded it
+  useEffect(() => { if (!got) loadAdp(id).then(r => { ADPC[id] = r; bump(x => x + 1); }); }, [id]);
+  return got || { meta: adpMeta(id), rows: {} };
 }
 const adpGap = (o, mine) => o ? Math.round(o.overall - mine) : null;
 const gapText = d => d == null ? '' : d >= 1 ? `You rank ${d} ${d === 1 ? 'pick' : 'picks'} earlier` : d <= -1 ? `You rank ${-d} ${d === -1 ? 'pick' : 'picks'} later` : 'In line with ADP';
@@ -90,7 +91,8 @@ function useNews(s, id) {
 const PKEY = 'frk:photos:v1';
 let PHOTOS = {};
 try { PHOTOS = JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch (e) { PHOTOS = {}; }
-const savePhotos = () => { try { localStorage.setItem(PKEY, JSON.stringify(PHOTOS)); return true; } catch (e) { return false; } };
+let PHOTO_REV = 0;                                       // bumps when your own photos change, so a kept screen knows to redraw
+const savePhotos = () => { PHOTO_REV++; try { localStorage.setItem(PKEY, JSON.stringify(PHOTOS)); return true; } catch (e) { return false; } };
 const shrinkImage = file => new Promise((res, rej) => {
   const url = URL.createObjectURL(file), im = new Image();
   im.onload = () => {
@@ -197,8 +199,10 @@ const measureNames = () => {
 // Kyle (Dec 21): the condense swipe shortens "Jacob Misiorowski" to "J. Misiorowski" smoothly: the rest of the first name
 // closes up and the dot opens, both following the swipe (--tp, 0..1), instead of swapping the text in one frame.
 const FW = {};
-const firstW = s => { if (FW[s] == null) { const probe = document.querySelector('.who b') || document.body, ctx = document.createElement('canvas').getContext('2d');
-  ctx.font = `600 16px ${getComputedStyle(probe).fontFamily}`; FW[s] = Math.ceil(ctx.measureText(s).width) + 1; } return FW[s]; };
+let fwCtx = null;                                        // one canvas, font read once: this used to run per name
+const firstW = s => { if (FW[s] == null) {
+  if (!fwCtx) { fwCtx = document.createElement('canvas').getContext('2d'); fwCtx.font = `600 16px ${getComputedStyle(document.querySelector('.who b') || document.body).fontFamily}`; }
+  FW[s] = Math.ceil(fwCtx.measureText(s).width) + 1; } return FW[s]; };
 const MorphName = ({ p }) => html`<span class="fi">${p.first[0]}</span><span class="fr" style=${`--fw:${firstW(p.first.slice(1))}px`}>${p.first.slice(1)}</span><span class="fd" aria-hidden="true">.</span> ${p.last}`;
 const fitCols = w => { if (!nameMax) measureNames(); for (const n of [4, 3]) if (w - (n * CW + 4 + PADR) - NAME_PAD >= nameMax) return n; return 2; };
 const statW = t => { const v = fitCols(t.clientWidth) * CW + 4 + PADR; syncStatW(v); return v; };
@@ -206,6 +210,11 @@ const syncStatW = v => { const r = document.documentElement.style; if (r.getProp
 const resyncStatW = () => { document.querySelectorAll('.rtable').forEach(t => { t._room = null; }); const el = document.querySelector('.screen'); if (el && el.clientWidth) syncStatW(fitCols(el.clientWidth) * CW + 4 + PADR); };
 addEventListener('resize', resyncStatW);
 document.fonts && document.fonts.ready.then(() => { nameMax = 0; resyncStatW(); });
+// Figtree (devices without Avenir Next) arrives after the first screen: measure the names again in it, then redraw once.
+let FONT_REV = 0, onFont = null;
+document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => {
+  for (const k in FW) delete FW[k]; fwCtx = null; nameMax = 0; resyncStatW(); FONT_REV++; onFont && onFont(FONT_REV); });
+{ const f = document.getElementById('figtree'); if (f) f.media = 'all'; }
 // Smooth scrolling: reading clientWidth after the last frame's style writes forces a full layout, every frame.
 // The room only changes with the table's width, so measure it once and reuse it (refreshed on resize).
 const roomOf = t => {
@@ -401,6 +410,38 @@ function StatCells({ s, p, c }) {
             : html`<${Icon} n="dbll" s=${20} /><span>Double tap</span>`}</button></div>`; });
 }
 
+// Long tables keep every row's box in the page (so heights, scrolling, tier lines and dragging work as before) but only
+// fill in the rows near the screen: about 30 above and below it, plus the first 24 so a jump to the top is never blank.
+// 300+ full rows were ~15,000 elements, and every sideways swipe or re-rank had to restyle all of them.
+// Rows opt in with lazy=${index in the table} and win=${useRowWindow(tableRef)}.
+const WIN_HEAD = 24, WIN_PAD = 30, WIN_STEP = 120;
+const inWin = (w, i) => i < WIN_HEAD || (i >= w.lo && i <= w.hi);
+function useRowWindow(ref) {
+  const w = useRef(null);
+  if (!w.current) w.current = { lo: 0, hi: WIN_HEAD, at: 0, rows: new Set() };
+  const sync = useRef(null);
+  if (!sync.current) sync.current = () => {
+    const el = ref.current, st = w.current; if (!el) return;
+    const rows = el.querySelectorAll(':scope > .prow[data-w]'), top = st.at = el.scrollTop, end = top + el.clientHeight;
+    if (!rows.length) return;
+    const firstBelow = y => { let a = 0, b = rows.length - 1; while (a < b) { const m = (a + b) >> 1; if (rows[m].offsetTop + rows[m].offsetHeight > y) b = m; else a = m + 1; } return +rows[a].dataset.w; };
+    st.lo = firstBelow(top) - WIN_PAD; st.hi = firstBelow(end) + WIN_PAD;
+    st.rows.forEach(f => f());
+  };
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    // Reads only, never writes a scroll position. Rows left behind are emptied once scrolling rests, not during it.
+    let rest = 0;
+    const onScroll = () => { const st = w.current; st.moving = true; if (Math.abs(el.scrollTop - st.at) >= WIN_STEP) sync.current();
+      clearTimeout(rest); rest = setTimeout(() => { st.moving = false; sync.current(); }, 400); };
+    const onSize = () => sync.current();
+    el.addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onSize);
+    return () => { clearTimeout(rest); el.removeEventListener('scroll', onScroll); removeEventListener('resize', onSize); };
+  }, []);
+  useLayoutEffect(() => sync.current());                 // filters, sorts and moves can put other rows on screen
+  return w.current;
+}
+
 // One player row (Figma "Player List Full"): rank, photo, name, then stats that
 // scroll sideways. Pull the name area to the right for Avoid / Target / Add.
 // Kyle (Dec 19): on position rank, the player's primary position sits under the number.
@@ -437,9 +478,17 @@ function OneStat({ one, onSwipe }) {
     <span class=${cx('onev', ONEDIR > 0 && 'fr', ONEDIR < 0 && 'fl')} key=${one.key}><em>${one.v ?? '–'}</em>${one.k && html`<small>${one.k}</small>`}</span></span>`;
 }
 
-function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, dragging, style, rowRef, photo, one, onOne }) {
+function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, dragging, style, rowRef, photo, one, onOne, lazy, win }) {
   const p = BY_ID[id];
   const [off, setOff] = useState(0), [held, setHeld] = useState(false);
+  // full = filled in; otherwise just the row's box (see useRowWindow). A row being dragged or with its drawer open stays full.
+  const [, redraw] = useState(0), full = useRef(false), at = useRef(lazy); at.current = lazy;
+  full.current = !win || inWin(win, lazy) || !!off || held || !!dragging || (TIERDRAG.on && full.current);
+  useEffect(() => {
+    if (!win) return;
+    const check = () => { const want = inWin(win, at.current); if (want !== full.current && (want || !(win.moving || TIERDRAG.on))) redraw(x => x + 1); };
+    win.rows.add(check); return () => { win.rows.delete(check); };
+  }, [win]);
   const g = useRef({}), swallow = useRef(false), wh = useRef({ sum: 0, t: 0 });
   const ACT = 144;
   // Kyle: pulling the name snaps the drawer open (or shut). Follow the finger while dragging, then snap with the
@@ -489,22 +538,22 @@ function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, draggin
     requestAnimationFrame(() => { if (!row) return; const t = row.querySelector(`.rmain .tiny.tag[aria-label="${lab}"]`); if (t) t.classList.add('spring'); const b2 = row.querySelector(`.ractions .ra[aria-label="${lab}"]`); if (b2) b2.classList.add('spring'); });
     setTimeout(() => { row && row.querySelectorAll('.ra.spring').forEach(x => x.classList.remove('spring')); setOff(0); }, 520);
   };
-  return html`<div class=${cx('prow', dragging && 'lifted', off && 'drawn', photo && 'photo', S.inList(s, 'target', id) && 'istgt', S.inList(s, 'avoid', id) && 'isavd')} style=${style} ref=${rowRef} data-n=${n} data-pid=${id} onWheel=${wheel}>
-    ${actions && html`<div class="ractions" aria-hidden=${off ? 'false' : 'true'}>
+  return html`<div class=${cx('prow', dragging && 'lifted', off && 'drawn', photo && 'photo', S.inList(s, 'target', id) && 'istgt', S.inList(s, 'avoid', id) && 'isavd')} style=${style} ref=${rowRef} data-n=${n} data-pid=${id} data-w=${lazy} onWheel=${wheel}>
+    ${full.current && actions && html`<div class="ractions" aria-hidden=${off ? 'false' : 'true'}>
       <button class=${cx('ra', S.inList(s, 'avoid', id) && 'on avd')} onClick=${actMark(actions.avoid, 'avoid')} aria-label="Avoid"><${Icon} n="avoid" s=${32} /></button>
       <button class=${cx('ra', S.inList(s, 'target', id) && 'on tgt')} onClick=${actMark(actions.target, 'target')} aria-label="Target"><${Icon} n="target" s=${32} /></button>
       <button class="ra add" onClick=${act(actions.add)} aria-label="Add to list"><${Icon} n="plusc" s=${32} /></button>
     </div>`}
     <div class=${cx('rmain', held && 'held')} style=${`transform:translateX(${off}px)`} onClick=${click}>
       <div class=${cx('lp', !c && 'full')} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>
-        ${lead}
+        ${full.current && html`${lead}
         <span class="rk">${rank}</span>
         ${(ROW_PHOTOS || photo) && html`<${Thumb} p=${p} size=${photo ? 64 : 60} />`}
         <span class="who"><b><span class="nmt"><${MorphName} p=${p} /></span><${Marks} s=${s} id=${id} /></b><${Meta} p=${p} /></span>
         ${!c && one && html`<${OneStat} one=${one} onSwipe=${onOne} />`}
-        ${!c && trailing}
+        ${!c && trailing}`}
       </div>
-      ${c && html`<${StatCells} s=${s} p=${p} c=${c} />`}
+      ${c && full.current && html`<${StatCells} s=${s} p=${p} c=${c} />`}
     </div>
   </div>`;
 }
@@ -521,6 +570,7 @@ function Sheet({ onClose, dark, blue, title, children, full, cls, expand }) {
   useEffect(() => {
     const el = ref.current; if (!el) return;
     let y0 = null, x0 = 0, t0 = 0, d = 0, live = false;
+    const paint = v => { el.style.transform = v ? `translateY(${v}px)` : ''; };
     const scrolledDown = target => { for (let n = target; n && n !== el; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
     const start = e => {
       if (e.touches.length !== 1 || e.target.closest('input:not([type=checkbox]),textarea,.grip,.pwheel') || scrolledDown(e.target)) { y0 = null; return; }
@@ -669,7 +719,7 @@ function usePullDown(ref, onPull, enabled = true) {
   useEffect(() => {
     const el = ref.current; if (!el || !enabled) return;
     const host = el.parentElement, MAX = 140, GO = 92, SETTLE = 220;
-    let y0 = null, x0 = 0, d = 0, live = false, armed = false, raf = 0, want = 0, lastScroll = 0, still = 0;
+    let y0 = null, x0 = 0, d = 0, live = false, armed = false, raf = 0, want = 0, lastScroll = 0;
     // Kyle (Dec 21): pinball launch. One frame loop drives the ball: it sits in the centre of the blue gap, spins
     // faster the further you pull (and keeps spinning while you hold), swells and throbs once armed, and on release
     // shoots straight up with a stretch while the list kicks back like a plunger.
@@ -982,7 +1032,7 @@ function Rankings({ s, set, ui }) {
   const [edit, setEdit] = useState(false);
   const [sel, setSel] = useState([]);
   const board = s.board;
-  const tableRef = useRef(null);
+  const tableRef = useRef(null), win = useRowWindow(tableRef);
   // Kyle: tap a stat heading to sort by it; tap it again to go back to the rankings.
   const [sort, setSort] = useState(null);                // { group, key }
   useEffect(() => { setSort(null); }, [board, edit]);
@@ -1061,7 +1111,6 @@ function Rankings({ s, set, ui }) {
     set(S.setTiers(s, board, next));
     ui.toast(`Added “${(next.find(t => t[0] === at) || [0, name])[1]}”. Drag it to where the tier starts.`);
   };
-  const nextTierName = () => ['The Unmatched', 'The Elite', 'The Near Elite', 'Every Day Starters', 'Upside Plays', 'Bench Depth'][tiers.length] || `Tier ${tiers.length + 1}`;
   // Kyle: suggest a tier name that fits where the new tier lands. n = how many players sit above it.
   const suggestTier = n => {
     if (tsys.num) return orderName(n);
@@ -1096,13 +1145,6 @@ function Rankings({ s, set, ui }) {
   const moveSeam = e => holdTierDrag(e, tableRef.current, seam.n, n => { setSeam(x => x && { ...x, n }); return null; });
   // Press and hold any row or tier to lift it and move it (commit is the same one Edit mode's grips use).
   const lift = e => { if (seam || e.target.closest('.ractions, button:not(.tapfor), input')) return; holdLift(e, tableRef.current, (from, to) => { commit(from, to); return items[from].key === items[from].id ? items[from].id : null; }); };
-  const moveTier = (e, key, n0, name) => holdTierDrag(e, tableRef.current, n0, n => {
-    if (n === n0) return key;
-    const moved = tiers.map(t => ('t' + t[0] + t[1]) === key ? [n, name, 1] : t).sort((a, b) => a[0] - b[0]);
-    const i = moved.findIndex(t => t[2]), next = S.reflowTiers(s, moved.map(t => [t[0], t[1]]));
-    set(S.setTiers(s, board, next));
-    return 't' + n + next[i][1];
-  });
   const saveSeam = name => {
     const n = seam.n; setSeam(null); seamText.current = null;
     const next = S.reflowTiers(s, [...tiers, [n, name]]);
@@ -1138,7 +1180,7 @@ function Rankings({ s, set, ui }) {
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tableRef}>
       ${sort && html`<style>${`.rtable .prow .sec${isV(sort.key) ? '' : `[data-g="${sort.group}"]`} .cv[data-k="${sort.key}"]{background:var(--sortcol);align-self:stretch;height:auto;display:flex;align-items:center;justify-content:center}`}</style>`}
       <${ColHead} s=${s} c=${edit || photo ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}
-        right=${photo && (() => { const g0 = c.sections[0].group, lbl = [...new Set(c.sections.map(sec => statLabel(sec.group, oneKey(sec.group))))].join(' / ');
+        right=${photo && (() => { const lbl = [...new Set(c.sections.map(sec => statLabel(sec.group, oneKey(sec.group))))].join(' / ');
           // Kyle (Dec 20): chevron sits right next to the stat; tap the stat to switch in order (best first) vs your rank, tap the chevron to pick the stat.
           return html`<span class="onehead"><button class=${cx('cv', 'sortable', oneSort && 'on')} aria-pressed=${oneSort} aria-label=${`Showing ${lbl}, ${oneSort ? 'in order, best first' : 'in your rank order'}. Tap to switch.`}
             onClick=${() => { setSort(null); set(S.update(s, x => { x.oneSort = !s.oneSort; })); tableRef.current && (tableRef.current.scrollTop = 0); }}>${oneSort && html`<i class="onearr" aria-hidden="true">▼</i>`}${lbl}</button><button class="onechev" aria-label="Choose the stat" onClick=${() => ui.sheet({ type: 'onestat', groups: c.sections.map(x => x.group) })}><${Icon} n="down" s=${16} /></button></span>`; })()}
@@ -1152,7 +1194,7 @@ function Rankings({ s, set, ui }) {
               <button class="ibtn sm" aria-label="Delete tier" onClick=${() => dropTier(it.key)}><${Icon} n="trash" s=${18} /></button>${ro.handle(k)}`
               : html`<span>${it.name}</span>`}
           </div>`
-        : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} s=${s} id=${it.id} rank=${auc ? priceBtn(it.id) : rkCell(boardRankOf(it.id), brm === 'pos' && (isPosBoard ? board : posPick(s, it.id)), brm === 'pos' && !isPosBoard && !edit && posCycler(s, set, it.id))} c=${edit || photo ? null : c}
+        : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} lazy=${pidx[it.id]} win=${win} s=${s} id=${it.id} rank=${auc ? priceBtn(it.id) : rkCell(boardRankOf(it.id), brm === 'pos' && (isPosBoard ? board : posPick(s, it.id)), brm === 'pos' && !isPosBoard && !edit && posCycler(s, set, it.id))} c=${edit || photo ? null : c}
             photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], key: k, lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: null }; })()}
             onOne=${photo && (dir => cycleOne(BY_ID[it.id].group, dir))}
             rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit || filtered) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = it.key; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
@@ -1566,7 +1608,6 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
   const inBoard = S.boardIds(s, board).includes(id);
   const myLists = s.lists.filter(l => l.players.includes(id));
   const actions = rowActions(s, set, ui);
-  const posBoard = p.pos[0];
   const brd = inBoard ? board : 'overall';
   const on = l => S.inList(s, l, id);
   // Kyle (Dec 20): Up / Down say who the player passed: "Moved P. Skenes above C. Sale" in green, "below" in red.
@@ -2041,7 +2082,7 @@ function ListDetail({ s, set, ui, id }) {
   const ro = useReorder(l ? l.players.length : 0, commit);
   const applyOrder = () => { set(S.writeBoardOrder(s, 'overall', l.players)); setOffer(false); ui.toast('Rankings updated to match this list', 'green'); };
   // Kyle (Dec 19): press and hold a player to lift and move them, like Rankings (Edit's grips do the same).
-  const tblRef = useRef(null);
+  const tblRef = useRef(null), win = useRowWindow(tblRef);
   const lift = e => { if (locked) return; if (e.target.closest('.ractions, button:not(.tapfor), input')) return; holdLift(e, tblRef.current, (from, to) => { const pid = l.players[from]; commit(from, to); return pid; }); };
   // Kyle (Dec 20): draft rounds in a list. Pull two players apart (two fingers, or a trackpad pinch) to drop a round
   // divider between them, just like tiers in Rankings. Rounds are numbered top to bottom and renumber themselves;
@@ -2087,6 +2128,7 @@ function ListDetail({ s, set, ui, id }) {
     out.sort((a, b) => (b[0].mine ? 1 : 0) - (a[0].mine ? 1 : 0));
     return none.length ? [...out, [{ id: 'none', name: 'No team' }, none]] : out;
   })() : null;
+  let kw = 0;                                            // running row number across the Keepers team sections
   const rankOf = (pid, k) => rm[0] === 'overall' ? S.overallRank(s, pid) : rm[0] === 'pos' ? S.boardRank(s, posPick(s, pid), pid) : k + 1;
   return html`<div class=${cx('screen inlist-' + l.id, l.kind === 'prediction' && 'predscreen')}>
     <${Header} title=${back}
@@ -2109,9 +2151,9 @@ function ListDetail({ s, set, ui, id }) {
       </div>`}
       ${!l.players.length && html`<div class="empty"><${ListBadge} l=${l} size=${54} /><p>No players yet. Add a few, then rank them here or in Compare.</p></div>`}
       ${teamSecs ? teamSecs.map(([t, ids]) => html`<div class="tier kthead" key=${'kt-' + t.id}><span>${t.name}</span>${t.id !== 'none' && html`<small>${S.teamCounts(s, t.id).reg}/${S.KEEP_LIMIT.reg}${S.teamCounts(s, t.id).na ? ` · NA ${S.teamCounts(s, t.id).na}/${S.KEEP_LIMIT.na}` : ''}</small>`}</div>
-        ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${c}
+        ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} lazy=${kw++} win=${win} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${c}
           onOpen=${x => ui.push({ type: 'player', id: x, seq: teamSecs.flatMap(t => t[1]) })} actions=${rowActions(s, set, ui)} />`)}`)
-      : l.players.map((pid, k) => locked && l.kind === 'prediction' && k < 5 ? (k === 0 ? html`<${PredCards} key="predcards" ids=${l.players} ui=${ui} listId=${l.id} />` : null) : html`${l.kind === 'prediction' && k === 5 && html`<div class="tier predcut" key="predcut"><span>Also in the running</span></div>`}${roundsAt(k)}${seamAt(k)}<${PlayerRow} key=${pid} n=${k} s=${s} id=${pid} rank=${edit ? k + 1 : rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${edit ? null : c}
+      : l.players.map((pid, k) => locked && l.kind === 'prediction' && k < 5 ? (k === 0 ? html`<${PredCards} key="predcards" ids=${l.players} ui=${ui} listId=${l.id} />` : null) : html`${l.kind === 'prediction' && k === 5 && html`<div class="tier predcut" key="predcut"><span>Also in the running</span></div>`}${roundsAt(k)}${seamAt(k)}<${PlayerRow} key=${pid} n=${k} lazy=${k} win=${win} s=${s} id=${pid} rank=${edit ? k + 1 : rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${edit ? null : c}
         rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
         onOpen=${edit ? null : x => ui.push({ type: 'player', id: x, seq: { list: l.id } })} actions=${edit ? null : rowActions(s, set, ui)}
         trailing=${edit && html`<button class="ibtn sm danger" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(k)}`} />${(k + 1) % adEvery(s) === 0 && html`<${AdRow} key=${'ad-' + k} show=${!!s.ads && !edit} ui=${ui} seed=${(k + 1) / adEvery(s)} />`}`)}
@@ -2132,18 +2174,6 @@ function ListDetail({ s, set, ui, id }) {
 // Kyle (Dec 21): once a prediction is locked in, its top 5 turn into the share card's look: team-colour blocks,
 // predicted finish far left, then photo (Kyle), name/team/position and the player's stats (swipe sideways for all of them).
 const PRED_SUF = ['st', 'nd', 'rd', 'th', 'th'];
-// 5x5 categories first (all five fit on the card), then every other stat when you swipe sideways.
-const PRED_FIVE = { hitters: ['r', 'hr', 'rbi', 'sb', 'avg'], pitchers: ['w', 'sv', 'k', 'era', 'whip'] };
-const predStats = p => { const st = SPORTS.baseball.groups[p.group].stats, five = PRED_FIVE[p.group] || [];
-  return [...five.map(k => st.find(x => x[1] === k)).filter(Boolean), ...st.filter(([, k]) => !five.includes(k) && k !== 'age')].filter(([, k]) => p.s[k] != null && p.s[k] !== '–'); };
-// Mouse drag scrolls the stats too (touch and trackpads scroll natively).
-const dragScroll = e => {
-  if (e.pointerType !== 'mouse') return;
-  const el = e.currentTarget, x0 = e.clientX, s0 = el.scrollLeft;
-  const mv = ev => { el.scrollLeft = s0 - (ev.clientX - x0); };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
-};
 function PredCards({ ids, ui, listId }) {
   return html`<div class="predcards">${ids.slice(0, 5).map((pid, i) => { const p = BY_ID[pid], g = SPORTS.baseball.groups[p.group];
     return html`<button class=${cx('predcard', i === 0 && 'first')} key=${pid} style=${`--tc:${S.teamColor(p.team)};animation-delay:${i * 60}ms`} onClick=${() => ui.push({ type: 'player', id: pid, seq: { list: listId } })}>
@@ -2271,7 +2301,6 @@ function PickSheet({ s, set, ui, listId, group, onClose, onDone, cta }) {
 function AddToSheet({ s, set, ui, ids, onClose }) {
   const [cur, setCur] = useState(0);
   const n = ids.length, many = n > 1;
-  const inCount = l => ids.filter(id => l.players.includes(id)).length;
   const go = d => setCur(c => (c + d + n) % n);
   const sw = useRef(null);
   const onTS = e => { const t = e.touches[0]; sw.current = { x: t.clientX, y: t.clientY }; };
@@ -2454,7 +2483,7 @@ function Find({ s, set, ui }) {
   // Kyle (Dec 21): one search icon opposite the title opens a full search panel; recent searches live in there.
   // The panel stays mounted off to the right so the field can take focus inside the tap (iOS only raises the keyboard then).
   const [srch, setSrch] = useState(false);
-  const qRef = useRef(null);
+  const qRef = useRef(null), tblRef = useRef(null), win = useRowWindow(tblRef);
   const openS = () => { setSrch(true); document.querySelector('.app')?.classList.add('srchup'); const el = qRef.current; if (el) { el.closest('.fspanel').inert = false; el.focus({ preventScroll: true }); } };
   const closeS = () => { setSrch(false); setTimeout(() => document.querySelector('.app')?.classList.remove('srchup'), ms('slow')); qRef.current && qRef.current.blur(); setTimeout(() => setQ(''), ms('slow')); };
   useEffect(() => { if (srch) document.querySelector('.app')?.classList.add('srchup'); });   // keep the takeover class through App re-renders
@@ -2475,7 +2504,7 @@ function Find({ s, set, ui }) {
     const c = picking ? null : colsOf(ids), allOn = ids.length > 0 && ids.every(id => sel.includes(id));
     const right = picking && ids.length > 0 && html`<button class="tbtn fsall" onClick=${() => setSel(x => allOn ? x.filter(id => !ids.includes(id)) : [...new Set([...x, ...ids])])}>${allOn ? 'Deselect all' : 'Select all'}</button>`;
     return html`<${ColHead} s=${s} c=${c} label=${title} right=${right} onCols=${() => ui.sheet({ type: 'findcols', group: (c && c.group) || 'hitters' })} />
-      ${ids.map((id, i) => [html`<${PlayerRow} key=${id} s=${s} id=${id} rank=${S.overallRank(s, id) || '–'} c=${c}
+      ${ids.map((id, i) => [html`<${PlayerRow} key=${id} lazy=${i} win=${win} s=${s} id=${id} rank=${S.overallRank(s, id) || '–'} c=${c}
         onOpen=${x => picking ? tog(x) : ui.push({ type: 'player', id: x, seq: ids })} actions=${picking ? null : rowActions(s, set, ui)}
         trailing=${picking && html`<span class="selc" aria-hidden="true"><${Icon} n=${sel.includes(id) ? 'selected' : 'ring'} s=${32} /></span>`} />`,
         extra && extra(i)])}`;
@@ -2495,7 +2524,7 @@ function Find({ s, set, ui }) {
       <button class="srx" aria-label=${`Remove ${nm(p)}`} onClick=${e => { e.stopPropagation(); onX(id); }}><${Icon} n="close" s=${24} /></button></div>`; })}</div>`;
   return html`<div class="screen">
     <${Header} title="Find" right=${html`${!picking && html`<${IconBtn} n="search" label="Search players" onClick=${openS} />`}<${TextBtn} onClick=${() => picking ? exitPick() : setPicking(true)}>${picking ? 'Done' : 'Select'}</${TextBtn}>`} />
-    <div class=${cx('scroll body rtable findt', picking && 'editing')}>
+    <div class=${cx('scroll body rtable findt', picking && 'editing')} ref=${tblRef}>
       ${html`<div class=${cx('slbar', matches && 'on')}>${matches
         ? html`<span class="sltags">${lines.map(r => html`<em key=${r.group + r.key}>${S.rangeKeyLabel ? S.rangeKeyLabel(r) : r.label} ${S.fmtStat(r.min, r.dec)}–${S.fmtStat(r.max, r.dec)}</em>`)}</span>
             <button class="tbtn" onClick=${() => ui.sheet({ type: 'filter', from: 'find' })}>Edit</button>
@@ -2656,9 +2685,9 @@ function Previews({ s, set, ui }) {
       <${AccountRows} ui=${ui} />
       <h3 class="sect">Getting started</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.onboard()}>
-        <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="play" s=${17} /></span><b>Replay onboarding</b><span class="cnt">New user tour</span><${Icon} n="chevr" s=${24} cls="mute" /></button>
+        <span class="lbadge" style="--lc:var(--sport-dark);--sz:28px"><${Icon} n="play" s=${17} /></span><b>Replay onboarding</b><span class="cnt">New user tour</span><${Icon} n="chevr" s=${24} cls="mute" /></button>
         ${TIPS.map(([id, l, d, ic]) => html`<button class="lrow" key=${id} onClick=${() => ui.tip(id)}>
-          <span class="lbadge" style="--lc:#2172D1;--sz:28px"><${Icon} n=${ic} s=${17} /></span><b>${l} tips</b><${Icon} n="chevr" s=${24} cls="mute" /></button>`)}</div>
+          <span class="lbadge" style="--lc:var(--sport);--sz:28px"><${Icon} n=${ic} s=${17} /></span><b>${l} tips</b><${Icon} n="chevr" s=${24} cls="mute" /></button>`)}</div>
       <h3 class="sect">Ads preview</h3>
       <div class="card flush"><div class="adpref"><span><b>Show sample ads</b><small>Made-up sponsors, to preview an ad-supported version</small></span>
         <button role="switch" aria-checked=${!!s.ads} aria-label="Show sample ads" class=${cx('switch', s.ads && 'on')} onClick=${() => set(S.update(s, x => { x.ads = !s.ads; if (x.ads) x.premium = false; }))}><i></i></button></div></div>
@@ -2729,10 +2758,10 @@ function KeeperTeams({ s, set, ui }) {
 function AccountRows({ ui }) {   // mock account (js/account.js): no backend, lives on this phone
   const a = getAccount();
   if (!a) return html`<div class="card flush"><button class="lrow" onClick=${() => ui.account('create')}>
-      <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="crown" s=${17} /></span><b>Create account</b><${Icon} n="chevr" s=${24} cls="mute" /></button>
+      <span class="lbadge" style="--lc:var(--sport-dark);--sz:28px"><${Icon} n="crown" s=${17} /></span><b>Create account</b><${Icon} n="chevr" s=${24} cls="mute" /></button>
     <button class="lrow" onClick=${() => ui.account('login')}>
       <span class="lbadge" style="--lc:#020B1F;--sz:28px"><${Icon} n="lock" s=${17} /></span><b>Log in</b><${Icon} n="chevr" s=${24} cls="mute" /></button></div>`;
-  return html`<div class="card flush"><div class="lrow"><span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="crown" s=${17} /></span><b>${a.username}</b><span class="cnt">${a.email || `via ${a.via}`}</span></div>
+  return html`<div class="card flush"><div class="lrow"><span class="lbadge" style="--lc:var(--sport-dark);--sz:28px"><${Icon} n="crown" s=${17} /></span><b>${a.username}</b><span class="cnt">${a.email || `via ${a.via}`}</span></div>
     <button class="lrow" onClick=${() => { signOut(); ui.toast('Signed out. Your board stays on this phone.'); }}>
       <span class="lbadge" style="--lc:#6B767A;--sz:28px"><${Icon} n="undo" s=${17} /></span><b>Sign out</b><span class="cnt">Preview only</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>`;
 }
@@ -2765,7 +2794,7 @@ function Profile({ s, set, ui }) {
         <span class="lbadge" style="--lc:#31A906;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Send feedback</b><span class="cnt">Ideas, bugs, likes</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
       <h3 class="sect">App previews</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'previews', k: 'previews' })}>
-        <span class="lbadge" style="--lc:#19579F;--sz:28px"><${Icon} n="play" s=${17} /></span><b>Preview the app</b><span class="cnt">Sign-up, tips, ads</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
+        <span class="lbadge" style="--lc:var(--sport-dark);--sz:28px"><${Icon} n="play" s=${17} /></span><b>Preview the app</b><span class="cnt">Sign-up, tips, ads</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
       <h3 class="sect">Data sources</h3>
       <p class="hint left">Player news and ADP each come through their own source, so a licensed feed can replace the samples without changing anything else.</p>
       <div class="dsrc"><b>Player news</b><div class="seg">${NEWS_CHOICES.map(([k, l]) => html`<button class=${cx((s.newsSource || 'sample') === k && 'on')} onClick=${() => set(S.update(s, x => { x.newsSource = k; }))}>${l}</button>`)}</div>
@@ -2858,7 +2887,7 @@ function CompareHome({ s, set, ui }) {
   const c = colsFor(s, g);
   // Kyle (Dec 20): Compare runs in sets. A set is up to SET_MAX players from the bucket (board order); when it's saved
   // they clear out of Compare and the next set is whoever is left.
-  const setIds = ids.slice(0, SET_MAX), more = ids.length - setIds.length;
+  const setIds = ids.slice(0, SET_MAX);
   const hero = setIds.slice(0, 2);
   const adpS = useAdp(s);
   const scr = useRef(null), sRef = useRef(s); sRef.current = s;
@@ -3335,10 +3364,13 @@ function App({ boot }) {
   const [tabTap, setTabTap] = useState({});
   const [s, setS] = useState(boot);
   S.setTeamPicks(s.teamColors);
+  document.documentElement.dataset.sport = s.sport;  // picks the sport colors in app.css
   // Kyle (Dec 21): Auto follows the phone's Day/Night setting live; Day or Night overrides it.
   const [sysDark, setSysDark] = useState(() => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
   useEffect(() => { const q = window.matchMedia && matchMedia('(prefers-color-scheme: dark)'); if (!q) return; const f = e => setSysDark(e.matches);
     q.addEventListener ? q.addEventListener('change', f) : q.addListener(f); return () => q.removeEventListener ? q.removeEventListener('change', f) : q.removeListener(f); }, []);
+  const [, setFont] = useState(0);
+  useEffect(() => { onFont = setFont; return () => { onFont = null; }; }, []);
   const board = s.theme === 'board';  // scoreboard theme rides on night
   const night = board || s.theme === 'night' || (s.theme !== 'day' && sysDark);
   const [tab, setTab] = useState(() => TABS.some(t => '#' + t[0] === location.hash) ? location.hash.slice(1) : 'rankings');
@@ -3388,6 +3420,9 @@ function App({ boot }) {
   const live = stack.filter(v => !v.leaving), top = live[live.length - 1];
   const props = { s, set, ui };
   const base = { rankings: Rankings, lists: Lists, compare: CompareHome, find: Find, profile: Profile }[tab];
+  // A card, sheet or toast opening over Rankings doesn't change it, so the 300-row board is reused instead of rebuilt.
+  // If Rankings starts reading something outside s, add it to this list.
+  const board0 = useMemo(() => tab === 'rankings' ? html`<${Rankings} ...${props} />` : null, [tab, s, tour, acct, PHOTO_REV, FONT_REV]);
   const fullscreen = top && top.type === 'duel';
   const cardup = stack.length > 0 && stack[stack.length - 1].type === 'player';   // Kyle: no tab bar on a player card; the card slides over it
 
@@ -3395,7 +3430,7 @@ function App({ boot }) {
   const adsUp = !!s.ads && !fullscreen && !cardup && !inlist && !(tour && !tour.leaving) && !(acct && !acct.leaving);   // sample ad banner rides above the tab bar
   return html`<div class=${cx('app', tour && !tour.leaving && 'touring', night && 'night', board && 'board', cardup && 'cardup', top && top.type === 'player' && 'cardin', inlist && 'inlist', adsUp && 'adsup')}>
     <div class="stage">
-      <${base} ...${props} />
+      ${board0 || html`<${base} ...${props} />`}
       ${stack.map((v, i) => html`<div class=${cx('pushed', v.type === 'duel' && 'up', v.type === 'player' && 'card', v.from && v.from.hero && 'morph', v.leaving && 'leaving')} key=${v.type + (v.id || v.k || i)} style=${`z-index:${10 + i}`}
         ref=${v.type === 'duel' ? el => morphRef(el, v) : v.type !== 'player' ? el => edgeBack(el, ui) : null}
         onClick=${v.type === 'player' ? e => { if (e.target === e.currentTarget && !v.leaving) ui.pop(); } : null}>

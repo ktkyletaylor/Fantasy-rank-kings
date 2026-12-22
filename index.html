@@ -20,7 +20,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap">
+  <!-- Figtree is only for devices without Avenir Next (not iPhones), so it must never hold up the first screen: app.js switches it on -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap" media="print" id="figtree">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/tour.css">
   <link rel="stylesheet" href="css/account.css">
@@ -28,6 +29,24 @@
   <link rel="stylesheet" href="css/auction.css">
   <link rel="stylesheet" href="css/share.css">
   <link rel="stylesheet" href="css/backup.css">
+  <!-- Fetch the app's files side by side instead of one after another as each import is discovered -->
+  <link rel="modulepreload" href="js/app.js">
+  <link rel="modulepreload" href="js/vendor/preact-htm.js">
+  <link rel="modulepreload" href="js/icons.js">
+  <link rel="modulepreload" href="js/data.js">
+  <link rel="modulepreload" href="js/store.js">
+  <link rel="modulepreload" href="js/engine.js">
+  <link rel="modulepreload" href="js/tour.js">
+  <link rel="modulepreload" href="js/account.js">
+  <link rel="modulepreload" href="js/motion.js">
+  <link rel="modulepreload" href="js/sources/adp.js">
+  <link rel="modulepreload" href="js/sources/news.js">
+  <link rel="modulepreload" href="js/sources/experts.js">
+  <link rel="modulepreload" href="js/ads.js">
+  <link rel="modulepreload" href="js/sharecard.js">
+  <link rel="modulepreload" href="js/auction.js">
+  <link rel="modulepreload" href="js/backup.js">
+  <link rel="preload" as="fetch" crossorigin href="data/mlb-2027-preseason.json">
 </head>
 <body>
   <!-- Netlify Forms: lets Netlify find the feedback form at deploy (the app posts to it from Profile > Send feedback) -->

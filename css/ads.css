@@ -20,7 +20,7 @@
 .adtxt small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .adtag{font-style:normal;font-size:9px;font-weight:800;letter-spacing:.06em;color:#6B767A;border:1px solid #D7DCDE;border-radius:4px;padding:0 4px;line-height:14px}
 .app.night .adtag{color:#8F9DA3;border-color:#24324F}
-.adcta{flex:none;font-size:13px;font-weight:700;color:#fff;background:var(--blue,#2172D1);border-radius:20px;padding:6px 12px}
+.adcta{flex:none;font-size:13px;font-weight:700;color:#fff;background:var(--blue);border-radius:20px;padding:6px 12px}
 
 /* sponsored row inside a list: opens like a seam, closes in reverse */
 .adrowwrap{overflow:hidden}
