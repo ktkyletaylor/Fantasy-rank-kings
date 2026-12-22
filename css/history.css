@@ -1,0 +1,10 @@
+/* Past seasons on the player card (js/history.js). Nothing here may change a cell's size. */
+.sgrid>div{position:relative;isolation:isolate}
+.sgrid small .yr{font-style:normal;font-weight:500;margin-left:3px}
+.sgrid small{white-space:nowrap}
+.sdrop label b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgrid .hghost{position:absolute;left:0;right:0;text-align:center;pointer-events:none}
+.sgrid .hgold{position:absolute;inset:4px 3px;z-index:-1;border-radius:8px;background:var(--gold);pointer-events:none}
+.sgrid .hgold.in{inset:0}
+.pcard .foot.fhide{visibility:hidden}
+.sgrid .hghost em{font-style:normal}

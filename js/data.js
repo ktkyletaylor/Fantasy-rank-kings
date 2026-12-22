@@ -178,7 +178,7 @@ function normalise(snap) {
   const TH = snap.hitterThrows || {};
   return snap.players.map(([rank, name, teamName, rankPos, d]) => {
     const isP = rankPos === 'SP' || rankPos === 'RP';
-    let id = slug(name); if (seen.has(id)) id += '-p'; seen.add(id);
+    let id = (snap.ids && snap.ids[name]) || slug(name); if (seen.has(id)) id += '-p'; seen.add(id);
     const [first, last] = splitName(name);
     const team = TEAM_ABBR[teamName] || 'FA';
     const noLine = d[3] == null || d[4] == null;   // no 2026 MLB line (prospect or missed the season): stats show dashes
@@ -256,9 +256,13 @@ export const TRENDING = ['konnor-griffin', 'kevin-mcgonigle', 'cam-schlittler', 
 export const LIST_ICONS = ['crown', 'flame', 'zzz', 'swap', 'trophy', 'star', 'bolt', 'gem', 'rocket', 'shield', 'heart', 'flag'];
 export const LIST_COLORS = ['#2172D1', '#E2532C', '#7A4FD6', '#16A06B', '#D9A400', '#D6336C', '#0B1A33', '#00809E'];
 export const LIST_TEMPLATES = [
-  ['Breakouts', 'flame', '#E2532C'], ['Sleepers', 'zzz', '#7A4FD6'], ['Players to Trade For', 'swap', '#00809E'],
-  ['AL MVP Predictions', 'trophy', '#D6336C'], ['NL MVP Predictions', 'trophy', '#2172D1']
-];
+  ['Breakouts', 'flame', '#E2532C'], ['Sleepers', 'zzz', '#7A4FD6'], ['Players to Trade For', 'swap', '#00809E']
+];   // Kyle (Dec 22): MVP picks moved to the Prediction side of the create sheet
+// Old plain lists made from the retired MVP suggestions; store.js turns them into real predictions.
+export const OLD_PRED_LISTS = { 'AL MVP Predictions': 'al-mvp', 'NL MVP Predictions': 'nl-mvp' };
+// Kyle (Dec 22): a template with a 4th entry (an award id from PREDICTIONS) is created as a real prediction list.
+export const templateOpts = ([name, icon, color, predict]) => predict
+  ? { name, icon, color, kind: 'prediction', predict, predictTitle: name } : { name, icon, color };
 
 export const SYSTEM_LISTS = [
   { id: 'keepers', name: 'Keepers', icon: 'lock', color: '#6B767A', system: true, players: ['pete-crow-armstrong', 'james-wood', 'cam-schlittler'] },

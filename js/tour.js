@@ -3,8 +3,8 @@
 // wizards were blank in Figma, so they follow the same layout).
 // Kyle: replay onboarding from Profile; everything slides in and out with easing, nothing just vanishes.
 import { html, useState, useEffect, useRef } from './vendor/preact-htm.js';
-import { Icon, TinyLock } from './icons.js';
-import { BY_ID, PLAYERS, LIST_TEMPLATES } from './data.js';
+import { Icon, TinyLock, awardIcon } from './icons.js';
+import { BY_ID, PLAYERS, SPORTS, LIST_TEMPLATES, templateOpts } from './data.js';
 import * as S from './store.js';
 import { ms } from './motion.js';
 
@@ -23,12 +23,15 @@ let T = { seen: {}, auto: false };
 try { T = { ...T, ...(JSON.parse(localStorage.getItem(TKEY) || '{}') || {}) }; } catch (e) { }
 const saveT = () => { try { localStorage.setItem(TKEY, JSON.stringify(T)); } catch (e) { } };
 export const TIPS = [
-  ['rankings', 'Rankings', 'Quick add and new tiers', 'rankings'],
+  ['rankings', 'Rankings', 'Quick add to a list', 'rankings'],
+  ['tier', 'Tier', 'Add and rename tiers', 'plus'],
   ['lists', 'Lists', 'Create custom lists', 'list'],
   ['compare', 'Compare', 'Swipe to rank', 'compare'],
   ['find', 'Find', 'Search and select players', 'find'],
 ];
 export const tipSeen = id => !!T.seen[id];
+// Kyle (Dec 22): a tip tied to an action (not a tab) shows once, the first time, while tips are on: e.g. the tier tip on the first + Add tier.
+export const tipDue = id => T.auto && !T.seen[id];
 export const markTip = id => { T.seen[id] = 1; saveT(); };
 // Tips pop up on a tab's first visit only after an onboarding run (the "new user" experience).
 export const tipsAuto = () => T.auto;
@@ -65,7 +68,11 @@ const Dots = ({ n, idx, go, cls }) => html`<div class=${cx('tdots', cls)}>${Arra
 // ---------------------------------------------------------------- players for the demos
 const topIds = s => (s.order?.[s.sport] || PLAYERS.map(p => p.id)).filter(id => BY_ID[id]);
 const hitters = s => topIds(s).filter(id => BY_ID[id].group === 'hitters');
-const meta = p => `${p.team} - ${p.pos.join(',')}`;
+// Dec 22 (Kyle): same as the app's rows: team • positions, and the keeper lock after the name.
+const meta = p => html`${p.team}<i class="sp"></i>${p.pos.join('/')}`;
+const nameLock = (s, p) => html`<span class="nmx">${p.first} ${p.last}</span>${S.inList(s, 'keepers', p.id) && html`<${TinyLock} />`}`;
+// The board's first three columns, in the order the app shows them (your chosen columns, then the rest).
+const demoCols = (s, p) => { const ch = s.cols?.[p.group] || [], all = (SPORTS.baseball.groups[p.group]?.stats || []).map(x => x[1]); return [...ch, ...all.filter(k => !ch.includes(k))].slice(0, 3); };
 const IMG = id => `img/p/${id}.webp`;
 
 // ---------------------------------------------------------------- onboarding
@@ -75,7 +82,7 @@ function OnbRank({ s }) {
   const ids = topIds(s).slice(0, 4);
   return html`<div class="ocirc orank"><div class="olist">
     <div class="ohd">Overall <i class="tri"></i></div><div class="ocol"><span>☰</span>PLAYER</div>
-    ${ids.map((id, i) => { const p = BY_ID[id]; return html`<div class=${cx('obrow', i === 1 && 'swapdn', i === 2 && 'swapup')}><b>${i + 1}</b><div><span>${S.inList(s, 'keepers', id) && html`<${TinyLock} />`}${p.first} ${p.last}</span><small>${meta(p)}</small></div></div>`; })}
+    ${ids.map((id, i) => { const p = BY_ID[id]; return html`<div class=${cx('obrow', i === 1 && 'swapdn', i === 2 && 'swapup')}><b>${i + 1}</b><div><span>${nameLock(s, p)}</span><small>${meta(p)}</small></div></div>`; })}
   </div></div>`;
 }
 // Kyle (Dec 21): a finger swipes the right-hand player down; he sinks and Shohei Ohtani drops in from above,
@@ -96,13 +103,13 @@ function OnbCompare({ s }) {
 // Kyle (Dec 21): the rows rise in from the bottom one after another, and the list is fuller, predictions included.
 // Lists you don't have yet are filled in from the templates with sample counts so the slide never looks empty.
 const ONB_DEMO = [['Breakouts', 'flame', '#E2532C', 12], ['Sleepers', 'zzz', '#7A4FD6', 8], ['Rookies to Watch', 'sparkle', '#00809E', 6],
-  ['AL MVP Predictions', 'trophy', '#D6336C', 5, 1], ['NL MVP Predictions', 'trophy', '#2172D1', 5, 1], ['AL Cy Young', 'trophy', '#FABD1B', 5, 1]];
+  ['AL MVP Predictions', 'trophy', '#D6336C', 5, 'al-mvp'], ['NL MVP Predictions', 'trophy', '#2172D1', 5, 'nl-mvp'], ['AL Cy Young', 'trophy', '#FABD1B', 5, 'al-cy']];
 function OnbLists({ s }) {
   const mine = s.lists.filter(l => l.id !== 'compare');
   const have = new Set(mine.map(l => l.name.toLowerCase()));
-  const row = (name, icon, color, n, pred) => ({ name, icon: pred ? 'trophygold' : icon, color, n, pred });
+  const row = (name, icon, color, n, pred) => ({ name, icon: pred ? awardIcon(pred) : icon, color, n, pred });   // Dec 22: per-award icons
   const reg = mine.filter(l => l.kind !== 'prediction').map(l => row(l.name, l.icon, l.color, l.players.length));
-  const pre = mine.filter(l => l.kind === 'prediction').map(l => row(l.name, 'trophy', l.color, l.players.length, 1));
+  const pre = mine.filter(l => l.kind === 'prediction').map(l => row(l.name, 'trophy', l.color, l.players.length, l.predict || 1));
   for (const [n, i, c, k, p] of ONB_DEMO) if (!have.has(n.toLowerCase())) (p ? pre : reg).push(row(n, i, c, k, p));
   const sys = reg.filter(l => /^(keepers|target|watchlist|avoid)$/i.test(l.name)), own = reg.filter(l => !sys.includes(l));
   const items = [...sys.slice(0, 2), ...own.slice(0, 2), 'Predictions', ...pre.slice(0, 2)];
@@ -127,31 +134,50 @@ const OnbCrown = () => html`<div class="ocirc ocrown"><i class="rays"></i><i cla
   <span class="ring">${Array.from({ length: 8 }, (_, i) => html`<i style=${`--k:${i}`}></i>`)}</span>
   <span class="cr"><${Icon} n="crown" s=${120} /></span></div>`;
 
+// Kyle (Dec 22): onboarding opens up. Slide 1 is the circle; it grows into a big window onto the real app, one moment
+// per slide (pictures of the real screens in img/onb). Rankings: a player moves up and back down. Photo view: a tap on
+// Filters, then the faces wipe in with the leader in gold. Card, Compare duel, then "whose rankings" (the planned last
+// step; only ours is live so far). The exit is unchanged: onboarding slides down onto the app.
+const OIMG = n => `img/onb/${n}.webp`;
 const SLIDES = [
-  ['Rank em’', 'Who ya got #1 overall? Rank the players how you want, overall and by position.', OnbRank],
-  ['Compare Players', 'Who would you rather have? Swipe to rank head to head, or poll your friends to see what they think.', OnbCompare],
-  ['Create Custom Lists', 'Make a custom list for your MVP Predictions, or Rookies you want to keep an eye on, or any kind of list.', OnbLists],
-  ['Recreate Your League', 'Recreate your league to track dynasty and keeper leagues.', OnbLeague],
-  ['Rule Your League', 'So long spreadsheets. Your rankings, lists and tiers all live right here.', OnbCrown],
+  ['Rank em’', 'Who ya got #1 overall? Rank the players how you want, overall and by position.', 'rank'],
+  ['See the faces', 'Prefer faces to numbers? Turn on Leaders in Filters for headshots and one stat, leader in gold.', 'photo'],
+  ['Every player, one swipe', 'Tap a player for his card. Swipe up for the next one, down for the one before.', 'card'],
+  ['Compare Players', 'Who would you rather have? Swipe to rank head to head, or poll your friends.', 'duel'],
+  ['Whose rankings do you align with most?', 'Pick where you start. You can move anyone from there.', 'align'],
 ];
-
-// welcome: the first-launch version for league-mates (Kyle, Dec 21): no sign-up, the last slide says how it works.
-const WELCOME_LAST = ['Rule Your League', 'You’re one of the first to try it. Your rankings save on this phone. Tell us what you think in Profile › Send feedback.'];
+const WELCOME_LAST = ['Whose rankings do you align with most?', 'You’re one of the first to try it. Your rankings save on this phone. Tell us what you think in Profile › Send feedback.'];
+const SOURCES = [['Rank Kings', 'Our top 300', ['elly-de-la-cruz', 'pete-crow-armstrong', 'shohei-ohtani'], true],
+  ['Yahoo', 'Coming soon', ['shohei-ohtani', 'aaron-judge', 'bobby-witt-jr']], ['ESPN', 'Coming soon', ['aaron-judge', 'shohei-ohtani', 'juan-soto']],
+  ['An expert’s top 300', 'Coming soon', ['bobby-witt-jr', 'junior-caminero', 'corbin-carroll']]];
+function OnbPage({ k }) {
+  if (k === 'rank') return html`<div class="opg rank"><div class="oshot"><img src=${OIMG('rank')} alt="Rankings" draggable="false" /><i class="oblank"></i><i class="omv r2"></i><i class="omv r3"></i></div></div>`;
+  if (k === 'photo') return html`<div class="opg photo"><img src=${OIMG('rank')} alt="" draggable="false" /><img class="oph" src=${OIMG('photo')} alt="Photo view" draggable="false" /><i class="oedge"></i><i class="otap"></i><span class="olbl">Filters › Leaders</span></div>`;
+  if (k === 'align') return html`<div class="opg align"><h4>Start from</h4>${SOURCES.map(([n, d, f, on]) => html`<div class=${cx('osrc', on ? 'on' : 'soon')}><div><b>${n}</b><small>${d}</small></div><span class="ofaces">${f.map(x => html`<img src=${`img/p/${x}.webp`} alt="" draggable="false" />`)}</span></div>`)}</div>`;
+  return html`<div class=${cx('opg', k)}><img src=${OIMG(k)} alt="" draggable="false" /></div>`;
+}
 export function Onboarding({ s, leaving, onDone, welcome }) {
   const [idx, setIdx] = useState(0);
   const pg = usePager(SLIDES.length, idx, setIdx);
   const last = idx === SLIDES.length - 1;
   const shown = useShown();
-  return html`<div class=${cx('onb', shown && !leaving && 'in', leaving && 'leaving')} role="dialog" aria-label="Welcome to Fantasy Rank Kings">
+  const stage = useRef(null);
+  const [pw, setPw] = useState(350);
+  useEffect(() => { const el = stage.current; if (!el) return;
+    const fit = () => { const cs = getComputedStyle(el); setPw(Math.round(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))); };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect(); }, []);
+  return html`<div class=${cx('onb', 'onb3', `at${idx}`, shown && !leaving && 'in', leaving && 'leaving')} style=${`--pw:${pw}`} role="dialog" aria-label="Welcome to Fantasy Rank Kings">
     <div class="otop"><${LogoF} /><button class="oskip" onClick=${() => onDone('skip')}>SKIP</button></div>
-    <div class="otrack" ...${pg.on}>
-      <div class=${cx('orail', pg.dragging && 'drag')} style=${`transform:translateX(calc(${-idx * 100}% + ${pg.dx}px))`}>
-        ${SLIDES.map(([t, d, V], i) => { if (welcome && i === SLIDES.length - 1) [t, d] = WELCOME_LAST; return html`<section class=${cx('oslide', i === idx && 'on')} aria-hidden=${i !== idx}>
-          <${V} s=${s} /><h2>${t}</h2><p>${d}</p></section>`; })}
-      </div>
+    <div class="obody" ...${pg.on}>
+      <div class="ostage" ref=${stage}><div class="owin"><div class=${cx('orail3', pg.dragging && 'drag')} style=${`transform:translateX(${-idx * pw + pg.dx}px)`}>
+        ${SLIDES.map(([, , k]) => html`<${OnbPage} k=${k} />`)}
+      </div></div></div>
+      <div class="owords"><div class=${cx('owrail', pg.dragging && 'drag')} style=${`transform:translateX(calc(${-idx * 100}% + ${pg.dx}px))`}>
+        ${SLIDES.map(([t, d], i) => { if (welcome && i === SLIDES.length - 1) [t, d] = WELCOME_LAST; return html`<section class=${cx('ow', i === idx && 'on')} aria-hidden=${i !== idx}><h2>${t}</h2><p>${d}</p></section>`; })}
+      </div></div>
     </div>
     <div class="obot">
-      <button class="obtn" onClick=${() => last ? onDone('create') : setIdx(idx + 1)}>${last ? (welcome ? 'Get Started' : 'Create Account') : 'Next'}</button>
+      <button class="obtn" onClick=${() => last ? onDone('create') : setIdx(idx + 1)}>${last ? (welcome ? 'Start ranking' : 'Create Account') : 'Next'}</button>
       <${Dots} n=${SLIDES.length} idx=${idx} go=${setIdx} />
       ${welcome ? html`<span class="olink ospace" aria-hidden="true"> </span>` : html`<button class="olink" onClick=${() => onDone('login')}>Log In</button>`}
     </div>
@@ -161,15 +187,15 @@ export function Onboarding({ s, leaving, onDone, welcome }) {
 // ---------------------------------------------------------------- wizard visuals
 function DemoRow({ p, rank, cls, s, children, nostats }) {
   return html`<div class=${cx('wrow', cls)}><div class="wmain"><b class="trk">${rank}</b>
-    <div class="twho"><span>${S.inList(s, 'keepers', p.id) && html`<${TinyLock} />`}${p.first} ${p.last}</span><small>${meta(p)}</small></div>
-    ${!nostats && html`<span class="wc">${p.s.age}</span><span class="wc">${p.s.avg ?? p.s.era}</span><span class="wc">${p.s.hr ?? p.s.k}</span>`}</div>${children}</div>`;
+    <div class="twho"><span>${nameLock(s, p)}</span><small>${meta(p)}</small></div>
+    ${!nostats && demoCols(s, p).map(k => html`<span class="wc">${p.s[k] ?? '–'}</span>`)}</div>${children}</div>`;
 }
 function VisQuickAdd({ s }) {
   const ids = topIds(s).slice(3, 6), ps = ids.map(id => BY_ID[id]);
   return html`<div class="wvis">
-    <div class="wband">
+    <div class="wband qa2 qa3">
       <${DemoRow} s=${s} p=${ps[0]} rank=${4} />
-      <div class="wslide"><div class="wdrawer"><${Icon} n="avoid" s=${30} /><${Icon} n="target" s=${30} /><span class="dplus"><${Icon} n="plusc" s=${30} /></span></div>
+      <div class="wslide"><div class="wdrawer"><span class="qd qav"><${Icon} n="avoid" s=${32} /></span><span class="qd qtg"><${Icon} n="target" s=${32} /></span><span class="qd qad"><${Icon} n="plusc" s=${32} /></span><i class="qtap"></i></div>
         <${DemoRow} s=${s} p=${ps[1]} rank=${5} cls="pull" nostats><i class="finger trail"></i></${DemoRow}></div>
       <${DemoRow} s=${s} p=${ps[2]} rank=${6} />
     </div>
@@ -190,18 +216,20 @@ function VisTier({ s }) {
   const row = (p, i) => html`<${DemoRow} s=${s} p=${p} rank=${t0 + i + 1} />`;
   return html`<div class="wvis"><div class="wband tierdemo t5">
     <div class="tup"><div class="thdr">${name}</div>${ps.slice(0, 3).map(row)}<i class="finger vt f1"></i></div>
-    <div class="tseam"><i class="tfg"></i><i class="tfb"><span class="tnm"><span class="n1">${NEXT_TIER[name] || 'New Tier'}</span><span class="n2">Almost Stars</span><i class="caret"></i></span><i class="tap"></i></i></div>
+    <div class="tseam"><i class="tfg"></i><i class="tfb"><span class="trm">Remove</span><span class="tsw"><span class="tnm"><span class="n1">${NEXT_TIER[name] || 'New Tier'}</span><span class="n2">Almost Stars</span><i class="caret"></i></span><i class="tap"></i><i class="tap2"></i></span></i></div>
     <div class="tdn">${ps.slice(3).map((p, i) => row(p, i + 3))}<i class="finger vt f2"></i></div>
   </div></div>`;
 }
+// Dec 22: LIST_TEMPLATES lost its predictions; the tip adds two real prediction lists back (same shape as the create sheet's).
+const TIP_LISTS = () => [...LIST_TEMPLATES, ['AL MVP', 'trophy', '#FABD1B', 'al-mvp'], ['NL MVP', 'trophy', '#FABD1B', 'nl-mvp']];
 function VisLists({ s, picked, setPicked }) {
   const have = new Set(s.lists.map(l => l.name.toLowerCase()));
   // Until you tap one yourself, a finger taps two of them on a loop (Figma 5.0 -> 5.0.1).
-  return html`<div class="wvis"><div class=${cx('wband wlists nodrag', !picked.length && 'demo')}>${LIST_TEMPLATES.map(([name, icon, color], i) => {
+  return html`<div class="wvis"><div class=${cx('wband wlists nodrag', !picked.length && 'demo')}>${TIP_LISTS().map(([name, icon, color, predict], i) => {
     const got = have.has(name.toLowerCase()), on = picked.includes(name);
     return html`<button class=${cx('wl', on && 'on', got && 'got')} style=${`--i:${i}`} disabled=${got} onClick=${() => setPicked(on ? picked.filter(x => x !== name) : [...picked, name])}>
-      <span class="li" style=${`color:${color}`}><${Icon} n=${icon} s=${26} /></span><b>${name}</b>
-      ${got ? html`<small>Added</small>` : html`<span class=${cx('pl', (i === 1 || i === 3) && 'd' + i)}><${Icon} n=${on ? 'plusc' : 'pluso'} s=${28} /><span class="plf"><${Icon} n="plusc" s=${28} /></span><i class="tap"></i></span>`}</button>`;
+      <span class="li" style=${`color:${color}`}><${Icon} n=${predict ? awardIcon(predict) : icon} s=${26} /></span><b>${name}</b>
+      ${got ? html`<small>Added</small>` : html`<span class=${cx('pl', (i === 1 || i === 3) && 'd' + i)}><${Icon} n=${on ? 'checkc' : 'pluso'} s=${32} /><span class="plf"><${Icon} n="checkc" s=${32} /></span><i class="tap"></i></span>`}</button>`;
   })}</div></div>`;
 }
 function VisCompare({ s }) {
@@ -214,32 +242,46 @@ function VisCompare({ s }) {
 }
 // Kyle (Dec 21): the Find tip leads with stat lines: tap ".300+ AVG" and "20+ SB", the matches rise in.
 const fmt3 = v => v == null ? '–' : typeof v === 'number' ? v.toFixed(3).replace(/^0/, '') : v;
+// Kyle (Dec 22): .300+ AVG is already on, so its hitters are already listed. A tap on 20+ SB narrows it: the players
+// who don't steal slide out and the ones who fit both close up. Real numbers from the app's data.
 function VisFind({ s }) {
   const hs = hitters(s).map(id => BY_ID[id]), n = v => +v || 0;
-  let hit = hs.filter(p => n(p.s.avg) >= .3 && n(p.s.sb) >= 20);
-  if (!hit.length) hit = hit.concat(hs.filter(p => !hit.includes(p) && n(p.s.sb) >= 20).sort((x, y) => n(y.s.avg) - n(x.s.avg)));
-  hit = hit.slice(0, 3);
-  const chips = ['.300+ AVG', '20+ SB', '30+ HR', '90+ R', '90+ RBI', '.850+ OPS'];
-  return html`<div class="wvis"><div class="wband fdemo2">
-    <div class="fchips">${chips.map((c, i) => html`<span class=${cx('fch', i < 2 && 'c' + i)} style=${`--i:${i}`}>${c}${i < 2 && html`<i class="tap"></i>`}</span>`)}</div>
-    <div class="fmatch" style=${`height:${40 + hit.length * 56}px`}>
-      <div class="fmhead"><b>Matches</b><span>AVG</span><span>SB</span></div>
-      ${hit.map((p, i) => html`<div class="fmr" style=${`--i:${i}`}><div class="twho"><span>${p.first} ${p.last}</span><small>${meta(p)}</small></div>
-        <span class="fv">${fmt3(p.s.avg)}</span><span class="fv">${p.s.sb ?? '–'}</span></div>`)}
+  const avg = hs.filter(p => n(p.s.avg) >= .3), both = avg.filter(p => n(p.s.sb) >= 20).slice(0, 2);
+  let rows = avg.slice(0, 5);
+  for (const p of both) if (!rows.includes(p)) rows[rows.length - 1 - both.indexOf(p)] = p;   // keep both matches on screen
+  rows = avg.filter(p => rows.includes(p));                                                     // board order
+  let k = 0;
+  const pos = rows.map(p => both.includes(p) ? k++ : -1);
+  const chips = ['hits .300+', 'steals 20+', 'hits 30+ HR', 'scores 90+', 'drives in 90+', 'has an .850+ OPS'];
+  // Columns follow the real Find screen: the stat lines you picked first, then your Find columns (R, HR, RBI by default).
+  const all = SPORTS.baseball.groups.hitters, mineF = (s.findCols?.hitters || []).filter(k => all.stats.some(x => x[1] === k));
+  const fk = mineF.length ? mineF : all.compare.slice(1, 4);
+  const k1 = [...new Set(['avg', ...fk])].slice(0, 3), k2 = [...new Set(['avg', 'sb', ...fk])].slice(0, 3);
+  const lab = k => (all.stats.find(x => x[1] === k) || [k.toUpperCase()])[0];
+  const val = (p, k) => k === 'avg' ? fmt3(p.s.avg) : p.s[k] ?? '–';
+  const cell = (a, b, cls) => a === b ? html`<span class=${cls}>${a}</span>` : html`<span class=${cx(cls, 'swap')}><i>${a}</i><i>${b}</i></span>`;
+  return html`<div class="wvis"><div class="wband fdemo2 fd3 fd4">
+    <div class="fchips">${chips.map((c, i) => html`<span class=${cx('fch', i < 2 && 'c' + i)} style=${`--i:${i}`}>${c}${i === 1 && html`<i class="tap"></i>`}</span>`)}</div>
+    <div class="fmatch" style=${`--h0:${36 + rows.length * 60}px;--h1:${36 + Math.max(1, both.length) * 60}px`}>
+      <div class="fmhead"><b>Matches</b>${k1.map((k, j) => cell(lab(k), lab(k2[j]), ''))}</div>
+      ${rows.map((p, i) => html`<div class=${cx('fmr', pos[i] < 0 ? 'drop' : 'keep')} style=${`top:${36 + i * 60}px;--i:${i};--dy:${(pos[i] - i) * 60}px`}><b class="frk">${S.overallRank(s, p.id) || '–'}</b><div class="twho"><span>${p.first} ${p.last}</span><small>${meta(p)}</small></div>
+        ${k1.map((k, j) => cell(val(p, k), val(p, k2[j]), 'fv'))}</div>`)}
     </div>
   </div></div>`;
 }
 
 // id -> pages [title, copy, Visual]
 const WIZ = {
-  rankings: [['Quick Add a Player to a List', 'Add a player to a list by pulling the player’s name to the right.', VisQuickAdd],
-    ['Add a Tier', 'Pull players apart to quickly add a tier.', VisTier]],
+  // Kyle (Dec 22): the first Rankings visit teaches only the drawer; the tier tip waits for the first time they add a tier.
+  rankings: [['Quick Add a Player to a List', 'Add a player to a list by pulling the player’s name to the right.', VisQuickAdd]],
+  tier: [['Add a Tier', 'Pull two players apart to add a tier between them. Tap its name to rename it, or swipe it left to remove it.', VisTier]],
   lists: [['Create Custom Lists', 'Create your own lists of players. Here are some examples of types of lists you can make and even share to your friends…', VisLists]],
   compare: [['Swipe to Rank', 'Who would you rather have? Swipe a player up to rank them higher, or down to drop them. Every call updates all your boards.', VisCompare]],
-  find: [['Find Players', 'Find a specific kind of player. Tap stat lines like .300+ AVG and 20+ SB to see everyone who fits.', VisFind]],
+  find: [['Find Players', 'Find a specific kind of player. Find a player who hits .300+ and steals 20+: tap both to see everyone who fits.', VisFind]],
 };
 
-export function Wizard({ id, s, set, leaving, onClose, toast }) {
+// instant: already in place (no slide up). held: onboarding still covers it, so the demo waits (Kyle, Dec 22).
+export function Wizard({ id, s, set, leaving, onClose, toast, instant, held }) {
   const pages = WIZ[id] || WIZ.rankings;
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState([]);
@@ -249,10 +291,10 @@ export function Wizard({ id, s, set, leaving, onClose, toast }) {
   const up = e => { if (pg.on.onPointerUp(e) === 'tap' && !e.target.closest('button,.nodrag') && idx < pages.length - 1) setIdx(idx + 1); };
   const create = () => {
     let ns = s;
-    for (const name of picked) { const tp = LIST_TEMPLATES.find(x => x[0] === name); if (tp) [ns] = S.createList(ns, { name: tp[0], icon: tp[1], color: tp[2] }); }
+    for (const name of picked) { const tp = TIP_LISTS().find(x => x[0] === name); if (tp) [ns] = S.createList(ns, templateOpts(tp)); }
     set(ns); toast(`${picked.length} ${picked.length === 1 ? 'list' : 'lists'} added`, 'green'); onClose();
   };
-  return html`<div class=${cx('wiz', shown && !leaving && 'in', leaving && 'leaving')} role="dialog" aria-label=${t} ...${pg.on} onPointerUp=${up}>
+  return html`<div class=${cx('wiz', (shown || instant) && !leaving && 'in', leaving && 'leaving', instant && 'instant', held && 'held')} role="dialog" aria-label=${t} ...${pg.on} onPointerUp=${up}>
     <div class="wpages" style=${`transform:translateX(calc(${-idx * 100}% + ${pg.dx}px))`}>
       ${pages.map(([pt, pd, PV], i) => html`<section class=${cx('wpage', i === idx && 'on')} aria-hidden=${i !== idx}>
         <div class="wcopy"><h2>${pt}</h2><p>${pd}</p></div>

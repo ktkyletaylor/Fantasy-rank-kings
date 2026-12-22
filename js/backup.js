@@ -8,7 +8,7 @@ export const BACKUP_APP = 'fantasy-rank-kings';
 export const BACKUP_FORMAT = 1;
 const STATE_KEY = 'frk:v2';
 // Extras saved alongside the state. Keys must stay in step with the modules that own them.
-export const EXTRA_KEYS = ['frk:photos:v1', 'frk:motion:v3', 'frk:tips:v1', 'frk:account:v1', 'frk:sharesize', 'frk:pulltip:v1', 'frk:welcome:v1'];
+export const EXTRA_KEYS = ['frk:photos:v1', 'frk:motion:v3', 'frk:tips:v1', 'frk:account:v1', 'frk:sharesize', 'frk:pulltip:v1', 'frk:pulltipn:v1', 'frk:welcome:v1', 'frk:keepercards:v1'];
 
 const ls = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },

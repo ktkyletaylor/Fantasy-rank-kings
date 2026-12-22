@@ -1,0 +1,92 @@
+/* Keeper cards (Kyle, Dec 22): a team's keepers as cards in clear cases, opened from the Keepers list. Loaded with
+   js/keepercards.js the first time it opens. Every class starts with kc- so nothing here touches the rest of the app. */
+.kcards{position:absolute;inset:0;container-type:size;overflow:clip}
+.kcards *{box-sizing:border-box;min-width:0}
+.kcards h2,.kcards p{margin:0}
+.kcards svg{display:block;flex:none}
+.kcards button{border:0;padding:0;background:none;color:inherit;font:inherit;cursor:pointer}
+.kcards [hidden]{display:none!important}
+/* iPhone home-screen apps tint the status bar from the body: match the dimmed list behind the cards */
+@media(max-width:500px){html:has(.kc-deck.kc-on),html:has(.kc-deck.kc-on) body{background:#4C4C4C!important}html:has(.app.night .kc-deck.kc-on),html:has(.app.night .kc-deck.kc-on) body{background:#03050A!important}}
+/* Deck sheet: slides up, exit slides down. The scrim only dims by background colour. */
+.kc-scrim{position:absolute;inset:0;background:#0000;pointer-events:none;transition:background-color var(--m-base) var(--e-move)}
+.kc-scrim.kc-on{background:#000000b3;pointer-events:auto}
+.kc-deck{position:absolute;inset:calc(var(--sat,0px) + 10px) 0 0;display:flex;flex-direction:column;background:linear-gradient(#1b2c4e,#0a1530 58%,#050c1d);color:#fff;border-radius:20px 20px 0 0;overflow:hidden;
+  transform:translateY(102%);visibility:hidden;transition:transform var(--m-base) var(--e-exit),visibility 0s var(--m-base);touch-action:pan-x}
+.kc-deck.kc-on{transform:none;visibility:visible;transition:transform var(--m-base) var(--e-enter)}
+.kc-deck.kc-drag{transition:none}
+.kc-dh{position:relative;display:flex;align-items:center;padding:20px 12px 0 20px;flex:none}
+.kc-dh>div{flex:1}.kc-dh h2{font-size:24px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc-dh h2.kc-long{font-size:20px;line-height:29px}
+.kc-dh p{font-size:14px;font-weight:600;color:#B9C6DC}
+.kc-grab{position:absolute;top:8px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:3px;background:#ffffff59}
+.kcards .kc-x{width:44px;height:44px;border-radius:50%;background:#fff;color:#15223D;display:grid;place-items:center}
+.kcards .kc-cm{width:44px;height:44px;border-radius:50%;margin-right:8px;background:#ffffff1f;display:grid;place-items:center}
+.kc-rail{flex:1;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain;outline:0;
+  /* --w = card width; everything on the slab is sized in em of it, so it fits any phone */
+  --w:min(75cqw,calc((100cqh - var(--sat,0px) - var(--sab,0px) - 170px)*.565));--sw:calc(var(--w)*1.13);--gap:calc(var(--w)*.01);
+  padding:0 calc((100% - var(--sw))/2);gap:var(--gap)}
+.kc-rail::-webkit-scrollbar{display:none}
+.kc-item{flex:none;width:var(--sw);scroll-snap-align:center;scroll-snap-stop:always;font-size:calc(var(--w)/28.6);position:relative}
+.kc-fan,.kc-zoom{will-change:transform}
+.kc-item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.kc-flip{cursor:pointer}
+/* The flip never stacks two faces in 3D (iPhone showed the front through the back): js/app.js turns the slab edge-on,
+   swaps which face exists, then turns it the rest of the way. */
+.kc-flip{position:relative;display:block;width:100%}
+.kc-flip .kc-b,.kc-flip.kc-back .kc-f{visibility:hidden}.kc-flip.kc-back .kc-b{visibility:visible}
+
+/* The slab: clear acrylic with a milled edge, a paper label in its own window, and the card in a recessed well */
+.kc-slab{position:relative;padding:1.75em 1.86em 1.95em;border-radius:2em;overflow:hidden;
+  background:linear-gradient(#ffffff57,#ffffff2b 30%,#ffffff24 70%,#ffffff40);
+  box-shadow:inset 0 0 0 1px #ffffff85,inset 0 0 0 .7em #ffffff1a,inset 0 0 0 .8em #ffffff47,inset 0 -.5em .6em #0000002e}
+.kc-slab.kc-b{position:absolute;inset:0}
+.kc-label{position:relative;display:flex;align-items:center;gap:.9em;height:5.4em;padding:0 1.1em;border-radius:.6em;background:#fff;color:#15223D;box-shadow:0 0 0 .22em #00000038,0 0 0 .32em #ffffff40}
+.kc-label .kc-cr{color:#B98500;flex:none}.kc-label .kc-cr svg{width:2.4em;height:2.4em}
+.kc-label div{flex:1}.kc-label b{display:block;font-size:1.5em;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc-label small{display:block;font-size:1.3em;font-weight:600;line-height:1.25;color:#5F6D74;white-space:nowrap}
+.kc-label .kc-rk{flex:none;text-align:center}.kc-label .kc-rk b{font-size:2.3em;line-height:1;font-variant-numeric:tabular-nums}
+.kc-ridge{position:relative;height:1.35em}
+.kc-ridge::after{content:"";position:absolute;left:-1em;right:-1em;top:.62em;height:1px;background:#ffffff70;box-shadow:0 1px 0 #0000003d}
+.kc-card{position:relative;height:40em;border-radius:1em;overflow:hidden;background:var(--tc);color:#fff;box-shadow:0 0 0 .22em #00000047,0 0 0 .32em #ffffff4d}
+.kc-nm{position:absolute;z-index:3;left:1.6em;top:1.4em;line-height:1}
+.kc-nm small{display:block;font-size:1.5em;font-weight:600}.kc-nm b{display:block;font-weight:700;line-height:1.15;letter-spacing:-.01em;white-space:nowrap}
+.kc-nm span{display:block;font-size:1.3em;font-weight:600;margin-top:.35em}
+.kc-shine{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.kc-f .kc-nm{text-shadow:0 1px 2px #00000080,0 0 .8em #0000004d}
+.kc-ph{position:absolute;z-index:1;left:50%;bottom:7.2em;width:32em;height:25.33em;margin-left:-16em; pointer-events:none}
+/* No photo: Kyle's cap silhouette at its true shape, sized so the cap, shoulders and bottom edge sit where a real photo's do,
+   in a lighter tone of the team colour. The grey art goes faintly on top for the cap's own lines. */
+.kc-ph.kc-sil{height:auto;width:26em;margin-left:-13em;aspect-ratio:var(--ar);background:linear-gradient(color-mix(in srgb,var(--tc) 50%,#D5DEE6),color-mix(in srgb,var(--tc) 72%,#9AA8B4));-webkit-mask:var(--sil) 50% 100%/100% 100% no-repeat;mask:var(--sil) 50% 100%/100% 100% no-repeat}
+.kc-ph.kc-sil img{opacity:.28}
+.kc-ph img{width:100%;height:100%;display:block;-webkit-user-drag:none}
+/* Stats sit on the team colour, above the gloss so a reflection never crosses a number */
+.kc-stats{position:absolute;z-index:3;left:0;right:0;bottom:0;height:7.2em;overflow:hidden;padding:.9em .7em 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:6.4em;
+  background:color-mix(in srgb,var(--tc) 84%,#000);border-top:1px solid #ffffff52}
+.kc-stats span,.kc-full span{display:flex;flex-direction:column;align-items:center;font-variant-numeric:tabular-nums}
+.kc-stats b,.kc-full b{font-size:2.1em;font-weight:700;line-height:1.2}.kc-stats b.kc-lg,.kc-full b.kc-lg{font-size:1.8em;line-height:1.4}
+.kc-stats small,.kc-full small{font-size:1.3em;font-weight:600;line-height:1.2}
+.kc-stats .kc-none{grid-column:1/-1;font-size:1.6em;font-weight:600;align-self:start;padding-top:.7em;text-align:center;line-height:1.2}
+.kc-full{position:absolute;left:0;right:0;bottom:1.2em;padding:0 .7em;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:6.7em}
+.kc-bio{position:absolute;z-index:3;right:1.6em;top:1.5em;text-align:right;font-size:1.3em;font-weight:600;line-height:1.45}
+.kc-rule{position:absolute;left:1.6em;right:1.6em;top:10em;height:1px;background:#ffffff52}
+.kc-full .kc-none{grid-column:1/-1;font-size:1.6em;font-weight:600;text-align:center;align-self:start}
+/* Gloss (Kyle: the slanted beams were a bit much): no streaks. One wide, soft highlight follows the light; the edges carry the glass. */
+.kc-gloss{position:absolute;z-index:2;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit}
+.kc-gloss i{position:absolute;left:-30%;top:-25%;width:160%;height:95%;background:radial-gradient(closest-side,#ffffff2b,#ffffff1c 35%,#ffffff0a 70%,#fff0);will-change:transform}
+/* Border shine: two soft glows that travel round the case. They sit under the label and the card, which hide all but the border. */
+.kc-rim{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+.kc-rim i{position:absolute;left:0;top:0;width:22em;height:22em;margin:-11em 0 0 -11em;background:radial-gradient(closest-side,#ffffffd9,#ffffff73 38%,#ffffff1f 72%,#fff0);will-change:transform}
+.kc-rim i+i{width:16em;height:16em;margin:-8em 0 0 -8em;background:radial-gradient(closest-side,#d6ecff99,#d6ecff40 45%,#d6ecff00)}
+.kc-edge{position:absolute;z-index:4;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset .12em .12em 0 #ffffffa6,inset -.1em -.1em 0 #ffffff59}
+
+.kc-foot{flex:none;padding:0 20px calc(14px + var(--sab,0px));display:grid;justify-items:center;gap:8px}
+.kcards .kc-pos{display:flex;align-items:center;gap:8px;height:20px}
+.kcards .kc-pos button{display:none;width:44px;height:44px;place-items:center}.kcards .kc-pos button:disabled{color:#5d6d8c;cursor:default}
+@media(hover:hover){.kc-pos button{display:grid}}
+.kc-dots{display:flex;gap:8px}.kc-dots i{width:7px;height:7px;border-radius:50%;background:#ffffff4d;transition:transform var(--m-fast) var(--e-move),background-color var(--m-fast) var(--e-move)}
+.kc-dots i.kc-on{background:#fff;transform:scale(1.35)}
+.kcards .kc-cm{transition:background-color var(--m-base) var(--e-move),color var(--m-base) var(--e-move)}.kcards .kc-cm[aria-pressed=true]{background:#FABD1B;color:#15223D}
+.kc-hint{height:20px;font-size:14px;line-height:20px;font-weight:600;color:#B9C6DC;overflow:hidden;text-align:center}
+.kc-hint{position:relative;width:100%}.kc-hint span{position:absolute;inset:0;white-space:nowrap}
+@media(max-width:350px){.kc-hint{font-size:13px}}

@@ -101,3 +101,15 @@
 .rtable.predlocked>.prow .sec{display:none}
 /* Kyle (Dec 21): the lock bar runs full width, edge to edge */
 .rtable>.predbar.predbar{width:100cqw;margin:0 0 8px;border-radius:0;padding-left:16px;padding-right:16px}
+/* Kyle (Dec 22): create sheet = two separate, equal choices; each side slides in with its own quick picks and form */
+.nlkind{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 16px 6px}
+.nlk{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px;border-radius:12px;background:var(--subtle);color:var(--ink);text-align:left;border:2px solid transparent;transition:border-color var(--m-fast) var(--e-move),background-color var(--m-fast) var(--e-move)}
+.nlk .ic{margin-bottom:4px;color:var(--blue)}
+.nlk b{font-size:17px;font-weight:700}.nlk small{font-size:13px;color:var(--mid)}
+.nlk.on{border-color:var(--blue);background:var(--bg)}
+.nlview{overflow:hidden}
+.nltrack{display:flex;width:200%;align-items:flex-start;transition:transform var(--m-base) var(--e-move)}
+.nlpane{width:50%;flex:none;display:flex;flex-direction:column}
+.nlpane .lkhint{margin:6px 16px 4px}
+.nlpane .sugg .lrow{padding-left:0}
+.nlpane>.primary.wide{margin:12px 16px 4px}

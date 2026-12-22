@@ -1,0 +1,9 @@
+{
+  "name": "fantasy-rank-kings",
+  "private": true,
+  "type": "module",
+  "description": "The app itself needs no build. This file only lets Netlify install what the vote functions use.",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15"
+  }
+}

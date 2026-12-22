@@ -47,6 +47,25 @@ function fitText(ctx, text, weight, px, maxW, min = 10) {
   while (sz > min && ctx.measureText(text).width > maxW) { sz -= 1; ctx.font = font(weight, sz); }
   return sz;
 }
+// Kyle (Dec 22): both last names share one size. A long name first gets slightly tighter letters (up to -3% of the
+// size) before the pair shrinks to fit it. Returns { size, track: [a, b] } (track = letter spacing in px).
+function pairLast(ctx, names, px, maxW) {
+  const can = 'letterSpacing' in ctx, set = t => { if (can) ctx.letterSpacing = `${t}px`; };
+  const fit = n => {
+    set(0); let sz = fitText(ctx, n, 800, px, maxW);
+    if (sz < px && can) { set(-px * 0.03); ctx.font = font(800, px); let t = px; while (t > 10 && ctx.measureText(n).width > maxW) { t -= 1; set(-t * 0.03); ctx.font = font(800, t); } if (t > sz) return [t, -t * 0.03]; }
+    return [sz, 0];
+  };
+  const r = names.map(fit), size = Math.min(r[0][0], r[1][0]);
+  set(0);
+  return { size, track: r.map(([sz, t]) => sz > size ? 0 : t ? -size * 0.03 : 0) };
+}
+function lastName(ctx, text, x, y, L, i) {
+  ctx.font = font(800, L.size);
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${L.track[i]}px`;
+  ctx.fillText(text, x, y);
+  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+}
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
 const shade = (hex, amt) => {   // amt < 0 darkens
   const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -81,6 +100,7 @@ export async function drawCompare(canvas, o) {
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d');
   const [ia, ib] = await Promise.all([photoFor(o.a, o.photo), photoFor(o.b, o.photo)]);
+  if (wide) return drawCompareWide(canvas, ctx, o, ia, ib);
   ctx.fillStyle = NAVY; ctx.fillRect(0, 0, w, h);
   const th = Math.round((wide ? 92 : 128) * u * (h > 1500 ? 1.25 : 1)), fb = Math.round((wide ? 70 : 92) * u);
   // header
@@ -94,12 +114,13 @@ export async function drawCompare(canvas, o) {
   // names
   const nameTop = top + (wide ? 22 : 40) * u;
   let nameBot = nameTop;
-  sides.forEach(([p, , x]) => {
+  const L = pairLast(ctx, [o.a.last.toUpperCase(), o.b.last.toUpperCase()], (wide ? 64 : 76) * u, half - 70 * u);
+  sides.forEach(([p, , x], j) => {
     const cx = x + half / 2, mw = half - 70 * u;
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     let y = nameTop;
     const fs = fitText(ctx, p.first, 600, 34 * u, mw); ctx.fillText(p.first, cx, y); y += fs * 1.15;
-    const ls = fitText(ctx, p.last.toUpperCase(), 800, (wide ? 64 : 76) * u, mw); ctx.fillText(p.last.toUpperCase(), cx, y); y += ls * 1.05;
+    const ls = L.size; lastName(ctx, p.last.toUpperCase(), cx, y, L, j); y += ls * 1.05;
     ctx.font = font(600, 28 * u); ctx.globalAlpha = .85; ctx.fillText(`${p.team}  ·  ${p.pos.join('/')}`, cx, y + 4 * u); ctx.globalAlpha = 1;
     nameBot = Math.max(nameBot, y + 4 * u + 34 * u);
   });
@@ -109,9 +130,10 @@ export async function drawCompare(canvas, o) {
   const photoTop = bot - ph;
   // stats between names and photos: values in each half, labels on the grey centre pill (the duel's look)
   const avail = photoTop - nameBot - 24 * u, rowH = (wide ? 62 : 84 + tall * 30) * u;
-  const rows = Math.max(0, Math.min(o.stats.length, Math.floor(avail / rowH)));
+  // Story (Dec 22): at most 6 rows, pinned under the names, so a clear band stays above the faces for a poll sticker.
+  const rows = Math.max(0, Math.min(o.stats.length, tall ? 6 : 99, Math.floor(avail / rowH)));
   if (rows) {
-    const st = o.stats.slice(0, rows), y0 = nameBot + Math.min((avail - rows * rowH) / 2, 60 * u) + 12 * u;
+    const st = o.stats.slice(0, rows), y0 = nameBot + (tall ? 0 : Math.min((avail - rows * rowH) / 2, 60 * u)) + 12 * u;
     const pw = 108 * u;
     rr(ctx, half - pw / 2, y0 - 10 * u, pw, rows * rowH + 20 * u, pw / 2); ctx.fillStyle = PILL; ctx.fill();
     st.forEach(([label, key, lower], i) => {
@@ -140,6 +162,66 @@ export async function drawCompare(canvas, o) {
   const r = 44 * u, cy = bot - Math.min(ph * 0.42, 150 * u);
   ctx.beginPath(); ctx.arc(half, cy, r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 16 * u; ctx.fill(); ctx.shadowBlur = 0;
   ctx.fillStyle = INK; ctx.font = font(800, 30 * u); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('OR', half, cy + 2);
+  await brandBar(ctx, 0, bot, w, fb, u);
+  return canvas;
+}
+
+// X / Facebook post size (Kyle, Dec 22): stacked stats got too small in a phone feed. Bigger names and faces,
+// and one stat strip across the bottom: label on top, the two values under it, the leader on a tile in their team colour.
+async function drawCompareWide(canvas, ctx, o, ia, ib) {
+  const { w, h } = o, u = h / 675, half = w / 2;
+  ctx.fillStyle = NAVY; ctx.fillRect(0, 0, w, h);
+  const th = Math.round(64 * u), fb = Math.round(46 * u), sh = o.stats.length ? Math.round(150 * u) : 0;   // no stats = clean image (stats in the post text)
+  const top = th, bot = h - fb, stripTop = bot - sh;
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  fitText(ctx, o.title || 'Who would you rather have?', 700, 34 * u, w - 60 * u);
+  ctx.fillText(o.title || 'Who would you rather have?', w / 2, th / 2 + 2);
+  const sides = [[o.a, ia, 0], [o.b, ib, half]];
+  sides.forEach(([p, , x]) => { ctx.fillStyle = o.color(p); ctx.fillRect(x, top, half, stripTop - top); });
+  // faces first (big, on the strip), names over the top of them
+  const ph = (stripTop - top) * 0.84;
+  sides.forEach(([p, im, x], j) => {
+    ctx.save(); ctx.beginPath(); ctx.rect(x, top, half, stripTop - top); ctx.clip();
+    const g = ctx.createLinearGradient(0, stripTop - ph * 0.45, 0, stripTop); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.3)');
+    ctx.fillStyle = g; ctx.fillRect(x, stripTop - ph * 0.45, half, ph * 0.45);
+    drawPhoto(ctx, im, x + half * (j ? 0.68 : 0.32), stripTop, ph, im && im.width === 560 ? 0.35 : 1);
+    ctx.restore();
+  });
+  const L = pairLast(ctx, [o.a.last.toUpperCase(), o.b.last.toUpperCase()], 60 * u, half * 0.66);
+  sides.forEach(([p, , x], j) => {
+    // Kyle (Dec 22): names hug the centre line (left player right-aligned, right player left-aligned)
+    const left = j === 0, tx = left ? x + half - 26 * u : x + 26 * u, mw = half * 0.66;
+    ctx.textAlign = left ? 'right' : 'left'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 10 * u;
+    let y = top + 22 * u;
+    const fs = fitText(ctx, p.first, 600, 30 * u, mw); ctx.fillText(p.first, tx, y); y += fs * 1.12;
+    const ls = L.size; lastName(ctx, p.last.toUpperCase(), tx, y, L, j); y += ls * 1.08;
+    ctx.font = font(600, 24 * u); ctx.globalAlpha = .9; ctx.fillText(`${p.team}  ·  ${p.pos.join('/')}`, tx, y); ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+  });
+  // OR on the seam
+  const r = 34 * u, oy = top + (stripTop - top) * 0.5;
+  ctx.beginPath(); ctx.arc(half, oy, r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 14 * u; ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = INK; ctx.font = font(800, 24 * u); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('OR', half, oy + 2);
+  // stat strip: the 5x5 cats (age drops out when there are more than five)
+  ctx.fillStyle = NAVY2; ctx.fillRect(0, stripTop, w, sh);
+  let st = o.stats.length > 5 ? o.stats.filter(x => x[1] !== 'age') : o.stats; st = st.slice(0, 5);
+  const cw = (w - 40 * u) / st.length;
+  st.forEach(([label, key, lower], i) => {
+    const cx = 20 * u + cw * i + cw / 2;
+    if (i) { ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(20 * u + cw * i, stripTop + 22 * u, 2 * u, sh - 44 * u); }
+    ctx.fillStyle = '#B9C3D6'; ctx.font = font(700, 24 * u); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, cx, stripTop + 34 * u);
+    const va = parseFloat(o.a.s[key]), vb = parseFloat(o.b.s[key]);
+    const lead = isNaN(va) || isNaN(vb) || va === vb ? null : ((lower ? va < vb : va > vb) ? 0 : 1);
+    [o.a, o.b].forEach((p, j) => {
+      const vx = cx + (j ? 1 : -1) * cw * 0.24, vy = stripTop + 96 * u, tw = cw * 0.44, tH = 64 * u;
+      if (lead === j) { rr(ctx, vx - tw / 2, vy - tH / 2, tw, tH, 12 * u); ctx.fillStyle = o.color(p); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2 * u; ctx.stroke(); }
+      ctx.fillStyle = lead === j ? '#fff' : 'rgba(255,255,255,.78)'; ctx.font = font(lead === j ? 800 : 600, 40 * u);
+      fitText(ctx, String(p.s[key] ?? '–'), lead === j ? 800 : 600, 40 * u, tw - 10 * u);
+      ctx.fillText(String(p.s[key] ?? '–'), vx, vy + 2);
+    });
+  });
   await brandBar(ctx, 0, bot, w, fb, u);
   return canvas;
 }

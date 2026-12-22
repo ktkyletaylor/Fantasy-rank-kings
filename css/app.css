@@ -789,6 +789,9 @@ button:disabled{opacity:.4;cursor:default}
 /* Player card from a ranking or list (Kyle, Dec 19): the players above and below peek out; tap one to move to them */
 .pushed.card>.pcard.pk-down{bottom:calc(var(--sab) + 82px);border-radius:14px}
 .pushed.card>.pcard.pk-down .abar{padding-bottom:8px}
+/* Kyle (Dec 22): every card with a card below it keeps the same action-bar padding, main or peek, so the header,
+   photo and ranks bar don't jump 5px when a card becomes (or stops being) the main one */
+.pushed.card>.pcard.cu.nl .abar{padding-bottom:8px}
 @keyframes peekdown{from{transform:translateY(calc(-100% - var(--sat) - 8px))}}@keyframes peekup{to{transform:translateY(calc(-100% - var(--sat) - 8px))}}
 @keyframes swdown{from{transform:translateY(48px)}}
 /* Kyle (Dec 19): top peek comes in from above the top edge, like the bottom one comes up from below */
@@ -1249,6 +1252,7 @@ button:disabled{opacity:.4;cursor:default}
 .pchead .pcid>*{grid-column:2}
 .pchead .pcid .pcrkt{grid-column:1;grid-row:1;align-self:start;margin:0;font-size:22px;line-height:29px;min-width:1ch}
 .pchead .pcid>.kchip{justify-self:start}
+.pchead .pcid>.kchip{margin-top:0;padding:0;border-radius:0;background:none;font-size:12px;line-height:14px;font-weight:600;gap:4px;min-height:0}   /* Kyle (Dec 22): keeper team = plain text (lock + name), no pill, right under the team line */
 .pchead .pcphoto{right:16px}   /* Kyle (Dec 20): 40px further left; peeks follow (they share its centre line) */
 /* position under the rank cycles on tap when the player has more than one position: a bigger tap target */
 .rk .rkp.cyc{cursor:pointer;padding:4px 8px;margin:-4px -8px;-webkit-tap-highlight-color:transparent}
@@ -1541,6 +1545,19 @@ html:has(.app.night.board),html:has(.app.night.board) body{background:#14432E}
   background:radial-gradient(ellipse 50% 100% at 50% 100%,color-mix(in srgb,var(--glow,transparent) 46%,transparent) 0,color-mix(in srgb,var(--glow,transparent) 20%,transparent) 50%,transparent 100%)}
 .app.night .pcphoto::before{background:radial-gradient(ellipse 50% 100% at 50% 100%,color-mix(in srgb,var(--glow,transparent) 62%,transparent) 0,color-mix(in srgb,var(--glow,transparent) 26%,transparent) 50%,transparent 100%)}
 .pcphoto .thumb{z-index:1}
+/* Kyle (Dec 22): Target/Avoid glow fades in from its centre (bottom middle of the half circle); off = the reverse */
+.pcphoto.glowin::before{animation:glowin var(--m-slow) var(--e-enter) both}
+.pcphoto.glowout::before{animation:glowin var(--m-slow) var(--e-exit) reverse both}
+@keyframes glowin{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.pcphoto::before{transform-origin:50% 100%}
+/* Kyle (Dec 22): in lists a new Target/Avoid wash waits for the drawer to close, then reveals left to right */
+.app .prow.wash-hold>.rmain>.lp,.app .prow.wash-in>.rmain>.lp{background-repeat:no-repeat}
+.app .prow.wash-hold>.rmain>.lp{background-size:0 100%}
+.prow.wash-in>.rmain>.lp{animation:washin var(--m-slow) var(--e-enter) both}
+@keyframes washin{from{background-size:0 100%}to{background-size:100% 100%}}
+/* Kyle (Dec 22): a tier added with the + opens up between the rows (rows slide down), it doesn't just appear */
+.tier.typing.grow{overflow:hidden;animation:tiergrow var(--m-base) var(--e-enter) both}
+@keyframes tiergrow{from{height:0;min-height:0}to{height:44px}}
 
 /* Kyle (Dec 21): board picker highlight slides to the new pick, pauses, then the sheet drops (BoardsSheet). */
 .bwrap{position:relative}
@@ -1814,3 +1831,444 @@ button.xclose.xclose svg{width:30px;height:30px}
 .chfing i{position:absolute;left:6px;top:28px;width:24px;height:24px;border-radius:50%;background:#C9CED6;animation:chswipe 1.8s var(--e-move) infinite}
 @keyframes chswipe{0%{transform:translateY(0) scale(0)}15%{transform:translateY(0) scale(1)}60%{transform:translateY(-24px) scale(1)}75%,100%{transform:translateY(-24px) scale(0)}}
 .pcard .abar{position:relative;z-index:7}
+/* Kyle (Dec 22): stat leaders switch lives in the list header row (Rankings + lists), gold when on. */
+.colhead .lp>.leadtog{margin-left:auto;margin-right:8px;flex:none;display:inline-flex;align-items:center;gap:3px;height:18px;padding:0 7px 0 5px;border-radius:9px;
+  border:1px solid var(--line);background:transparent;color:var(--mid);font:inherit;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1;cursor:pointer;
+  transition:background-color var(--m-fast) var(--e-move),color var(--m-fast) var(--e-move),border-color var(--m-fast) var(--e-move)}
+.colhead .lp>.leadtog .ic{width:11px;height:11px;flex:none}
+.colhead .lp>.leadtog.on{background:var(--gold);border-color:var(--gold);color:#03102E}
+.colhead .lp>.leadtog.on .ic path{fill:currentColor}
+.app.night .colhead .lp>.leadtog:not(.on){border-color:#ffffff33;color:#ffffffb3}
+.app.board .colhead .lp>.leadtog.on{background:#F2C230;border-color:#F2C230}
+.ftiles{grid-template-columns:repeat(3,1fr)}
+/* Kyle (Dec 22, later): leaders switch = star icon next to Filter. Outline grey off, gold filled on. */
+.ibtn.leadbtn{width:34px;color:var(--mid)}
+.ibtn.leadbtn .ic path{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;transition:fill var(--m-fast) var(--e-move)}
+.ibtn.leadbtn.on{color:var(--gold)}
+.ibtn.leadbtn.on .ic path{fill:currentColor}
+.app.night .ibtn.leadbtn:not(.on){color:#ffffffa6}
+.app.board .ibtn.leadbtn.on{color:#F2C230}
+.app .ibtn.leadbtn.on.on{color:var(--gold,#FABD1B)}.app.board .ibtn.leadbtn.on.on{color:#F2C230}
+.app.app.app .ibtn.leadbtn.on.on{color:#FABD1B}.app.app.app.board .ibtn.leadbtn.on.on{color:#F2C230}
+
+/* Kyle (Dec 22): on the swipeable card every header keeps the main card's resting height (--hh, set by PlayerCard measure) */
+.pushed.card.hh>.pcard.cu>.scroll.body>.pchead{flex:none;height:var(--hh)}
+
+/* Kyle (Dec 22): tier headers swipe left like an iPhone list row (short = Remove button, long = removed), tap the name to rename */
+.tier.swipe{touch-action:pan-y;overflow:hidden}
+.tier>.tface{position:absolute;inset:0;display:flex;align-items:center;padding:inherit;background:inherit;z-index:1;transition:transform var(--m-base) var(--e-move);cursor:text}
+.tier>.tface>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tier>.tdel{position:absolute;top:0;right:0;bottom:0;width:0;overflow:hidden;border:0;padding:0;margin:0;background:#D80101;color:#fff;font-family:inherit;font-size:15px;font-weight:600;text-transform:none;letter-spacing:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;transition:width var(--m-base) var(--e-move)}
+.tier.swiping>.tface,.tier.swiping>.tdel{transition:none}
+.tier.gone{min-height:0;transition:height var(--m-base) var(--e-exit)}
+.tier.renaming{animation:none}
+.tierseam.auto{transition:none}
+
+/* Kyle (Dec 22): typing a tier name (new or rename) = the grey Edit-mode bar (switch --tiertype to var(--blue) + white text to compare blue);
+   it eases back to the plain white header once saved. Edit mode: bigger trash, grips and the line line up with the player rows. */
+.app{--tiertype:var(--subtle);--tiertypeink:var(--ink)}
+.tier.typing{background:var(--tiertype);color:var(--tiertypeink)}
+.tier.typing .tiername{color:var(--tiertypeink);border-bottom:0;padding:0}
+.tier.fresh{animation:tierland3 var(--m-slow) var(--e-move) both}
+@keyframes tierland3{from{background:var(--tiertype)}to{background:var(--bg)}}
+.tier.editing{padding-right:0}
+.tier.editing::after{left:0}
+.tier.editing>.ibtn.tdelx{width:40px;min-width:40px;margin-left:auto;margin-right:-6px;color:var(--ink)}
+
+/* Kyle (Dec 22): the card's Stats tab never scrolls when it fits (no 1px rubber-band trick there); News/Lists/Experts keep it */
+.pcard .scroll.body:has(>.spages)::after{display:none}
+/* Kyle (Dec 22): keeper lock centred on the fantasy team text by eye */
+.pchead .pcid>.kchip>.tiny{position:relative;top:-1px}
+/* Kyle (Dec 22): leaders star matches the filter icon: navy 2px outline off, gold fill on. */
+.app .ibtn.leadbtn{width:36px;color:var(--ink)}
+.app .ibtn.leadbtn .ic path{stroke:currentColor;stroke-width:2;fill:transparent;transition:fill var(--m-fast) var(--e-move)}
+.app.app.app .ibtn.leadbtn.on.on{color:#FABD1B}
+.app.app.app .ibtn.leadbtn.on.on .ic path{fill:#FABD1B}
+.app.night .ibtn.leadbtn:not(.on){color:var(--ink)}
+.app.app.app.board .ibtn.leadbtn.on.on{color:#F2C230}
+.app.app.app.board .ibtn.leadbtn.on.on .ic path{fill:#F2C230}
+
+/* Kyle (Dec 22): adding a tier, no keyboard. The seam is two clean flaps (no dark wedges), the players either side are
+   lit while it is open, the new header's name rises in from its own bottom edge and its grey tint fades. Tier names are
+   read-only fields that look like text until tapped. */
+.tierseam .flap.top,.tierseam .flap.bot{clip-path:none}
+.tierseam{background:var(--subtle)}
+.rtable>.prow:has(+ .tierseam.lit),.rtable>.tierseam.lit+.prow{background:color-mix(in srgb,var(--blue) 8%,var(--bg));transition:background var(--m-fast) var(--e-move)}
+.tier>.tface>input.tn{flex:1;min-width:0;border:0;outline:0;padding:0;margin:0;background:transparent;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;caret-color:var(--blue);cursor:text;text-overflow:ellipsis}
+.tier>.tface>input.tn[readonly]{user-select:none;-webkit-user-select:none;cursor:pointer;caret-color:transparent}
+.tier.renaming,.tier:has(>.tface>input.tn:not([readonly])){background:var(--tiertype)}
+.tier.fresh>.tface>input.tn{animation:tierrise var(--m-base) var(--e-enter) both}
+@keyframes tierrise{from{transform:translateY(100%);clip-path:inset(0 0 100% 0)}to{transform:none;clip-path:inset(0)}}
+.tier.tinted{animation:tierland3 var(--m-slow) var(--e-move) both}
+
+/* Kyle (Dec 22): press and hold grows the row and deepens its shadow while you hold (holdLift), then it lifts */
+.prow.pressing,.tier.pressing{position:relative;z-index:8;transform:scale(1.03);box-shadow:0 12px 28px #0004,0 3px 8px #0002;content-visibility:visible}
+.prow.lifting,.tier.lifting{content-visibility:visible}
+
+/* Kyle (Dec 22, "designer eye"): the photo ends exactly on the ranks bar's top edge (no 1px overlap), and every ranks-bar
+   cell, the ADP button included, has the same number and label boxes so all five sit on one baseline. */
+.pchead .pcphoto .thumb{bottom:0}
+.ranksbar>div>small,.ranksbar>.rbadp>small{display:flex;align-items:center;justify-content:center;height:14px;line-height:14px}
+.ranksbar>.rbadp{padding:0;margin:0;border:0;font:inherit;line-height:normal;-webkit-appearance:none;appearance:none;background:none}
+.ranksbar>.rbadp>b{display:block}
+/* Kyle (Dec 22): Create new list sheet would not scroll: the sliding view shrank to fit (flex) and clipped. Keep it full
+   height, and size it to the side that's showing so the shorter List side has no empty space below. */
+.newlist>.nlview{flex:none}
+.nlpane[aria-hidden=true]{height:0;overflow:visible}
+
+/* Kyle (Dec 22): Compare list = plain locked tier headers (Hitters, Pitchers); one Rank button in the page header */
+.lhead .cmprk{display:flex;align-items:center;gap:6px;flex:none}
+.lhead .cmprank{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:36px;min-width:36px;padding:0 14px;border:0;border-radius:18px;background:var(--blue);color:#fff;font:inherit;font-size:15px;font-weight:600;transition:padding var(--m-base) var(--e-move)}
+.lhead .cmprk.open .cmprank{padding:0;background:var(--subtle);color:var(--ink)}
+.lhead .cmpask{display:flex;gap:6px;overflow:hidden;max-width:0;transition:max-width var(--m-base) var(--e-move)}
+.lhead .cmprk.open .cmpask{max-width:220px}
+.lhead .cmpask button{flex:none;height:36px;padding:0 14px;border:0;border-radius:18px;background:var(--blue);color:#fff;font:inherit;font-size:15px;font-weight:600;transform:translateX(24px);transition:transform var(--m-base) var(--e-move)}
+.lhead .cmprk.open .cmpask button{transform:none}
+
+/* Kyle (Dec 22): double tap on the stats cue: no double-tap zoom or text selection getting in the way */
+.rtable .tapfor{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* Kyle (Dec 22): bottom tabs slide. tdr = the new tab sits to the right (comes in from the right, old leaves left). */
+.stage>.screen.tabin{z-index:2;animation:tabinR var(--m-base) var(--e-move) both}
+.stage>.screen.tabin.tdl{animation-name:tabinL}
+.stage>.screen.tabout{z-index:1;pointer-events:none;animation:taboutL var(--m-base) var(--e-move) both}
+.stage>.screen.tabout.tdl{animation-name:taboutR}
+@keyframes tabinR{from{transform:translateX(100%)}to{transform:none}}
+@keyframes tabinL{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes taboutL{from{transform:none}to{transform:translateX(-100%)}}
+@keyframes taboutR{from{transform:none}to{transform:translateX(100%)}}
+
+/* Kyle (Dec 22): Compare list sections are separate tables (own stats, own labels); the page scrolls, each section slides sideways on its own */
+.scroll.body.cmpsplit{overflow-x:hidden}
+.cmpsplit>.rtable.sub{overflow:clip;overscroll-behavior:auto}
+/* Kyle (Dec 22): smoother row drawer. Visible while the finger is pulling; icons grow in left to right with the pull
+   (--pull 0..1, set by the row), each a little after the one before, and slide in from the left a touch. */
+.prow:has(>.rmain.held) .ractions{visibility:visible;transition:none}
+.ractions .ra .ic{--p:clamp(0,calc((var(--pull,1) - var(--i,0) * .16) / .6),1);
+  transform:translateX(calc((1 - var(--p)) * -14px)) scale(calc(.55 + .45 * var(--p)));
+  transition:transform var(--m-base) cubic-bezier(.22,1.28,.36,1)}
+.prow:has(>.rmain.held) .ractions .ra .ic{transition:none}
+.ractions .ra:nth-child(2){--i:1}.ractions .ra:nth-child(3){--i:2}
+.ractions .ra:active .ic{transform:scale(.78)}
+/* Kyle (Dec 22): the open player card's header wears the player's team colour (his picks too), like Compare.
+   The small cards above and below stay plain. Target/Avoid on it = Kyle's Figma target (Player Card > Playground,
+   687:128836, Corbin Carroll): a big target ring behind the headshot, green for Target, red for Avoid, with white
+   keylines so it reads on any team colour. It grows in from its centre and shrinks back out (no fade). */
+.app:not(.cardwhite) .pcard.cu .pcnav,.app:not(.cardwhite) .pcard.cu .pchead{background:var(--tc)}
+.app:not(.cardwhite) .pcard.cu>.scroll.body{background:linear-gradient(var(--tc) 0 80px,var(--bg) 80px) local}
+.app:not(.cardwhite) .pcard.cu .pchead,.app:not(.cardwhite) .pcard.cu .pchead :is(h2,dd,.pcrkt){color:#fff}
+.app:not(.cardwhite) .pcard.cu .pchead :is(.meta,dt){color:#ffffffd1}
+.app:not(.cardwhite) .pcard.cu .pchead .meta .sp{background:#ffffffb3}
+.app:not(.cardwhite) .pcard.cu .pchead .kchip{background:#ffffff29;color:#fff}
+.pcard.cu .pchead .kchip svg path{fill:currentColor}
+.app:not(.cardwhite) .pcard.cu .pchead .klock path,.app:not(.cardwhite) .pcard.cu .pchead h2 .tiny.lock path{fill:#ffffffc7}
+.app:not(.cardwhite) .pcard.cu .pcnav .pcexp{background:#ffffff2e;color:#fff}
+.app:not(.cardwhite) .pcard.cu .pcnav .pcgrab{background:#ffffff73}
+.pcard.cu .pcphoto::before{content:none}
+.pcard.cu .pcphoto.mk::before{content:"";left:50%;right:auto;top:auto;bottom:-34%;width:76%;max-width:200px;aspect-ratio:1;border-radius:50%;
+  transform:translateX(-50%);transform-origin:50% 50%;--mkc:#31A906;
+  background:radial-gradient(circle closest-side,var(--mkc) 0 30%,#fff 30% 34%,transparent 34% 52%,#fff 52% 56%,var(--mkc) 56% 90%,#fff 90% 95%,transparent 95%)}
+.pcard.cu .pcphoto.mk.mka::before{--mkc:#D80101}
+.pcard.cu .pcphoto.mk.glowin::before{animation:mkin var(--m-slow) cubic-bezier(.22,1.35,.36,1) both}
+.pcard.cu .pcphoto.mk.glowout::before{animation:mkin var(--m-base) var(--e-exit) reverse both}
+@keyframes mkin{from{transform:translateX(-50%) scale(0)}to{transform:translateX(-50%) scale(1)}}
+/* the target sits on the header's bottom edge as a half circle (like the Figma frame), so it never spills onto the ranks bar */
+.pcard.cu .pcphoto.mk::before{bottom:0;width:216px;max-width:none;height:108px;aspect-ratio:auto;border-radius:108px 108px 0 0;transform-origin:50% 100%;
+  background:radial-gradient(circle at 50% 100%,var(--mkc) 0 32px,#fff 32px 36px,transparent 36px 56px,#fff 56px 60px,var(--mkc) 60px 100px,#fff 100px 105px,transparent 105px)}
+.pcard.cu .pcphoto.mk::before{bottom:-46px;width:224px;height:224px;border-radius:50%;clip-path:inset(0 0 46px 0);transform-origin:50% 50%;
+  background:radial-gradient(circle closest-side,var(--mkc) 0 40%,#fff 40% 43%,transparent 43% 63%,#fff 63% 66%,var(--mkc) 66% 93%,#fff 93% 97%,transparent 97%)}
+.pcard.cu .pcphoto.mk::before{bottom:-38px;width:184px;height:184px;clip-path:inset(0 0 38px 0)}
+.pcard.cu .pcid{z-index:2}
+.pcard.cu .pchead h2 .tiny.tag{background:#fff;border-radius:50%;box-shadow:0 0 0 2px #fff}
+/* Kyle (Dec 22): the Target/Avoid wash rides in with the closing drawer: a soft-edged sweep left to right that starts as
+   the drawer starts to shut and settles just after the row lands. Removing the mark sweeps it back out (mirror). */
+.app .prow:is(.wash-in,.wash-out-t,.wash-out-a)>.rmain>.lp{background:var(--bg);isolation:isolate}
+.prow.wash-out-t>.rmain{--wash:#31A90638;--neon:#3DFF1A2e}.prow.wash-out-a>.rmain{--wash:#D801012e;--neon:#FF1F4A26}
+.app.night .prow.wash-out-t>.rmain{--wash:#31A9064d;--neon:#4DFF2A3d}.app.night .prow.wash-out-a>.rmain{--wash:#D8010144;--neon:#FF2E5533}
+.prow:is(.wash-in,.wash-out-t,.wash-out-a)>.rmain>.lp::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(135deg,var(--neon) 0,transparent 40px),linear-gradient(90deg,var(--wash) 0,transparent 170px);
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 40%,transparent 60%);mask-image:linear-gradient(90deg,#000 0,#000 40%,transparent 60%);
+  -webkit-mask-size:250% 100%;mask-size:250% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  animation:washsweep calc(var(--m-base) + var(--m-fast)) cubic-bezier(.32,.72,.24,1) both}
+.prow:is(.wash-out-t,.wash-out-a)>.rmain>.lp::before{animation-direction:reverse;animation-timing-function:cubic-bezier(.5,0,.7,.3)}
+@keyframes washsweep{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:0 0;mask-position:0 0}}
+.prow:is(.wash-in,.wash-out-t,.wash-out-a)>.rmain>.lp::before{
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 260px,transparent 360px);mask-image:linear-gradient(90deg,#000 0,#000 260px,transparent 360px);
+  -webkit-mask-size:360px 100%;mask-size:360px 100%;animation-name:washsweep2}
+@keyframes washsweep2{from{-webkit-mask-position:-360px 0;mask-position:-360px 0}to{-webkit-mask-position:0 0;mask-position:0 0}}
+.prow:is(.wash-out-t,.wash-out-a)>.rmain>.lp::before{animation-timing-function:cubic-bezier(.32,.72,.24,1)}
+/* Kyle (Dec 22): no white on the card's Target/Avoid marks; the shade adapts to the team colour instead (--mkt/--mkr). No keeper pill box. */
+.pcard.cu .pcphoto.mk::before{--mkc:var(--mkt,#31A906);
+  background:radial-gradient(circle closest-side,var(--mkc) 0 40%,transparent 40% 63%,var(--mkc) 63% 95%,transparent 95%)}
+.pcard.cu .pcphoto.mk.mka::before{--mkc:var(--mkr,#D80101)}
+.pcard.cu .pchead h2 .tiny.tag{background:none;box-shadow:none}
+.pcard.cu .pchead h2 .tiny.tag[aria-label=Target] path{fill:var(--mkt,#31A906)}
+.pcard.cu .pchead h2 .tiny.tag[aria-label=Avoid] path{fill:var(--mkr,#D80101)}
+.app:not(.cardwhite) .pcard.cu .pchead .kchip{background:none;padding:0;border-radius:0}
+/* Kyle (Dec 22): every card wears its own team colour (open card and the small ones above/below), so nothing fades between white and colour */
+.app:not(.cardwhite) .pcard.cu{background:var(--tc)}
+.pcard.cu .pcnav,.pcard.cu .pchead{transition:none}
+/* Kyle (Dec 22): Avoid on the card = the app's avoid icon (circle with the slash), not a red target. Both marks a bit smaller, same size. */
+.pcard.cu .pcphoto.mk::before{bottom:-32px;width:160px;height:160px;clip-path:inset(0 0 32px 0)}
+.pcard.cu .pcphoto.mk.mka::before{background:var(--mkc);-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%224%204%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M28%2016C28%2022.6274%2022.6274%2028%2016%2028C9.37258%2028%204%2022.6274%204%2016C4%209.37258%209.37258%204%2016%204C22.6274%204%2028%209.37258%2028%2016ZM24%2016C24%2020.4183%2020.4183%2024%2016%2024C14.5163%2024%2013.127%2023.5961%2011.9359%2022.8923L22.8923%2011.9359C23.5961%2013.127%2024%2014.5163%2024%2016ZM21.6234%2010.3099L21.6901%2010.3766C21.668%2010.3542%2021.6458%2010.332%2021.6234%2010.3099ZM20.0638%209.10755C18.8728%208.40382%2017.4836%208%2016%208C11.5817%208%208%2011.5817%208%2016C8%2017.4836%208.40382%2018.8728%209.10755%2020.0638L20.0638%209.10755Z%22/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%224%204%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M28%2016C28%2022.6274%2022.6274%2028%2016%2028C9.37258%2028%204%2022.6274%204%2016C4%209.37258%209.37258%204%2016%204C22.6274%204%2028%209.37258%2028%2016ZM24%2016C24%2020.4183%2020.4183%2024%2016%2024C14.5163%2024%2013.127%2023.5961%2011.9359%2022.8923L22.8923%2011.9359C23.5961%2013.127%2024%2014.5163%2024%2016ZM21.6234%2010.3099L21.6901%2010.3766C21.668%2010.3542%2021.6458%2010.332%2021.6234%2010.3099ZM20.0638%209.10755C18.8728%208.40382%2017.4836%208%2016%208C11.5817%208%208%2011.5817%208%2016C8%2017.4836%208.40382%2018.8728%209.10755%2020.0638L20.0638%209.10755Z%22/%3E%3C/svg%3E") center/100% 100% no-repeat}
+.pcard.cu .pcphoto.mk::before{bottom:-16px;clip-path:inset(0 0 16px 0)}
+/* Kyle (Dec 22) is trying two card looks (Profile > Appearance > Player cards). Team colour (default): the Stats/News/Lists/Experts
+   row goes white with dark text so the team colour is the only big colour. White: the plain cards, keeping the big marks. */
+.app:not(.cardwhite) .pcard .ptabs{background:var(--bg);box-shadow:inset 0 -1px 0 var(--line)}
+.app:not(.cardwhite) .pcard .ptabs button{color:var(--ink);opacity:.55}
+.app:not(.cardwhite) .pcard .ptabs button.on{opacity:1;box-shadow:inset 0 -3px 0 var(--ink)}
+.app.cardwhite .pcard.cu{--mkt:#31A906;--mkr:#D80101}
+.app.cardwhite .pcard.cu .pcphoto.mk::before{--mkc:#31A906}.app.cardwhite .pcard.cu .pcphoto.mk.mka::before{--mkc:#D80101}
+.app.cardwhite .pcard.cu .pchead h2 .tiny.tag[aria-label=Target] path{fill:#31A906}.app.cardwhite .pcard.cu .pchead h2 .tiny.tag[aria-label=Avoid] path{fill:#D80101}
+
+/* Kyle (Dec 22): card tabs slide. The content already slides toward the new tab; the underline now slides with it */
+.pcard .ptabs{position:relative}
+.pcard .ptabs>.pind{display:none}
+.app:not(.cardwhite) .pcard .ptabs button.on{box-shadow:none}
+.app:not(.cardwhite) .pcard .ptabs>.pind{display:block;position:absolute;left:0;bottom:0;width:25%;height:3px;background:var(--ink);pointer-events:none;
+  transform:translateX(calc(var(--ti,0) * 100%));transition:transform var(--m-base) var(--e-move)}
+/* Kyle (Dec 22): undoing a mark wipes it away in one piece. The rank cell lets the wash through while it moves; the
+   wipe runs forward with the drawer's own close curve (right to left, following the row), and the tag shrinks out. */
+.rtable .prow:is(.wash-hold,.wash-in,.wash-out-t,.wash-out-a) .rmain>.lp .rk,.prow:is(.wash-hold,.wash-in,.wash-out-t,.wash-out-a)>.rmain>.lp .rk{background:transparent}
+.prow:is(.wash-out-t,.wash-out-a)>.rmain>.lp::before{animation-name:washwipe;animation-direction:normal;animation-timing-function:cubic-bezier(.32,.72,.24,1)}
+@keyframes washwipe{from{-webkit-mask-position:0 0;mask-position:0 0}to{-webkit-mask-position:-360px 0;mask-position:-360px 0}}
+.tagout{display:inline-flex}.tagout .tiny.tag{animation:tagout var(--m-base) cubic-bezier(.5,0,.75,0) both;transform-origin:50% 60%}
+@keyframes tagout{0%{transform:scale(1)}30%{transform:scale(1.15)}100%{transform:scale(0)}}
+/* Kyle (Dec 22): with the blue tab row gone, the sport colour stays on the card through the sliding tab underline and the active page dot */
+
+/* Kyle (Dec 22): the card rank column widens smoothly instead of in one frame (names no longer hop sideways) */
+@property --rkd { syntax: '<number>'; inherits: true; initial-value: 1; }
+.pushed.card{transition:--rkd var(--m-base) var(--e-move)}
+/* Kyle (Dec 22): the Overall / Position rank switch reads like the other column headings (no blue); a tap still switches it */
+.app .colhead .rmode,.app .colhead .rmode .ic,.app.night .colhead .rmode,.app.board .colhead .rmode{color:inherit}
+.colhead .rmode:active{opacity:.6}
+.colhead .rmode::after{content:"";width:5px;height:5px;margin:0 0 2px 3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);opacity:.7;flex:none}
+
+/* Kyle (Dec 22, 11:48 screenshot): peek photos sliced straight across the face. The photo box is the element that gets
+   scaled down into the peek; iPhone Safari can clip a transformed box by its untransformed outline. The image already
+   fits itself (contain / cover), so the box doesn't need to clip at all. */
+.pcard.cu .pcphoto .thumb{overflow:visible}
+
+/* Kyle (Dec 22, heads cut off on the small cards): the team-colour strip behind the grab handle (.pcnav, 22px, z-index 2)
+   was painted solid, on top of the photo, so every peek photo lost its top 22px in a straight line. The strip is
+   see-through again; the card itself carries the team colour behind it. */
+.app:not(.cardwhite) .pushed.card>.pcard.cu>.pcnav{background:transparent}
+.app:not(.cardwhite) .pushed.card>.pcard.cu{background-color:var(--tc)}
+/* Kyle (Dec 22): the rank column is two digits wide once a 10 is near, so a one-digit rank sits against the name
+   (right-aligned, like a numbered list) instead of leaving a wide gap after it. */
+.pchead .pcid .pcrkt{text-align:right}
+/* Kyle (Dec 22): card hint v2, three pages (more stats, next player, the buttons) with live mini demos */
+.pcard .chint.v2{display:block;padding:14px 14px 12px}
+.chint.v2 .chview{overflow:hidden;margin:0 -14px}
+.chint.v2 .chtrack{display:flex;transition:transform var(--m-base) var(--e-move)}
+.chint.v2 .chpage{flex:0 0 100%;padding:0 14px;display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:18px;color:#D7DCDE}
+.chint.v2 .chpage>b{font-size:15px;color:#fff;margin-top:10px}
+.chint.v2 .chfoot{display:flex;align-items:center;gap:8px;margin-top:12px}
+.chint.v2 .chdots{flex:1;display:flex;gap:6px}
+.chint.v2 .chdots i{width:6px;height:6px;border-radius:50%;background:#3A4763;transition:background-color var(--m-fast) var(--e-move),width var(--m-fast) var(--e-move)}
+.chint.v2 .chdots i.on{width:16px;border-radius:3px;background:#fff}
+.chint.v2 .chback{background:transparent;color:#D7DCDE;padding:0 10px}
+.chd{position:relative;height:64px;border-radius:10px;background:#15223D;overflow:hidden}
+.chd .chf{position:absolute;width:26px;height:26px;border-radius:50%;background:#C9CED6;opacity:.9;transform:scale(0)}
+/* 1: stat page slides left under the finger, then back */
+.chd1 .chpg{position:absolute;left:10px;top:12px;display:flex;gap:6px;width:max-content}
+.chd1 .chpg span{width:44px;height:40px;border-radius:8px;background:#22304F;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff}
+.chd1 .chpg span:nth-child(n+6){background:#2172D1}
+.chpage.on .chd1 .chpg{animation:chpg 3.2s var(--e-move) .3s infinite}
+.chd1 .chf{left:60%;top:19px}
+.chpage.on .chd1 .chf{animation:chf1 3.2s var(--e-move) .3s infinite}
+@keyframes chpg{0%,12%{transform:none}38%,62%{transform:translateX(-250px)}88%,100%{transform:none}}
+@keyframes chf1{0%{transform:scale(0)}8%{transform:scale(1)}38%{transform:translateX(-120px) scale(1)}46%,54%{transform:translateX(-120px) scale(0)}58%{transform:translateX(-120px) scale(1)}88%{transform:scale(1)}96%,100%{transform:scale(0)}}
+/* 2: this player rides up and away, the next one rises into his place */
+.chd2 .chc{position:absolute;left:10px;right:10px;top:8px;height:48px;border-radius:8px;background:#fff;color:#111B30;display:flex;flex-direction:column;justify-content:center;padding:0 12px}
+.chd2 .chc b{font-size:14px;color:#111B30;margin:0}
+.chd2 .chc small{font-size:10px;font-weight:600;color:#8F9DA3;text-transform:uppercase}
+.chd2 .chc.b{transform:translateY(56px)}
+.chpage.on .chd2 .chc.a{animation:chca 3.2s var(--e-move) .3s infinite}
+.chpage.on .chd2 .chc.b{animation:chcb 3.2s var(--e-move) .3s infinite}
+.chd2 .chf{right:24px;top:30px;z-index:1}
+.chpage.on .chd2 .chf{animation:chf2 3.2s var(--e-move) .3s infinite}
+@keyframes chca{0%,14%{transform:none}44%,80%{transform:translateY(-58px)}94%,100%{transform:none}}
+@keyframes chcb{0%,14%{transform:translateY(56px)}44%,80%{transform:none}94%,100%{transform:translateY(56px)}}
+@keyframes chf2{0%{transform:scale(0)}10%{transform:scale(1)}44%{transform:translateY(-24px) scale(1)}52%,100%{transform:translateY(-24px) scale(0)}}
+/* 3: legend; the action bar's buttons light up in turn */
+.chd3{height:auto;list-style:none;margin:0;padding:8px 12px;display:grid;gap:4px}
+.chd3 li{font-size:12px;line-height:16px;color:#D7DCDE}
+.chd3 li b{display:inline-block;min-width:64px;font-size:12px;color:#fff;margin:0}
+.pcard .abar.hl button{animation:chbtn 4s var(--e-move) infinite}
+.pcard .abar.hl button:nth-child(2){animation-delay:.5s}.pcard .abar.hl button:nth-child(3){animation-delay:1s}
+.pcard .abar.hl button:nth-child(4),.pcard .abar.hl button:nth-child(5){animation-delay:1.5s}
+@keyframes chbtn{0%,30%,100%{transform:none}10%,20%{transform:translateY(-4px) scale(1.08)}}
+.chint.v2>div{flex:none}
+.chint.v2>.chview{display:block}
+.chint.v2>.chfoot{display:flex;flex-direction:row;color:inherit}
+.chint.v2 .chpage>b{margin-top:0}
+.chint.v2 .chd{margin-top:10px;height:56px}
+.chint.v2 .chd3{height:auto}
+.chd1 .chpg{top:8px}.chd1 .chf{top:15px}
+.chd2 .chc{top:6px;height:44px}.chd2 .chc.b{transform:translateY(52px)}
+@keyframes chcb{0%,14%{transform:translateY(52px)}44%,80%{transform:none}94%,100%{transform:translateY(52px)}}
+
+/* Kyle (Dec 22): Compare spots row. One numbered spot per player; a locked spot gets the photo slammed in. */
+.dspots{flex:none;display:grid;grid-template-columns:repeat(var(--n),minmax(0,40px));justify-content:center;gap:6px;background:#000613;padding:10px 12px 2px;color:#fff}
+.dspot{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.dspot>b{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffffff38;display:grid;place-items:center;font-size:13px;font-weight:600;color:#ffffff80;font-variant-numeric:tabular-nums}
+.dspot .dsp{position:absolute;top:0;left:50%;margin-left:-17px;width:34px;height:34px;border-radius:50%;overflow:hidden;background:var(--tc);clip-path:circle(17px at 50% 50%)}
+.dspot .dsp .thumb{display:block;width:34px;height:34px;background:none}
+.dspot .dsp .thumb img{width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+.dspot.on>b{box-shadow:none;color:transparent}
+.dspot em{font-style:normal;font-size:10px;font-weight:600;line-height:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#D7DCDE;animation:dspname var(--m-base) var(--e-enter) both}
+.dspot em.out{animation:dspname var(--m-base) var(--e-exit) reverse both}
+.dspot .dsp.in{animation:dspin 420ms both}
+.dspot .dsp.out{animation:dspout var(--m-base) var(--e-exit) both}
+.dspot .dsp.in .thumb{animation:dspdrop 160ms cubic-bezier(.55,0,.9,.5) both}
+.dspot .dsp.out .thumb{animation:dspdrop 160ms cubic-bezier(.1,.5,.45,1) reverse both}
+@keyframes dspdrop{from{transform:translateY(-110%)}to{transform:none}}
+@keyframes dspin{0%,38%{transform:none}50%{transform:scale(.86)}100%{transform:none}}
+@keyframes dspout{from{transform:none}to{transform:none}}
+@keyframes dspname{from{clip-path:inset(0 0 100% 0);transform:translateY(-6px)}to{clip-path:inset(0);transform:none}}
+/* Kyle (Dec 22): the one-line duel toast was off centre (the toast keyframes replaced translateX(-50%)). Centre it without a transform, dark like the pick toast. */
+.dtoast:not(.two){left:0;right:0;transform:none;justify-content:center}
+.dtoast:not(.two) span,.app.night .dtoast:not(.two) span{background:#020B1F;color:#fff;font-weight:600;font-size:14px;box-shadow:0 6px 18px #0006}
+/* Kyle (Dec 22): Find's "Find a stat line" button wears the panel's dark colour; opening grows the panel out of it
+   (clip) while the icon and title travel into the header; the sliders icon's knobs slide to the live ranges. */
+.slstart,.app.night .slstart{background:var(--dark);color:#fff}
+.slstart small,.app.night .slstart small{color:var(--mid2)}
+.slstart>.mute{color:#ffffff80}
+.slstart>.slic,.slhead .slic{color:var(--sport-light);flex:none}
+.slhead{display:flex;align-items:center;gap:12px;margin:4px 0}
+.slhead h3{margin:0;font-size:24px}
+.slic rect{transition:transform var(--m-slow) var(--e-move)}
+
+/* Kyle (Dec 22, later): the card's tab underline and page dot match the player's team colour (lifted in Night so dark navies still show) */
+.app.app .pcard .ptabs>.pind,.app.app .pcard .sdots .on i{background:var(--tc)}
+.app.app.night .pcard .ptabs>.pind,.app.app.night .pcard .sdots .on i{background:color-mix(in srgb,var(--tc) 55%,#fff)}
+
+/* Kyle (Dec 22): Compare walkthrough on the real duel (DuelHint). Same card as the player card hint, dropping in from the top. */
+.duel .chint.dhint{position:absolute;left:12px;right:12px;top:calc(var(--sat,0px) + 64px);z-index:12;display:block;padding:14px 14px 12px;border-radius:14px;background:#03102E;color:#fff;box-shadow:0 8px 24px #0008;
+  transform:translateY(calc(-100% - var(--sat,0px) - 90px));transition:transform var(--m-slow) var(--e-exit)}
+.duel .chint.dhint.in{transform:none;transition-timing-function:var(--e-enter)}
+.duel .chint.dhint .chd3{margin-top:8px}
+.duel .dhf{position:absolute;left:0;top:0;z-index:11;width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 0 0 9px #ffffff40,0 4px 14px #0007;pointer-events:none;transform:scale(0)}
+.duel .dhf:not(.on){visibility:hidden}
+.dspots.hl .dspot{animation:chbtn 4s var(--e-move) infinite}
+.dspots.hl .dspot:nth-child(2){animation-delay:.12s}.dspots.hl .dspot:nth-child(3){animation-delay:.24s}.dspots.hl .dspot:nth-child(4){animation-delay:.36s}
+.dspots.hl .dspot:nth-child(5){animation-delay:.48s}.dspots.hl .dspot:nth-child(6){animation-delay:.6s}.dspots.hl .dspot:nth-child(7){animation-delay:.72s}.dspots.hl .dspot:nth-child(n+8){animation-delay:.84s}
+.duel .dock.hl>*{animation:chbtn 4s var(--e-move) infinite}
+.duel .dock.hl>:nth-child(2){animation-delay:.5s}.duel .dock.hl>:nth-child(3){animation-delay:1s}
+/* Kyle (Dec 22): Find's "Show N players" floats pinned near the bottom over the list, on a navy gradient that fades upward */
+.sheet.fsfull{padding-bottom:0}
+.sheet.fsfull .fshow{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:36px 16px calc(10px + var(--sab));box-shadow:none;pointer-events:none;
+  background:linear-gradient(to bottom,color-mix(in srgb,var(--dark) 0%,transparent) 0,color-mix(in srgb,var(--dark) 85%,transparent) 40%,var(--dark) 70%)}
+.sheet.fsfull .fshow>*{pointer-events:auto}
+.sheet.fsfull .frows{padding-bottom:calc(110px + var(--sab))}
+/* Kyle (Dec 22): chips finish the sentence "Find a player who…", so they read as words, two to a row */
+.slchips{grid-template-columns:repeat(2,1fr)}
+.slchip{font-weight:600;font-size:15px}
+
+/* Kyle (Dec 22): "Clear all 9 Hitters" on one line, written as given (no capitalize) */
+.cclear b{text-transform:none}
+
+/* Kyle (Dec 22, 1:41 screenshot): mid-swipe, the growing card's details (Throws, Age...) could draw over the ranks bar.
+   The bar now sits above the header content, so the details slide under it instead. */
+.pcard.cu .ranksbar{position:relative;z-index:3}   /* above .pcid (z 2) */
+/* Kyle (Dec 22): the categories button is a columns mark (not a menu), tucked left over the rank numbers; the rank switch reads
+   "Overall" / "Position" at one fixed width so nothing shifts when it flips */
+.colhead .lp{padding-left:4px;gap:6px}
+.colhead .colbtn{width:28px}
+.colhead .rmode{min-width:96px;justify-content:flex-start}
+/* Kyle (Dec 22): Keepers list team headers read like tier headers, on white (the count stays at the right, in .kthead small) */
+.app .tier.kthead{background:var(--bg);padding:0 16px;gap:6px}
+.app .tier.kthead>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* the grey rank switch in Night/Board list headers too (a night :is() rule was turning it blue) */
+.app.app.app.app .colhead .rmode,.app.app.app.app .colhead .rmode .ic{color:inherit}
+/* Kyle (Dec 22, later): the keeper team tag gets its pill back on team-colour cards: a soft white wash, white text */
+.app:not(.cardwhite) .pcard.cu .pchead .pcid>.kchip{background:#ffffff2e;color:#fff;padding:3px 8px 3px 6px;border-radius:6px;margin-top:2px}
+.app.cardwhite .pcard.cu .pchead .pcid>.kchip{background:var(--subtle);padding:3px 8px 3px 6px;border-radius:6px;margin-top:2px}
+
+/* Kyle (Dec 22): the duel's player names open the player card */
+.duel .panel .pname{cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* Kyle (Dec 22): cards button on each Keepers team header, where the 6/6 count was (js/keepercards.js) */
+.app .tier.kthead .kcopen{flex:none;width:44px;height:44px;margin-right:-8px;display:grid;place-items:center;color:var(--sport)}
+.app.night .tier.kthead .kcopen{color:var(--sport-light)}
+.kcopen svg{transition:transform var(--m-fast) var(--e-move)}.kcopen:active svg{transform:scale(.88)}
+/* Kyle (Dec 22): Avoid <-> Target swap. The old colour (--owash/--oneon) holds while the drawer is open, then the new
+   colour sweeps in over it as the drawer closes: one motion, no white in between, no fade. wash-swa = was Avoid. */
+.prow:is(.wash-swa,.wash-swa-hold)>.rmain{--owash:#D801012e;--oneon:#FF1F4A26}
+.prow:is(.wash-swt,.wash-swt-hold)>.rmain{--owash:#31A90638;--oneon:#3DFF1A2e}
+.app.night .prow:is(.wash-swa,.wash-swa-hold)>.rmain{--owash:#D8010144;--oneon:#FF2E5533}
+.app.night .prow:is(.wash-swt,.wash-swt-hold)>.rmain{--owash:#31A9064d;--oneon:#4DFF2A3d}
+.app .prow:is(.wash-swa,.wash-swa-hold,.wash-swt,.wash-swt-hold)>.rmain>.lp{isolation:isolate;background-size:auto;
+  background:linear-gradient(135deg,var(--oneon) 0,transparent 40px),linear-gradient(90deg,var(--owash) 0,transparent 170px),var(--bg)}
+.rtable .prow:is(.wash-swa,.wash-swa-hold,.wash-swt,.wash-swt-hold) .rmain>.lp .rk{background:transparent}
+.prow:is(.wash-swa,.wash-swt)>.rmain>.lp::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(135deg,var(--neon) 0,transparent 40px),linear-gradient(90deg,var(--wash) 0,transparent 170px),var(--bg);
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 260px,transparent 360px);mask-image:linear-gradient(90deg,#000 0,#000 260px,transparent 360px);
+  -webkit-mask-size:360px 100%;mask-size:360px 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  animation:washsweep2 calc(var(--m-base) + var(--m-fast)) cubic-bezier(.32,.72,.24,1) both}
+
+/* Kyle (Dec 22): no dipping arrow. The teaching bar sits fully closed; app.js opens it now and then (the row grows,
+   pushing the list down like a small pull), holds so the words can be read, then slides it shut. Nothing fades. */
+.pulltip{transition:grid-template-rows var(--m-slow) var(--e-move);cursor:pointer;grid-template-rows:minmax(0,1fr)}
+.pulltip.off,.app.touring .pulltip{grid-template-rows:minmax(0,0fr)}
+.pulltip>div,.pulltip .ic{animation:none}
+.pulltip>div,.pulltip.off>div{height:32px}
+.app.touring .pulltip>div{height:32px}
+@media (prefers-reduced-motion:reduce){.pulltip{transition:none}}
+
+/* Kyle (Dec 22): the close X is a cutout: a white ball with the X punched through, so the sheet's own colour shows in it.
+   The ball is the icon itself (48px), so the toss-in spin still turns the X. */
+.app .xround,.app.night .xround{background:transparent;box-shadow:none}
+.app .xround>.ic{width:48px;height:48px;background:#fff;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 48 48'%3E%3Cpath fill-rule='evenodd' d='M16 -8A24 24 0 1 0 16 40A24 24 0 1 0 16 -8ZM17.4141 16L24.4851 23.071C24.8757 23.4616 24.8757 24.0947 24.4851 24.4853C24.0946 24.8758 23.4614 24.8758 23.0709 24.4853L15.9999 17.4142L8.92879 24.4853C8.53826 24.8758 7.9051 24.8758 7.51457 24.4853C7.12405 24.0947 7.12405 23.4616 7.51457 23.071L14.5856 16L7.51457 8.92891C7.12405 8.53838 7.12405 7.90522 7.51457 7.51469C7.9051 7.12417 8.53826 7.12417 8.92879 7.51469L15.9999 14.5858L23.0709 7.51469C23.4614 7.12417 24.0946 7.12417 24.4851 7.51469C24.8757 7.90522 24.8757 8.53838 24.4851 8.92891L17.4141 16Z'/%3E%3C/svg%3E") center/100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 48 48'%3E%3Cpath fill-rule='evenodd' d='M16 -8A24 24 0 1 0 16 40A24 24 0 1 0 16 -8ZM17.4141 16L24.4851 23.071C24.8757 23.4616 24.8757 24.0947 24.4851 24.4853C24.0946 24.8758 23.4614 24.8758 23.0709 24.4853L15.9999 17.4142L8.92879 24.4853C8.53826 24.8758 7.9051 24.8758 7.51457 24.4853C7.12405 24.0947 7.12405 23.4616 7.51457 23.071L14.5856 16L7.51457 8.92891C7.12405 8.53838 7.12405 7.90522 7.51457 7.51469C7.9051 7.12417 8.53826 7.12417 8.92879 7.51469L15.9999 14.5858L23.0709 7.51469C23.4614 7.12417 24.0946 7.12417 24.4851 7.51469C24.8757 7.90522 24.8757 8.53838 24.4851 8.92891L17.4141 16Z'/%3E%3C/svg%3E") center/100% no-repeat}
+.app .xround>.ic path{fill:transparent}
+
+/* Kyle (Dec 22): Compare results = the list screen itself (big title + count, grey column bar, real rows with the
+   drawer, sideways stats and leaders), Night look on the dark screen. Rows rise into place from the bottom rank up. */
+.results.rfinal{--bg:#03102E;--soft:#15223D;--card:#15223D;--ink:#fff;--muted:#8F9DA3;--line:#24324F;--subtle:#15223D;--thumb:#15223D;--ic-a:#fff;--ic-b:#8F9DA3;--drawer:#000613;color-scheme:dark;background:var(--bg);color:var(--ink);text-align:left;padding-top:0}
+.rfinal .hdr{background:var(--bg);color:var(--ink)}
+.rfinal .hdr .hrow{min-height:0}
+.rfinal .lhead .rcrown{color:var(--gold);display:grid;place-items:center;animation:crown 1s cubic-bezier(.2,1.4,.4,1) both}
+.rfinal .rsum{margin:-6px 16px 8px;font-size:13px;color:var(--muted);font-weight:500}
+.rfinal .rflist{flex:1;min-height:0;background:var(--bg);position:relative}
+.rfinal .rflist>.prow{background:var(--bg);animation:rfrise 520ms cubic-bezier(.2,.9,.3,1.06) both;animation-delay:calc(var(--i,0) * 55ms + 120ms)}
+.rfinal .rflist>.prow.lifting,.rfinal .rflist>.prow.pressing{animation:none}
+@keyframes rfrise{from{transform:translateY(70vh)}}
+.rfinal .rrk{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.rfinal .rrk .mv{font-style:normal;font-size:10px;font-weight:700;color:var(--muted);margin-top:2px;letter-spacing:.02em}
+.rfinal .rrk .mv.up{color:#31A906}
+.rfinal .rrk .mv.down{color:#FF5A5A}
+.rfinal .updates{margin:14px 16px 8px}
+@media (prefers-reduced-motion:reduce){.rfinal .rflist>.prow{animation:none}}
+
+/* Kyle (Dec 22, iPhone "Full pull. Not showing all the color"): iOS adds its own rubber band inside the list on a hard
+   pull, opening a gap ABOVE the first row inside the list itself. The list carries its own blue up there (outside the
+   scrollable area, so it only ever shows in that overscroll gap, never while scrolling). The ball's lane sits above the
+   list so the ball stays visible and centred in the whole blue; the blue strip itself stays behind the list. */
+.screen>.pullhint.ball~.rtable::before{content:'';display:block;height:100vh;margin-top:-100vh;background:var(--blue);pointer-events:none}
+.pullhint.ball{z-index:auto}
+.pullhint.ball .pbbg{z-index:0}
+.pullhint.ball .pblane{z-index:2;height:100vh}
+.rfinal .hdr .hicons{align-items:center;gap:4px}
+.app .rfinal button.xclose.rfx{width:36px;height:36px;margin-left:6px}
+.app .rfinal button.xclose.rfx svg{width:24px;height:24px}
+.rfinal .hdr .hicons .rfu{margin-right:auto}
+.rfinal .hdr .hrow .htitle:empty{display:none}
+.rfinal .hdr .hicons{flex:1}
+/* Kyle (Dec 22, "showing white for a bit"): no timing at all now. The blue strip behind the list is always full height;
+   the list (solid, above it) hides it at rest, so wherever the list moves away, blue is already there. */
+.pullhint.ball .pbbg,.pullback .pullhint.ball .pbbg{height:100vh;transition:none}
+/* Kyle (Dec 22, recording 3:16 PM): the white was iOS's bounce INSIDE the list, painted with the list's own background.
+   1) At the top of Rankings, the list has no iOS bounce of its own (class attop, set from scroll events), so only our
+      pull moves it. Scrolled anywhere else, the bounce is untouched (bottom and mid-list feel the same).
+   2) Backstop: the list's own background is blue in its top half and white in its bottom half, fixed to the list's box,
+      with the content area covered white by a layer that scrolls with the rows. A top bounce can only show blue, a
+      bottom bounce white, and the empty space under a short list stays white. */
+.screen>.pullhint.ball~.rtable.attop{overscroll-behavior-y:none}
+.screen>.pullhint.ball~.rtable{background:linear-gradient(var(--bg),var(--bg)) local,linear-gradient(var(--blue) 50%,var(--bg) 50%)}
+/* Add players sheet: a plain (not tappable) keeper lock beside the name, so the whole row stays one tap target */
+.srow .who b .pklock{display:inline-flex;vertical-align:middle;margin-left:6px;color:var(--mid2);--ic-a:var(--mid2);--ic-b:var(--mid2)}
+/* Kyle (Dec 22): the card's season / stat-view pickers are action controls, so they wear the sport's action colour
+   (white text and chevron), in Day, Night and Board alike. */
+.app.app.app .pcard .sdrop label{background:var(--blue);color:#fff}
+.app.app.app .pcard .sdrop label b{color:#fff}
+.app.app.app .pcard .sdrop .ic{color:#fff;--ic-a:#fff;--ic-b:#fff}
+.app.app.app .pcard .sdrop .ic path{fill:#fff}

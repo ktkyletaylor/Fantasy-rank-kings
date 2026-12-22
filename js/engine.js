@@ -39,6 +39,20 @@ export const opponent = s => s.cand ? s.opp : null;
 export const done = s => !s.cand;
 export const placedCount = s => s.sorted.length;
 
+// Kyle (Dec 22): final spots that can no longer change. sorted[i] is locked once every unplaced player is
+// known to land either above it or below it; its final rank is i plus those landing above.
+// Returns an array of length total: the id at each locked spot, or null.
+export function locked(s) {
+  const rs = [s.cand, ...s.queue].filter(Boolean).map(u => range(s, u));
+  const out = Array(s.total).fill(null);
+  s.sorted.forEach((id, i) => {
+    let above = 0;
+    for (const r of rs) { if (r.hi <= i) above++; else if (r.lo <= i) return; }
+    out[i + above] = id;
+  });
+  return out;
+}
+
 // Record the result of cand vs opp, and place cand if its range has closed.
 function apply(s, cand, opp, candWins) {
   const b = s.bounds[cand] = s.bounds[cand] || {};

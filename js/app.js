@@ -1,13 +1,13 @@
 import { html, render, useState, useEffect, useLayoutEffect, useRef, useMemo } from './vendor/preact-htm.js';
-import { Icon, TinyLock, TinyNote, TinyTarget, TinyAvoid } from './icons.js';
+import { Icon, awardIcon, TinyLock, TinyNote, TinyTarget, TinyAvoid } from './icons.js';
 
 // Player photos are hidden in ranking/list rows for now (Kyle, Dec 18); the
 // player card still shows them. Flip to true to bring them back.
 const ROW_PHOTOS = false;
-import { TEAM_NAME, TEAM_COLORS, SPORTS, PLAYERS, BY_ID, TRENDING, LIST_ICONS, LIST_COLORS, LIST_TEMPLATES, SOURCES, LEAGUE, ROUND_STYLES } from './data.js';
+import { TEAM_NAME, TEAM_COLORS, SPORTS, PLAYERS, BY_ID, TRENDING, LIST_ICONS, LIST_COLORS, LIST_TEMPLATES, templateOpts, SOURCES, LEAGUE, ROUND_STYLES } from './data.js';
 import * as S from './store.js';
 import * as E from './engine.js';
-import { Onboarding, Wizard, TIPS, tipSeen, markTip, tipsAuto, armTips } from './tour.js';
+import { Onboarding, Wizard, TIPS, tipSeen, tipDue, markTip, tipsAuto, armTips } from './tour.js';
 import { AccountFlow, getAccount, signOut } from './account.js';
 // Kyle (Dec 21): league-mates opening the shared link for the first time get a short welcome. Anyone who already
 // has saved rankings (Kyle) never sees it by surprise. Checked before the app saves anything.
@@ -16,12 +16,13 @@ const NEW_USER = (() => { try { return !localStorage.getItem('frk:v2') && !local
 try { localStorage.setItem(WKEY, '1'); } catch (e) { }
 import { Presence, ms, ease, motion, setMotion, resetMotion, useMotion, MOTION_PRESETS, bezier, cb } from './motion.js';
 import { loadAdp, adpMeta, ADP_CHOICES } from './sources/adp.js';
-import { AdBanner, AdRow, adEvery } from './ads.js';
+import { AdRow, adEvery } from './ads.js';
 import { loadNews, NEWS_CHOICES, CATEGORY, STATUS, ago, hasHot } from './sources/news.js';
 import { loadExperts, EXPERT_CHOICES } from './sources/experts.js';
-import { drawCompare, drawPrediction, shareCanvas, SHARE_SIZES, PREDICTIONS, PREDICT_SEASON } from './sharecard.js';
+import { drawCompare, drawPrediction, keyStats, shareCanvas, SHARE_SIZES, PREDICTIONS, PREDICT_SEASON } from './sharecard.js';
 import { isAuction, priceOf, isSetPrice, byPrice, PriceSheet, playRows } from './auction.js';
 import * as B from './backup.js';
+import { NOW, KINDS, CARD_EXTRA, EXTRA_INFO, useSeasonView, pickYear, pickKind, cardStats, useStatRoll } from './history.js';
 
 const IMG = id => `img/p/${id}.webp`;
 const nm = p => `${p.first} ${p.last}`;
@@ -134,7 +135,7 @@ function Portrait({ p }) {
 const AV_ICONS = [...LIST_ICONS.map(i => i === 'shield' ? 'shieldfull' : i), 'dumbbell', 'speed', 'stopwatch', 'sprout', 'bandage', 'medcross', 'hourglass', 'dollar', 'dice', 'eye', 'brain', 'calendar'];
 const PLAIN = new Set(['lock', 'target', 'avoid', 'bolt', 'flame', 'clist', 'swap', 'zzz']);
 function ListBadge({ l, size = 32 }) {
-  const icon = l.icon === 'compare' ? 'clist' : l.icon === 'shield' ? 'shieldfull' : l.icon === 'trophy' && l.kind === 'prediction' ? 'trophygold' : l.icon;   // Kyle: predictions get a real gold trophy   // Kyle: a complete shield
+  const icon = l.icon === 'compare' ? 'clist' : l.icon === 'shield' ? 'shieldfull' : l.icon === 'trophy' && l.kind === 'prediction' ? awardIcon(l.predict) : l.icon;   // Kyle: predictions get a real gold trophy   // Kyle: a complete shield
   // Kyle (Dec 19): every list icon is icon only, in its colour; no circle backgrounds.
   return html`<span class=${cx('lbadge plain', icon === 'lock' && 'grey')} style=${`--lc:${l.color};--sz:${size}px`}><${Icon} n=${icon} s=${size} /></span>`;
 }
@@ -161,9 +162,12 @@ function keeperTip(e, s, id) {
 const KeeperLock = ({ s, id }) => html`<span class="klock" role="button" tabindex="0" aria-label=${'Keeper: ' + (S.keeperTeam(s, id)?.name || 'no team')}
   onClick=${e => keeperTip(e, s, id)} onTouchStart=${e => e.stopPropagation()} onPointerDown=${e => e.stopPropagation()}><${TinyLock} /></span>`;
 
-function Marks({ s, id, nokeep }) {
-  const t = S.inList(s, 'target', id), a = S.inList(s, 'avoid', id), w = S.inList(s, 'watchlist', id), k = !nokeep && S.inList(s, 'keepers', id);
-  return html`${k && html`<${KeeperLock} s=${s} id=${id} />`}${w && html`<${TinyNote} />`}${t && html`<${TinyTarget} />`}${a && html`<${TinyAvoid} />`}`;
+function Marks({ s, id, nokeep, gone, card }) {
+  // card: the player card shows Target/Avoid as the big mark behind the photo and the lit button, so its name gets no tag
+  // (Kyle, Dec 22: marking a player must never re-wrap the name and push the card's lines down)
+  const t = !card && S.inList(s, 'target', id), a = !card && S.inList(s, 'avoid', id), w = S.inList(s, 'watchlist', id), k = !nokeep && S.inList(s, 'keepers', id);
+  // gone: a mark just taken off keeps its tag for the wipe-out, shrinking away (Kyle, Dec 22)
+  return html`${k && html`<${KeeperLock} s=${s} id=${id} />`}${w && html`<${TinyNote} />`}${t && html`<${TinyTarget} />`}${a && html`<${TinyAvoid} />`}${gone === 't' && !t && html`<span class="tagout"><${TinyTarget} /></span>`}${gone === 'a' && !a && html`<span class="tagout"><${TinyAvoid} /></span>`}`;
 }
 
 // Stat sections for a board. A hitter or pitcher board scrolls through that
@@ -176,6 +180,15 @@ function colsFor(s, board, adp) {
   const keysOf = gg => { const chosen = s.cols[gg] || []; return [...(adp ? ['adp', 'adpd'] : []), ...chosen, ...SPORTS.baseball.groups[gg].stats.map(x => x[1]).filter(k => !chosen.includes(k))]; };
   const groups = g ? [g] : ['hitters', 'pitchers'];
   return { group: g, mixed: !g, sections: groups.map(gg => ({ group: gg, keys: keysOf(gg) })) };
+}
+// Kyle (Dec 22): the Compare list leads with the same columns for hitters and pitchers: ADP, +/- (your
+// overall rank vs ADP, + = you have him higher than the market, as in Find), then Age; the rest follow sideways.
+function cmpCols(s, g, adp, ids) {
+  const on = adp && adp.meta.id !== 'off', c = colsFor(s, g, on);
+  if (on) VLABEL.adp = adp.meta.sample ? 'ADP*' : 'ADP';
+  c.sections = c.sections.map(x => ({ ...x, keys: [...(on ? ['adp', 'adpd'] : []), 'age', ...x.keys.filter(k => k !== 'age' && k !== 'adp' && k !== 'adpd')] }));
+  if (on) { c.vk = {}; ids.forEach(id => { const o = adp.rows[id], r = S.overallRank(s, id); c.vk[id] = { adp: o ? o.overall : null, adpd: r ? adpGap(o, r) : null }; }); }
+  return c;
 }
 // Sideways position is one number, v, per table. Kyle: the name column condenses first (photo tucks behind the rank,
 // name shortens to "S. Ohtani"), and only then do the stats start to scroll. So v runs 0..room on the column, then on scrollLeft.
@@ -342,9 +355,36 @@ document.addEventListener('wheel', e => {               // trackpads / mice: sid
   }
 }, { capture: true, passive: false });
 // Kyle: a double tap (not a single tap) on the "other stats" area jumps there; a single tap does nothing.
-let lastTap = { el: null, at: 0 };
+// Kyle (Dec 22): "Double tap is not working as expected with the scrolls." The double tap was counted from clicks,
+// and iPhone sends no click for a tap that stops a scroll that is still gliding (or lands right after one), so one
+// of the two taps went missing and it needed a third. Taps are now counted from the touches themselves, which
+// always arrive: two quick taps on the cue (each held under 350ms, moving under 12px, 500ms apart at most, within
+// 40px of each other) jump. Clicks still count for a mouse.
+let lastTap = { el: null, at: 0, x: 0, y: 0 };
+const TAPT = { el: null, x: 0, y: 0, at: 0, moved: false, touchAt: 0 };
+document.addEventListener('touchstart', e => {
+  const el = e.touches.length === 1 && e.target.closest && e.target.closest('.rtable .tapfor');
+  TAPT.touchAt = e.timeStamp;
+  if (!el) { TAPT.el = null; return; }
+  const p = e.touches[0]; Object.assign(TAPT, { el, x: p.clientX, y: p.clientY, at: e.timeStamp, moved: false });
+}, { capture: true, passive: true });
+document.addEventListener('touchmove', e => {
+  if (!TAPT.el) return; const p = e.touches[0];
+  if (Math.hypot(p.clientX - TAPT.x, p.clientY - TAPT.y) > 12) TAPT.moved = true;
+}, { capture: true, passive: true });
+document.addEventListener('touchend', e => {
+  const el = TAPT.el; TAPT.el = null; TAPT.touchAt = e.timeStamp;
+  if (!el || TAPT.moved || e.timeStamp - TAPT.at > 350 || TIERDRAG.on) return;
+  const near = Math.hypot(TAPT.x - lastTap.x, TAPT.y - lastTap.y) < 40;
+  if (lastTap.el && e.timeStamp - lastTap.at < 500 && near && lastTap.el.dataset.go === el.dataset.go) {
+    lastTap = { el: null, at: 0, x: 0, y: 0 };
+    if (e.cancelable) e.preventDefault();                 // no click (and no row tap) after the jump
+    const t = el.closest('.rtable'); if (t) { stopH(); animateV(t, vTarget(t, el.dataset.go)); }
+  } else lastTap = { el, at: e.timeStamp, x: TAPT.x, y: TAPT.y };
+}, { capture: true, passive: false });
 const dblJump = (e, group) => {
   e.stopPropagation();
+  if (e.timeStamp - TAPT.touchAt < 800) return;           // a touch: the touch listeners above already counted it
   const el = e.currentTarget, now = e.timeStamp;
   if (lastTap.el === el && now - lastTap.at < 350) { lastTap = { el: null, at: 0 }; jumpTo(e, group); }
   else lastTap = { el, at: now };
@@ -355,9 +395,31 @@ const jumpTo = (e, group) => {
   animateV(t, vTarget(t, group));
 };
 
-function ColHead({ s, c, onCols, label = 'Player', sort, onSort, right }) {
+// Kyle (Dec 22): the Compare list header has one Rank button (no count). Hitters and pitchers are never compared with
+// each other, so with both groups rankable it opens into a Hitters / Pitchers choice (sliding out from the button);
+// with one group it starts that one straight away.
+const CmpRank = ({ groups, go }) => {
+  const [ask, setAsk] = useState(false);
+  const ok = ['hitters', 'pitchers'].filter(g => groups[g].length > 1);
+  if (!ok.length) return null;
+  const tap = () => ok.length === 1 ? go(ok[0]) : setAsk(!ask);
+  return html`<div class=${cx('cmprk', ask && 'open')}>
+    <div class="cmpask" aria-hidden=${!ask}>${ok.map(g => html`<button tabindex=${ask ? 0 : -1} onClick=${() => { setAsk(false); go(g); }}>${g === 'hitters' ? 'Hitters' : 'Pitchers'}</button>`)}</div>
+    <button class="cmprank" aria-expanded=${ok.length > 1 ? ask : undefined} onClick=${tap}>${ask ? html`<${Icon} n="close" s=${18} />` : "Rank"}</button>
+  </div>`;
+};
+
+// Kyle (Dec 22): the stat leaders highlight is a switch right on the list (the header row), not in the Filter sheet.
+const LeadTog = ({ s, set }) => { const on = s.highlight !== false;
+  return html`<button class=${cx('leadtog', on && 'on')} role="switch" aria-checked=${on} aria-label="Highlight stat leaders"
+    onClick=${() => set(S.update(s, x => { x.highlight = !on; }))}><${Icon} n="star" s=${12} />Leaders</button>`; };
+// Kyle (Dec 22, later): icon only, in the header right next to Filter. Gold filled star = on, outline = off.
+const LeadBtn = ({ s, set }) => { const on = s.highlight !== false;
+  return html`<button class=${cx('ibtn', 'leadbtn', on && 'on')} role="switch" aria-checked=${on} aria-label="Highlight stat leaders" title="Highlight stat leaders"
+    onClick=${() => set(S.update(s, x => { x.highlight = !on; }))}><${Icon} n="leadstar" s=${32} /></button>`; };
+function ColHead({ s, c, onCols, label = 'Player', sort, onSort, right, lead }) {
   return html`<div class="colhead">
-    <div class=${cx('lp', !c && 'full')}><button class="colbtn" onClick=${onCols} aria-label="Choose categories"><${Icon} n="menu" s=${20} /></button><span>${label}</span>${!c && right}</div>
+    <div class=${cx('lp', !c && 'full')}><button class="colbtn" onClick=${onCols} aria-label="Choose categories"><svg class="ic" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4" width="15" height="12" rx="2.5" /><path d="M7.5 4V16M12.5 4V16" /></svg></button><span>${label}</span>${!c && right}${c && lead}</div>
     ${c && c.sections.map(sec => html`<div class="sec" data-sec=${sec.group}>
       ${c.mixed && html`<button class="secname" onClick=${e => jumpTo(e, sec.group)}>${S.boardLabel(sec.group)}</button>`}
       ${sec.keys.map(k => onSort
@@ -369,14 +431,31 @@ function ColHead({ s, c, onCols, label = 'Player', sort, onSort, right }) {
 
 // Kyle: mark the leader in each stat column with a yellow star tile. Best = highest, except Age (youngest) and
 // lower-is-better stats like ERA. Computed over the players on screen; ties all get the star.
+// Kyle (Dec 22): rate stats only crown qualified players (MLB title rules): 502 PA for hitters, 162 IP for pitchers.
+// Counting stats need no minimum. When too few qualify (a reliever board, a short list), step the bar down:
+// hitters 502 > 300 > 150 PA, pitchers 162 > 100 > 50 > 20 IP; the highest bar that keeps a quarter of the players (at least 2) wins.
+const RATE = { hitters: ['avg', 'obp', 'slg', 'ops', 'wrc'], pitchers: ['era', 'whip', 'k9', 'bb9', 'kbb'] };
+const QBARS = { hitters: [502, 300, 150], pitchers: [162, 100, 50, 20] };
+const ipOuts = v => { const x = parseFloat(v); return isNaN(x) ? 0 : Math.floor(x) + Math.round((x % 1) * 10) / 3; };
+const sampleOf = p => p.group === 'pitchers' ? ipOuts(p.s.ip) : (parseFloat(p.s.pa) || 0);
+const isRate = (group, k) => (RATE[group] || []).includes(k);
+function qualPool(pl) {
+  const bars = QBARS[pl[0] && pl[0].group] || [0], need = Math.max(2, Math.ceil(pl.length * 0.25));
+  for (const bar of bars) { const q = pl.filter(p => sampleOf(p) >= bar); if (q.length >= need) return q; }
+  const last = pl.filter(p => sampleOf(p) >= bars[bars.length - 1]);
+  return last.length ? last : pl;
+}
+// Head to head (Compare): the better rate stat only counts if that player has the full bar, or at least as big a sample as the other.
+const rateOk = (w, o) => { const b = QBARS[w.group][0], sw = sampleOf(w); return sw >= b || (sw >= QBARS[w.group][QBARS[w.group].length - 1] && sw >= sampleOf(o)); };
 function leadersOf(ids, c) {
   const L = {};
   for (const sec of c.sections) {
     const low = SPORTS.baseball.groups[sec.group].lowerBetter || [];
     const pl = ids.map(id => BY_ID[id]).filter(p => p && p.group === sec.group);
     L[sec.group] = {};
+    let qp = null;
     for (const k of sec.keys) {
-      const vals = pl.map(p => parseFloat(p.s[k])).filter(v => !isNaN(v));
+      const vals = (isRate(sec.group, k) ? (qp = qp || qualPool(pl.filter(p => !isNaN(parseFloat(p.s[k]))))) : pl).map(p => parseFloat(p.s[k])).filter(v => !isNaN(v));
       if (vals.length < 2) continue;
       const best = (k === 'age' || low.includes(k)) ? Math.min(...vals) : Math.max(...vals);
       if (vals.filter(v => v === best).length <= 2) L[sec.group][k] = best;   // a crowd tied at the top (162 games) isn't a leader
@@ -401,7 +480,7 @@ function sortByV(ids, key, vk) {
 function StatCells({ s, p, c }) {
   const lead = k => { const b = c.leaders && c.leaders[p.group] && c.leaders[p.group][k]; return b != null && parseFloat(p.s[k]) === b; };
   let st = 0;   // where each section starts in the stat strip (the "Double tap" cue uses it to stay in view)
-  return c.sections.map(sec => { const at = st; st += sec.keys.length * CW + 4; return sec.group === p.group
+  return c.sections.map(sec => { const at = st; st += sec.keys.length * CW + 4; return sec.group === p.group || sec.group === 'all'   // 'all': columns every player fills (Find's ADP)
     ? html`<div class="sec" data-g=${sec.group}>${sec.keys.map(k => isV(k) ? vCell(c, p.id, k) : lead(k) ? html`<span class="cv lead" data-k=${k}><em>${p.s[k]}</em></span>` : html`<span class="cv" data-k=${k}>${p.s[k] ?? '–'}</span>`)}</div>`
     : html`<div class="sec other" style=${`width:${sec.keys.length * CW + 4}px;--st:${at}px;--sw:${sec.keys.length * CW + 4}px`}>
         <button class=${cx('tapfor', p.group === 'pitchers' && 'fwd')} data-go=${p.group} aria-label=${`Double tap for ${p.group === 'pitchers' ? 'pitcher' : 'hitter'} stats`} onClick=${e => dblJump(e, p.group)}>
@@ -481,6 +560,7 @@ function OneStat({ one, onSwipe }) {
 function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, dragging, style, rowRef, photo, one, onOne, lazy, win }) {
   const p = BY_ID[id];
   const [off, setOff] = useState(0), [held, setHeld] = useState(false);
+  const [wash, setWash] = useState('');   // Kyle (Dec 22): a new Target/Avoid wash waits for the drawer to close, then reveals left to right
   // full = filled in; otherwise just the row's box (see useRowWindow). A row being dragged or with its drawer open stays full.
   const [, redraw] = useState(0), full = useRef(false), at = useRef(lazy); at.current = lazy;
   full.current = !win || inWin(win, lazy) || !!off || held || !!dragging || (TIERDRAG.on && full.current);
@@ -501,16 +581,32 @@ function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, draggin
     const st = g.current; if (st.x == null) return;
     if (TIERDRAG.on) { g.current = {}; return; }
     const dx = e.clientX - st.x, dy = e.clientY - st.y;
-    if (!st.drag && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) { st.drag = true; setHeld(true); e.currentTarget.setPointerCapture(st.id); }
+    if (!st.drag && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) { st.drag = true; st.el = e.currentTarget; st.x = e.clientX - (dx > 0 ? 8 : -8); setHeld(true); e.currentTarget.setPointerCapture(st.id); pullPaint(e.currentTarget, st.base, 'none'); }
     if (!st.drag) return;
     const dt = Math.max(1, e.timeStamp - st.lt); st.vx = 0.7 * ((e.clientX - st.lx) / dt) + 0.3 * st.vx; st.lx = e.clientX; st.lt = e.timeStamp;
-    const raw = st.base + dx; setOff(raw < 0 ? 0 : raw > ACT ? ACT + (raw - ACT) * 0.3 : raw);   // rubber-band past the drawer
+    // Kyle (Dec 22): smoother pull. The finger moves the row straight on the page (no re-render per frame), with a
+    // soft resistance past the drawer; the drawer's icons grow in one after another as it opens (--pull 0..1).
+    const raw = st.base + dx, v = raw < 0 ? -Math.min(14, Math.sqrt(-raw) * 2) : raw > ACT ? ACT + Math.sqrt(raw - ACT) * 5 : raw;
+    st.v = v; pullPaint(e.currentTarget, v, null);
+  };
+  const pullPaint = (lp, v, tr) => {
+    const rm = lp.closest('.rmain'), ra = rm && rm.parentNode.querySelector(':scope>.ractions'); if (!rm) return;
+    if (tr != null) { rm.style.transition = tr; if (ra) ra.style.setProperty('--pulltr', tr ? '1' : '0'); }
+    rm.style.transform = `translateX(${v}px)`;
+    if (ra) ra.style.setProperty('--pull', Math.max(0, Math.min(1, v / ACT)).toFixed(3));
   };
   const up = () => {
     const st = g.current; g.current = {};
     if (!st.drag) return;
-    setHeld(false); swallow.current = true; setTimeout(() => { swallow.current = false; }, 80);
-    setOff(o => (st.vx > 0.35 ? ACT : st.vx < -0.35 ? 0 : o > ACT / 2.4 ? ACT : 0));
+    swallow.current = true; setTimeout(() => { swallow.current = false; }, 80);
+    const at = st.v == null ? st.base : st.v, to = st.vx > 0.35 ? ACT : st.vx < -0.35 ? 0 : at > ACT / 2.4 ? ACT : 0;
+    // Release: the snap carries the finger's speed. Opening settles with a small overshoot (it lands, like a drawer
+    // hitting its stop); closing slides straight home. Faster flicks finish sooner.
+    const D = Math.round(Math.max(ms('fast'), Math.min(ms('base') * 1.15, ms('base') * 1.15 - Math.abs(st.vx) * 60)));
+    const curve = to ? 'cubic-bezier(.22,1.5,.36,1)' : 'cubic-bezier(.32,.72,.24,1)';
+    const el = st.el;
+    if (el) { el.classList.remove('held'); pullPaint(el, to, `transform ${D}ms ${curve}`); setTimeout(() => { const rm = el.closest('.rmain'); if (rm && !rm.classList.contains('held')) rm.style.transition = ''; }, D + 30); }
+    setHeld(false); setOff(to);
   };
   // Mac trackpad: a two-finger swipe right on the name opens the drawer, left closes it.
   const wheel = e => {
@@ -529,27 +625,55 @@ function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, draggin
   const act = fn => () => { setOff(0); fn(id); };
   // Kyle (Dec 21): tapping Target/Avoid on springs the drawer icon up and back, and the tag beside the name springs
   // in from nothing at the same moment; the drawer closes once the spring has played.
+  // Kyle (Dec 22): however a mark goes away (the drawer, the card, a toast's Undo), its wash wipes out; a mark added
+  // somewhere else (not through this row's drawer) sweeps in. The drawer path sets its own timing below.
+  const swapRef = useRef(false);   // the drawer path runs its own swap timing
+  const markNow = S.inList(s, 'target', id) ? 't' : S.inList(s, 'avoid', id) ? 'a' : '', markWas = useRef(markNow);
+  useLayoutEffect(() => {
+    const was = markWas.current; markWas.current = markNow;
+    if (was === markNow || reduceMotion() || !full.current) return;
+    const WD = ms('base') + ms('fast');
+    if (was && !markNow) { setWash(w => w && w.startsWith('out') ? w : 'out-' + was); setTimeout(() => setWash(w => w && w.startsWith('out') ? '' : w), WD + 40); }
+    else if (was && markNow) {   // Kyle (Dec 22): Avoid <-> Target swap: the new colour sweeps in over the old one, one motion
+      if (!swapRef.current) { setWash('sw' + was); setTimeout(() => setWash(x => x === 'sw' + was ? '' : x), WD + 40); }
+    }
+    else if (markNow) setWash(w => { if (w) return w; setTimeout(() => setWash(x => x === 'in' ? '' : x), WD + 40); return 'in'; });
+  }, [markNow]);
   const actMark = (fn, kind) => e => {
-    if (S.inList(s, kind, id) || reduceMotion()) { setOff(0); fn(id); return; }
+    // Kyle (Dec 22): the wash sweeps in with the drawer as it slides shut (one motion, soft leading edge) and settles just
+    // after the row lands; taking the mark off mirrors it, sweeping back out as the drawer closes.
+    const WD = ms('base') + ms('fast');
+    if (reduceMotion()) { setOff(0); fn(id); return; }
+    if (S.inList(s, kind, id)) { setWash('out-' + kind[0]); setOff(0); fn(id); setTimeout(() => setWash(w => w && w.startsWith('out') ? '' : w), WD + 40); return; }
     const btn = e.currentTarget, row = btn.closest('.prow');
     btn.classList.remove('spring'); void btn.offsetWidth; btn.classList.add('spring');
     fn(id);
     const lab = kind === 'target' ? 'Target' : 'Avoid';
     requestAnimationFrame(() => { if (!row) return; const t = row.querySelector(`.rmain .tiny.tag[aria-label="${lab}"]`); if (t) t.classList.add('spring'); const b2 = row.querySelector(`.ractions .ra[aria-label="${lab}"]`); if (b2) b2.classList.add('spring'); });
-    setTimeout(() => { row && row.querySelectorAll('.ra.spring').forEach(x => x.classList.remove('spring')); setOff(0); }, 520);
+    const other = S.inList(s, kind === 'target' ? 'avoid' : 'target', id) ? (kind === 'target' ? 'a' : 't') : '';
+    swapRef.current = !!other;
+    if (other) {   // switching Avoid <-> Target: the old wash holds while the drawer is open, then the new one sweeps in over it as it closes
+      setWash('sw' + other + '-hold');
+      setTimeout(() => { row && row.querySelectorAll('.ra.spring').forEach(x => x.classList.remove('spring')); setOff(0); setWash('sw' + other);
+        setTimeout(() => { swapRef.current = false; setWash(w => w === 'sw' + other ? '' : w); }, WD + 40); }, 520);
+      return;
+    }
+    setWash('hold');
+    setTimeout(() => { row && row.querySelectorAll('.ra.spring').forEach(x => x.classList.remove('spring')); setOff(0);
+      setWash('in'); setTimeout(() => setWash(w => w === 'in' ? '' : w), WD + 40); }, 520);
   };
-  return html`<div class=${cx('prow', dragging && 'lifted', off && 'drawn', photo && 'photo', S.inList(s, 'target', id) && 'istgt', S.inList(s, 'avoid', id) && 'isavd')} style=${style} ref=${rowRef} data-n=${n} data-pid=${id} data-w=${lazy} onWheel=${wheel}>
-    ${full.current && actions && html`<div class="ractions" aria-hidden=${off ? 'false' : 'true'}>
+  return html`<div class=${cx('prow', dragging && 'lifted', off && 'drawn', photo && 'photo', S.inList(s, 'target', id) && 'istgt', S.inList(s, 'avoid', id) && 'isavd', wash && 'wash-' + wash)} style=${style} ref=${rowRef} data-n=${n} data-pid=${id} data-w=${lazy} onWheel=${wheel}>
+    ${full.current && actions && html`<div class="ractions" aria-hidden=${off ? 'false' : 'true'} style=${`--pull:${off ? 1 : 0}`}>
       <button class=${cx('ra', S.inList(s, 'avoid', id) && 'on avd')} onClick=${actMark(actions.avoid, 'avoid')} aria-label="Avoid"><${Icon} n="avoid" s=${32} /></button>
       <button class=${cx('ra', S.inList(s, 'target', id) && 'on tgt')} onClick=${actMark(actions.target, 'target')} aria-label="Target"><${Icon} n="target" s=${32} /></button>
       <button class="ra add" onClick=${act(actions.add)} aria-label="Add to list"><${Icon} n="plusc" s=${32} /></button>
     </div>`}
-    <div class=${cx('rmain', held && 'held')} style=${`transform:translateX(${off}px)`} onClick=${click}>
+    <div class=${cx('rmain', held && 'held')} style=${{ transform: `translateX(${off}px)` }} onClick=${click}>
       <div class=${cx('lp', !c && 'full')} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>
         ${full.current && html`${lead}
         <span class="rk">${rank}</span>
         ${(ROW_PHOTOS || photo) && html`<${Thumb} p=${p} size=${photo ? 64 : 60} />`}
-        <span class="who"><b><span class="nmt"><${MorphName} p=${p} /></span><${Marks} s=${s} id=${id} /></b><${Meta} p=${p} /></span>
+        <span class="who"><b><span class="nmt"><${MorphName} p=${p} /></span><${Marks} s=${s} id=${id} gone=${wash && wash.startsWith('out') ? wash.slice(4) : wash && wash.startsWith('sw') ? wash[2] : ''} /></b><${Meta} p=${p} /></span>
         ${!c && one && html`<${OneStat} one=${one} onSwipe=${onOne} />`}
         ${!c && trailing}`}
       </div>
@@ -699,8 +823,8 @@ function useReorder(count, onCommit) {
 // A small haptic tick. Android: vibrate. iPhone Safari (18+) has no vibrate, but toggling a hidden
 // <input type=checkbox switch> through its label gives the system's light tap.
 let HAPTIC = null;
-function haptic() {
-  if (navigator.vibrate) { navigator.vibrate(10); return; }
+function haptic(ms = 10) {
+  if (navigator.vibrate) { navigator.vibrate(ms); return; }
   if (!HAPTIC) {
     HAPTIC = document.createElement('label'); HAPTIC.setAttribute('aria-hidden', 'true');
     HAPTIC.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;left:-9px;top:0';
@@ -714,27 +838,51 @@ function haptic() {
 // just reaches the top: the list has to sit still at the top for a moment before a pull can start.
 // The pull resists more the further it goes, ticks (haptic) once it is far enough, and releasing
 // past that point opens the menu. Pulling back above it cancels.
+// 3D baseball seam (Kyle, Dec 22): the seam is a real curve on a sphere, turned each frame and projected,
+// so stitches travel around the ball and foreshorten toward its edge.
+const SEAM3 = (() => { const a = 0.7, b = 0.3, out = [];
+  for (let i = 0; i < 120; i++) { const t = i / 120 * Math.PI * 2; let x = a * Math.cos(t) + b * Math.cos(3 * t), y = a * Math.sin(t) - b * Math.sin(3 * t), z = 2 * Math.sqrt(a * b) * Math.sin(2 * t); const l = Math.hypot(x, y, z); out.push([x / l, y / l, z / l]); }
+  return out; })();
+function seamPaths(deg) {
+  const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  const t1 = 0.5, c1 = Math.cos(t1), s1 = Math.sin(t1), t2 = 0.9, c2 = Math.cos(t2), s2 = Math.sin(t2);   // fixed tilt: three-quarter view
+  const P = SEAM3.map(([x, y, z]) => { let X = x * c2 - z * s2, Z = x * s2 + z * c2, Y = y;   // about y
+    let Y2 = Y * c1 - Z * s1, Z2 = Y * s1 + Z * c1; Y = Y2; Z = Z2;   // about x (tilt)
+    Y2 = Y * c - Z * s; Z2 = Y * s + Z * c;   // spin about x: rolls toward you
+    return [X, Y2, Z2]; });
+  const sx = p => (12 + 9.8 * p[0]).toFixed(2), sy = p => (12 - 9.8 * p[1]).toFixed(2), n = P.length;
+  let seam = '', ticks = '', pen = false;
+  for (let i = 0; i <= n; i++) { const p = P[i % n]; if (p[2] > 0.06) { seam += (pen ? 'L' : 'M') + sx(p) + ' ' + sy(p); pen = true; } else pen = false; }
+  for (let i = 0; i < n; i += 3) { const p = P[i]; if (p[2] < 0.2) continue;
+    const a = P[(i + 1) % n], b = P[(i - 1 + n) % n], tx = a[0] - b[0], ty = a[1] - b[1], tz = a[2] - b[2];
+    let dx = p[1] * tz - p[2] * ty, dy = p[2] * tx - p[0] * tz, dz = p[0] * ty - p[1] * tx; const l = Math.hypot(dx, dy, dz) || 1, k = 0.13 / l;
+    dx *= k; dy *= k; dz *= k;
+    ticks += 'M' + sx([p[0] - dx, p[1] - dy]) + ' ' + sy([0, p[1] - dy]) + 'L' + sx([p[0] + dx, p[1] + dy]) + ' ' + sy([0, p[1] + dy]); }
+  return [seam, ticks];
+}
+const SEAM0 = seamPaths(0);
+
 function usePullDown(ref, onPull, enabled = true) {
   const onPullRef = useRef(onPull); onPullRef.current = onPull;
   useEffect(() => {
     const el = ref.current; if (!el || !enabled) return;
     const host = el.parentElement, MAX = 140, GO = 92, SETTLE = 220;
-    let y0 = null, x0 = 0, d = 0, live = false, armed = false, raf = 0, want = 0, lastScroll = 0;
+    let y0 = null, x0 = 0, d = 0, live = false, armed = false, raf = 0, want = 0, lastScroll = 0, ext = 0;   // ext: iOS's own rubber band (negative scrollTop)
     // Kyle (Dec 21): pinball launch. One frame loop drives the ball: it sits in the centre of the blue gap, spins
     // faster the further you pull (and keeps spinning while you hold), swells and throbs once armed, and on release
     // shoots straight up with a stretch while the list kicks back like a plunger.
-    const ballEl = host.querySelector(':scope > .pullhint.ball .pbroll'), ballSvg = ballEl && ballEl.firstElementChild;
+    const ballEl = host.querySelector(':scope > .pullhint.ball .pbroll'), ballSvg = ballEl && ballEl.firstElementChild, seamEl = ballSvg && ballSvg.querySelector('.pbsm'), tickEl = ballSvg && ballSvg.querySelector('.pbtk');
     let bm = null, by = 0, bv = 0, ang = 0, spd = 0, sc = 1, bt = 0, braf = 0;
     const bdraw = () => {
       const st = bm === 'launch' ? 1 + Math.min(0.6, -bv * 0.25) : 1;
       ballEl.style.transform = `translate3d(0,${(by - 8.5).toFixed(2)}px,0) scale(${(sc / Math.sqrt(st)).toFixed(3)},${(sc * st).toFixed(3)})`;
-      ballSvg.style.transform = `rotate(${ang.toFixed(1)}deg)`;
+      if (seamEl && tickEl) { const [a, b] = seamPaths(ang); seamEl.setAttribute('d', a); tickEl.setAttribute('d', b); }   // Kyle (Dec 22): the seams roll around the ball
     };
     const btick = t => {
       const dt = Math.min(40, bt ? t - bt : 16); bt = t; braf = 0;
       if (bm === 'pull') {
         const k = Math.min(1, d / MAX), want = 1.5 + 30 * k * k + (armed ? 8 : 0);   // degrees per 16ms
-        spd += (want - spd) * Math.min(1, dt / 90); by += (d / 2 - by) * Math.min(1, dt / 40);
+        spd += (want - spd) * Math.min(1, dt / 90); by += ((d + ext) / 2 - by) * Math.min(1, dt / 40);   // centred in the whole blue gap
         const sw = 1 + 0.3 * Math.min(1, d / GO); sc += (sw * (armed ? 1 + 0.05 * Math.sin(t / 55) : 1) - sc) * Math.min(1, dt / 60);
       } else if (bm === 'launch') {
         bv -= 0.006 * dt; by += bv * dt; spd += 1.2 * dt / 16;   // accelerates up and spins harder
@@ -748,7 +896,12 @@ function usePullDown(ref, onPull, enabled = true) {
     };
     const ball = m => { if (!ballEl) return; bm = m; if (!braf) { bt = 0; braf = requestAnimationFrame(btick); } };
     const spin = on => { if (on && bm !== 'pull') ball('pull'); };
-    const onScroll = () => { lastScroll = performance.now(); };
+    const onScroll = () => { lastScroll = performance.now();
+      // Kyle (Dec 22, iPhone): on a hard pull iOS rubber-bands the list too, on top of our own offset. The list's own blue
+      // (.rtable::before, above its first row) fills that gap; here the ball follows it so it stays centred in all the blue.
+      if (!ballEl) return; el.classList.toggle('attop', el.scrollTop <= 0);   // at the top, iOS's own bounce is off (CSS), so our pull owns the gesture
+      const e2 = Math.max(0, -el.scrollTop); if (e2 === ext) return; ext = e2;
+      if (ext > 0) spin(true); else if (!live && !d && bm === 'pull') ball('back'); };
     const paint = v => {
       d = v; el.style.transform = v ? `translateY(${v}px)` : '';
       host.style.setProperty('--pull', String(Math.min(1, v / GO))); host.style.setProperty('--pullv', String(v));
@@ -791,7 +944,7 @@ function usePullDown(ref, onPull, enabled = true) {
       // Kyle (Dec 20): open the sheet once the list has eased back, so it slides in at the same pace as a tap on the title.
       if (fire) setTimeout(() => requestAnimationFrame(() => onPullRef.current()), ms('fast'));
     };
-    el.addEventListener('scroll', onScroll, { passive: true });
+    el.addEventListener('scroll', onScroll, { passive: true }); if (ballEl) el.classList.toggle('attop', el.scrollTop <= 0);
     el.addEventListener('touchstart', start, { passive: true });
     el.addEventListener('touchmove', move, { passive: false });
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
@@ -808,10 +961,12 @@ function usePullDown(ref, onPull, enabled = true) {
 // top flap and a blue bottom flap; past 36px it snaps open into the blue
 // "Typing" header, otherwise it folds shut again.
 const SEAM = 48, SEAM_GO = 36;
-function useTierSpread(ref, enabled, onOpen) {
+const CARDFLIP = { t: 0, r: null, raf: 0, tt: 0 };   // card Up/Down: where each card unit was just before the move
+let pullTipPlayed = false; const TIP_PLAYS = 4;   // the Pull to open positions reveal: once per launch, at most 4 launches
+function useTierSpread(ref, enabled, onOpen, onLand) {
   const [seam, setSeam] = useState(null);           // { n, h, phase: 'pull' | 'name' | 'shut' }
   const sr = useRef(null); sr.current = seam;
-  const cbRef = useRef(onOpen); cbRef.current = onOpen;
+  const cbRef = useRef(onOpen); cbRef.current = onOpen; const landRef = useRef(onLand); landRef.current = onLand;
   useEffect(() => {
     const el = ref.current; if (!el || !enabled) return;
     const boundaryAt = y => {
@@ -823,7 +978,7 @@ function useTierSpread(ref, enabled, onOpen) {
     const release = () => {
       if (!g) return; const h = g.h; g = null;
       const cur = sr.current; if (!cur || cur.phase !== 'pull') return;
-      if (h >= SEAM_GO) { haptic(); setSeam({ ...cur, h: SEAM, phase: 'name' }); cbRef.current && cbRef.current(cur.n); }
+      if (h >= SEAM_GO) { haptic(); if (landRef.current) landRef.current(cur.n, Math.min(SEAM, h)); else { setSeam({ ...cur, h: SEAM, phase: 'name' }); cbRef.current && cbRef.current(cur.n); } }
       else { setSeam({ ...cur, h: 0, phase: 'shut' }); setTimeout(() => setSeam(x => x && x.phase === 'shut' ? null : x), ms('base')); }
     };
     const start = e => {
@@ -925,17 +1080,21 @@ function holdTierDrag(e, table, n0, onDrop) {
 // Kyle: press and hold a player (or a tier) to lift it with a deeper shadow and drop it somewhere else in the
 // rankings. Works on every row and tier header in the table (each carries data-k, its place in the list).
 // onDrop(from, to) commits the move and returns the moved item's data-key so it can settle into its slot.
-function holdLift(e, table, onDrop) {
+const LIFT = 1.03;
+function holdLift(e, table, onDrop, range) {   // range(from) = [lo, hi]: optional, keeps the drop inside a section
   if (e.button > 0 || !table || TIERDRAG.on) return;
   const el = e.currentTarget; const from = +el.dataset.k;
+  const scr = table.classList.contains('sub') ? table.parentElement : table;   // Compare list sections: the page scrolls, not the section
   const st = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false };
-  let items = [], H = 0, top0 = 0, sc0 = 0, raf = 0, lastY = e.clientY, to = from;
+  let items = [], H = 0, top0 = 0, sc0 = 0, raf = 0, lastY = e.clientY, to = from, tickAt = from;
   const block = ev => { if (st.on && ev.cancelable) ev.preventDefault(); };
   const place = () => {
-    const dy = lastY - st.y + (table.scrollTop - sc0);
-    el.style.transform = `translateY(${dy}px)`;
+    const dy = lastY - st.y + (scr.scrollTop - sc0);
+    el.style.transform = `translateY(${dy}px) scale(${LIFT})`;
     const mid = top0 + H / 2 + dy;
     to = items.filter(r => r.k !== from && r.mid < mid).length;
+    if (range) { const [lo, hi] = range(from); to = Math.max(lo, Math.min(hi, to)); }
+    if (to !== tickAt) { tickAt = to; haptic(6); }       // Kyle (Dec 22): a tick as you pass each player
     for (const r of items) {
       if (r.k === from) continue;
       const shift = from < r.k && r.k <= to ? -H : to <= r.k && r.k < from ? H : 0;
@@ -943,20 +1102,25 @@ function holdLift(e, table, onDrop) {
     }
   };
   const edge = () => {
-    const b = table.getBoundingClientRect(), d = lastY < b.top + 56 ? -8 : lastY > b.bottom - 56 ? 8 : 0;
-    if (d) { table.scrollTop += d; place(); }
+    const b = scr.getBoundingClientRect(), d = lastY < b.top + 56 ? -8 : lastY > b.bottom - 56 ? 8 : 0;
+    if (d) { scr.scrollTop += d; place(); }
     raf = requestAnimationFrame(edge);
   };
   const start = () => {
     st.on = TIERDRAG.on = true;
     try { el.setPointerCapture(st.id); } catch (_) {}
     haptic();
-    H = el.offsetHeight; top0 = el.offsetTop; sc0 = table.scrollTop;
+    H = el.offsetHeight; top0 = el.offsetTop; sc0 = scr.scrollTop;
     items = [...table.querySelectorAll(':scope > [data-k]')].map(r => ({ el: r, k: +r.dataset.k, mid: r.offsetTop + r.offsetHeight / 2 })).sort((a, b) => a.k - b.k);
     items.forEach(r => { if (r.el !== el) r.el.style.transition = `transform var(--m-fast) var(--e-move)`; });
-    el.classList.add('lifting'); el.style.transition = 'none';
+    el.style.transition = 'transform var(--m-fast) var(--e-move), box-shadow var(--m-fast) var(--e-move)';
+    el.style.transform = `scale(${LIFT})`; el.classList.add('lifting');
+    setTimeout(() => { if (st.on) el.style.transition = 'none'; }, ms('fast'));
     raf = requestAnimationFrame(edge);
   };
+  // Kyle (Dec 22): the row starts rising while you hold (grows a little, shadow deepens), so the lift isn't on/off.
+  // It waits a moment first so a tap or a scroll never makes it wobble, and eases back if you let go early.
+  const pre = setTimeout(() => { el.style.transition = 'transform 270ms var(--e-move), box-shadow 270ms var(--e-move)'; el.classList.add('pressing'); }, 110);
   const timer = setTimeout(start, 380);
   const move = ev => {
     if (ev.pointerId !== st.id) return;
@@ -964,24 +1128,38 @@ function holdLift(e, table, onDrop) {
     lastY = ev.clientY; place();
   };
   const end = () => {
-    clearTimeout(timer); cancelAnimationFrame(raf);
+    clearTimeout(timer); clearTimeout(pre); cancelAnimationFrame(raf);
     removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
     table.removeEventListener('touchmove', block);
-    if (!st.on) return;
+    if (!st.on) {
+      if (el.classList.contains('pressing')) { el.style.transition = 'transform var(--m-fast) var(--e-move), box-shadow var(--m-fast) var(--e-move)'; el.classList.remove('pressing'); setTimeout(() => { if (!el.classList.contains('pressing')) el.style.transition = ''; }, ms('fast') + 30); }
+      return;
+    }
     TIERDRAG.until = performance.now() + 400;            // swallow the click that follows the release
-    const before = el.getBoundingClientRect().top;
+    const rb = el.getBoundingClientRect(), before = rb.top + (rb.height - H) / 2;
     items.forEach(r => { r.el.style.transition = 'none'; r.el.style.transform = ''; });
-    el.classList.remove('lifting');
+    el.classList.remove('lifting', 'pressing');
     const key = from !== to ? onDrop(from, to) : el.dataset.key;
     setTimeout(() => { TIERDRAG.on = false; }, 0);
     requestAnimationFrame(() => {
       items.forEach(r => { r.el.style.transition = ''; });
       const ne = (key && table.querySelector(`[data-key="${CSS.escape(key)}"]`)) || el;
       const d = before - ne.getBoundingClientRect().top;
-      if (Math.abs(d) < 1) { ne.style.transition = ''; return; }
-      ne.style.transition = 'none'; ne.style.transform = `translateY(${d}px)`; ne.offsetHeight;
-      ne.style.transition = `transform var(--m-base) var(--e-move)`; ne.style.transform = '';
-      setTimeout(() => { ne.style.transition = ''; }, ms('base') + 30);
+      // Kyle (Dec 22): drop = a slam. It drops fast into its slot (speeding up), lands slightly squashed with a
+      // thud, the rows beside it jolt, then it settles back to size.
+      const SLAM = 150, SETTLE = 220;
+      ne.style.transition = 'none'; ne.style.transform = `translateY(${d}px) scale(${LIFT})`; ne.classList.add('lifting'); ne.offsetHeight;
+      ne.style.transition = `transform ${SLAM}ms cubic-bezier(.55,0,.9,.5), box-shadow ${SLAM}ms cubic-bezier(.55,0,.9,.5)`;
+      ne.style.transform = 'scale(.985)'; ne.classList.remove('lifting');
+      setTimeout(() => {
+        haptic(24); setTimeout(() => haptic(12), 70);    // the thud (two quick ticks on iPhone)
+        const prev = ne.previousElementSibling, next = ne.nextElementSibling;
+        const jolt = (r, y) => { if (!r || !r.classList.contains('prow')) return; r.style.transition = 'transform 70ms ease-out'; r.style.transform = `translateY(${y}px)`;
+          setTimeout(() => { r.style.transition = 'transform 180ms cubic-bezier(.2,.8,.3,1)'; r.style.transform = ''; setTimeout(() => { r.style.transition = ''; }, 200); }, 70); };
+        jolt(prev, -2); jolt(next, 2);
+        ne.style.transition = `transform ${SETTLE}ms cubic-bezier(.2,.8,.3,1)`; ne.style.transform = '';
+        setTimeout(() => { ne.style.transition = ''; }, SETTLE + 30);
+      }, SLAM);
     });
   };
   addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
@@ -989,14 +1167,57 @@ function holdLift(e, table, onDrop) {
 }
 
 // Tier names by how far down the board a tier starts (players above it). Used to suggest a name for a new tier.
+const TIER_EXTRAS = ['Upside Plays', 'Steady Options', 'Depth Pieces', 'Late-Round Values', 'Bench Depth'];
 const TIER_LADDER = [[0, 'The Unmatched'], [3, 'The Elite'], [8, 'The Near Elite'], [16, 'Every Day Starters'], [30, 'Solid Contributors'],
   [50, 'Upside Plays'], [75, 'Late-Round Values'], [100, 'Bench Depth']];
+
+// iOS only opens the keyboard for a focus() made inside the tap itself. A tap that shows a name field a moment later
+// focuses this hidden stand-in right away, then the real field takes the focus over (the keyboard stays up).
+const KBD = { px: null };
+function kbdHold() {
+  kbdDrop(); const px = document.createElement('input');
+  px.setAttribute('aria-hidden', 'true'); px.tabIndex = -1;
+  px.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0';
+  document.body.appendChild(px); try { px.focus({ preventScroll: true }); } catch (e) { } KBD.px = px;
+}
+function kbdDrop() { if (KBD.px) { KBD.px.remove(); KBD.px = null; } }
+function kbdTake(el) { if (!el) return; el.focus({ preventScroll: true }); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) { } kbdDrop(); }
+
+// Kyle (Dec 22): swipe a tier header left, like an iPhone list row. A short swipe uncovers a red Remove to tap;
+// a long one removes the tier on release. el = the .tier; open = { key, el } of the tier that is open now.
+const TIER_OPEN = 88;
+function tierSwipe(e, key, open, setOpen, onRemove) {
+  if (e.button > 0 || TIERDRAG.on) return;
+  const el = e.currentTarget, face = el.querySelector(':scope>.tface'), del = el.querySelector(':scope>.tdel'); if (!face || !del) return;
+  const W = el.offsetWidth, base = open.current && open.current.el === el ? -TIER_OPEN : 0;
+  const st = { x: e.clientX, y: e.clientY, id: e.pointerId, drag: false, dx: base };
+  const put = dx => { face.style.transform = dx ? `translateX(${dx}px)` : ''; del.style.width = Math.max(0, -dx) + 'px'; };
+  const move = ev => {
+    if (ev.pointerId !== st.id) return;
+    const dx = ev.clientX - st.x, dy = ev.clientY - st.y;
+    if (!st.drag) {
+      if (TIERDRAG.on) return stop();
+      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) return stop();
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) { st.drag = true; el.classList.add('swiping'); try { el.setPointerCapture(st.id); } catch (_) { } } else return;
+    }
+    const raw = base + dx; st.dx = raw > 0 ? raw * 0.3 : raw; put(st.dx);
+  };
+  const stop = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+  const up = () => {
+    stop(); if (!st.drag) return;
+    el.classList.remove('swiping'); TIERDRAG.until = performance.now() + 400;
+    if (st.dx < -W * 0.55) { haptic(); onRemove(key, el); return; }
+    if (st.dx < -TIER_OPEN / 2) { put(-TIER_OPEN); open.current = { key, el, put }; setOpen(key); }
+    else { put(0); if (open.current && open.current.el === el) { open.current = null; setOpen(null); } }
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
 
 function TierSeam({ seam, suggest, text, onSave, onCancel, onGrip }) {
   const inp = useRef(null), done = useRef(false);
   // The suggestion arrives filled in and selected: keep it with Done, or just start typing to replace it.
   // Kyle (Dec 21): no raw text selection; the caret sits at the end of the suggested name.
-  useEffect(() => { const el = inp.current; if (seam.phase === 'name' && el) { el.focus({ preventScroll: true }); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) {} } }, [seam.phase]);
+  useEffect(() => { const el = inp.current; if (seam.phase === 'name' && el) kbdTake(el); }, [seam.phase]);
   if (seam.phase === 'name') {
     const save = () => { if (done.current || !inp.current || TIERDRAG.on) return; done.current = true; onSave(inp.current.value.trim() || suggest); };
     return html`<div class="tier typing" role="group" aria-label="New tier">
@@ -1007,7 +1228,7 @@ function TierSeam({ seam, suggest, text, onSave, onCancel, onGrip }) {
     </div>`;
   }
   const p = Math.min(1, seam.h / SEAM), k = 8.3 + p * 0.3 - (p > 0.6 ? (p - 0.6) * 7 : 0);
-  return html`<div class=${cx('tierseam', seam.phase === 'shut' && 'shut')} style=${`height:${seam.h}px;--k:${k}px`} aria-hidden="true"><i class="flap top"></i><i class="flap bot"></i></div>`;
+  return html`<div class=${cx('tierseam', seam.phase === 'shut' && 'shut', seam.auto && 'auto', seam.lit && 'lit')} style=${`height:${seam.h}px;--k:${k}px`} aria-hidden="true"><i class="flap top"></i><i class="flap bot"></i></div>`;
 }
 
 // Best first: highest for counting stats, lowest for ERA/WHIP/BB9, youngest for Age. Players without the stat
@@ -1044,8 +1265,104 @@ function Rankings({ s, set, ui }) {
   const boardRankOf = id => brm === 'pos' ? S.boardRank(s, isPosBoard ? board : posPick(s, id), id) : S.overallRank(s, id);
   // Kyle (Dec 21): a bouncing blue "Pull to open positions" bar teaches the pull until it has been used once.
   const [pullTip, setPullTip] = useState(() => { try { return !localStorage.getItem('frk:pulltip:v1'); } catch (e) { return false; } });
-  usePullDown(tableRef, () => { if (pullTip) { setPullTip(false); try { localStorage.setItem('frk:pulltip:v1', '1'); } catch (e) { } } ui.sheet({ type: 'boards', from: 'pull' }); }, !edit);
-  const [seam, setSeam] = useTierSpread(tableRef, !edit && !S.activeFilterChips(s.filters).length && !sort);
+  // Kyle (Dec 22): no dipping arrow. The bar sits fully closed, slides open (pushing the list down like a small pull)
+  // to show the words, holds, then slides shut. Once per app launch, at most TIP_PLAYS launches, never after a real pull.
+  const tipWait = edit || (tipsAuto() && !tipSeen('rankings'));
+  const [tipOpen, setTipOpen] = useState(false);
+  useEffect(() => {
+    if (!pullTip || tipWait || pullTipPlayed) return;
+    let t1, t2, lastScroll = 0; const el = tableRef.current;
+    const onS = () => { lastScroll = Date.now(); }; el && el.addEventListener('scroll', onS, { passive: true });
+    const busy = () => Date.now() - lastScroll < 900 || document.querySelector('.sheet, .pcard, .dragging, .lifted') || document.hidden;
+    const go = () => {
+      if (busy()) { t1 = setTimeout(go, 1500); return; }
+      let n = 0; try { n = +localStorage.getItem('frk:pulltipn:v1') || 0; } catch (e) { }
+      pullTipPlayed = true; if (n >= TIP_PLAYS) return;
+      try { localStorage.setItem('frk:pulltipn:v1', String(n + 1)); } catch (e) { }
+      setTipOpen(true); t2 = setTimeout(() => setTipOpen(false), matchMedia('(prefers-reduced-motion: reduce)').matches ? 2200 : 2800);
+    };
+    t1 = setTimeout(go, 1200);
+    return () => { clearTimeout(t1); clearTimeout(t2); el && el.removeEventListener('scroll', onS); };
+  }, [pullTip, tipWait]);
+  usePullDown(tableRef, () => { setTipOpen(false); if (pullTip) { setPullTip(false); try { localStorage.setItem('frk:pulltip:v1', '1'); } catch (e) { } } ui.sheet({ type: 'boards', from: 'pull' }); }, !edit);
+  const tierOK = !edit && !S.activeFilterChips(s.filters).length && !sort;
+  const landRef = useRef(null);
+  const [seam, setSeam] = useTierSpread(tableRef, tierOK, null, (n, h) => landRef.current && landRef.current(n, h, false));
+  // Kyle (Dec 22): the round + (bottom right) adds a tier the same way pulling two rows apart does: the two players
+  // nearest the middle of the screen part, the seam opens between them, then the new tier's name is ready to type.
+  // It always lands between two players, never right against a tier that is already there.
+  // Tells the tips (tour.js) via a 'frk:tierplus' window event; 'frk:tiersaved' fires when any new tier is saved.
+  const plusRaf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(plusRaf.current), []);
+  // Kyle (Dec 22): adding a tier never brings up the keyboard (tap the name later to rename). The gap opens a little
+  // wider than a header, the list moving half up and half down so the spot stays put, holds a beat with the players
+  // above and below lit, then settles to header height and the suggested name rises in.
+  const SEAM_OPEN = 64;
+  const tweenSeam = (from, to, dur, done) => {
+    const el = tableRef.current, t0 = performance.now(), E = ease('move'); let last = from;
+    const step = now => {
+      const t = Math.min(1, (now - t0) / dur), h = from + (to - from) * E(t);
+      if (el) el.scrollTop += (h - last) / 2; last = h;
+      setSeam(x => x ? { ...x, h, auto: true } : x);
+      if (t < 1) plusRaf.current = requestAnimationFrame(step); else done && done();
+    };
+    cancelAnimationFrame(plusRaf.current); plusRaf.current = requestAnimationFrame(step);
+  };
+  const openSeam = n => {
+    setSeam({ n, h: 0, phase: 'pull', auto: true, plus: true, lit: true });
+    tweenSeam(0, SEAM_OPEN, ms('slow'), () => { haptic(); setTimeout(() => landRef.current && landRef.current(n, SEAM_OPEN, true), 380); });
+  };
+  landRef.current = (n, h, plus) => {
+    setSeam(x => x ? { ...x, n, lit: true, phase: 'pull' } : { n, h, phase: 'pull', lit: true });
+    tweenSeam(h, 44, ms('base'), () => { setSeam(null); landTier(n, plus); });
+  };
+  const addTierHere = () => {
+    const el = tableRef.current; if (!el || seam) return;
+    const r = el.getBoundingClientRect(), mid = r.top + r.height * 0.45, taken = new Set(tiers.map(t => t[0]));
+    let n = null, bd = 1e9;
+    for (const row of el.querySelectorAll(':scope>.prow[data-n]')) {
+      const k = +row.dataset.n, b = row.getBoundingClientRect(), prev = row.previousElementSibling;
+      if (!k || k >= ids.length || taken.has(k) || !prev || !prev.classList.contains('prow') || b.bottom < r.top + 60 || b.top > r.bottom - 90) continue;
+      const d = Math.abs(b.top - mid); if (d < bd) { bd = d; n = k; }
+    }
+    if (n == null) for (let k = 1; k < ids.length; k++) if (!taken.has(k)) { n = k; break; }
+    if (n == null) return;
+    openSeam(n);
+    try { dispatchEvent(new CustomEvent('frk:tierplus', { detail: { board, tiers: tiers.length } })); } catch (e) { }
+  };
+  // Kyle (Dec 22): tap a tier's name to rename it; swipe it left to remove it (see tierSwipe).
+  const [tOpenKey, setTOpen] = useState(null); const tOpen = useRef(null);
+  const closeOpenTier = () => { const o = tOpen.current; if (o) { o.put(0); tOpen.current = null; setTOpen(null); } };
+  useEffect(() => {
+    if (!tOpenKey) return;
+    const off = e => { const o = tOpen.current; if (o && !(e.target.closest && e.target.closest('.tdel') && o.el.contains(e.target))) { closeOpenTier(); if (o.el.contains(e.target)) TIERDRAG.until = performance.now() + 400; } };
+    document.addEventListener('pointerdown', off, true); return () => document.removeEventListener('pointerdown', off, true);
+  }, [tOpenKey]);
+  useEffect(() => { closeOpenTier(); }, [board, edit]);
+  const removeTier = (key, el) => {
+    // Slides the rest of the way off, then the gap closes and the rows below rise into it.
+    tOpen.current = null; setTOpen(null);
+    const face = el.querySelector(':scope>.tface'), del = el.querySelector(':scope>.tdel');
+    if (face) face.style.transform = `translateX(${-el.offsetWidth}px)`; if (del) del.style.width = el.offsetWidth + 'px';
+    setTimeout(() => { el.style.height = el.offsetHeight + 'px'; el.offsetHeight; el.classList.add('gone'); el.style.height = '0px'; }, ms('base'));
+    setTimeout(() => dropTier(key), ms('base') * 2 + 20);
+  };
+  // Kyle (Dec 22): the name is a read-only field; a tap makes it editable and focuses it inside the tap itself, which is
+  // what iOS needs to bring the keyboard up (and keep it up). Done/Enter or tapping away saves.
+  const tapTier = (e, key) => {
+    const inp = e.currentTarget;
+    if ((TIERDRAG.until || 0) > performance.now() || TIERDRAG.on || tOpen.current) return;
+    const row = inp.closest('.tier'); row && row.classList.add('renaming');
+    inp.readOnly = false; inp.blur(); inp.focus({ preventScroll: true }); const L2 = inp.value.length; try { inp.setSelectionRange(L2, L2); } catch (_) { }
+  };
+  const endRename = (e, key, name) => {
+    const inp = e.currentTarget; if (inp.readOnly) return;
+    inp.readOnly = true; const row = inp.closest('.tier'); row && row.classList.remove('renaming');
+    const v = inp.value.trim();
+    if (!v || v === name) { inp.value = name; if (row) { row.classList.add('tinted'); setTimeout(() => row.classList.remove('tinted'), ms('slow') + 50); } return; }
+    renameTier(key, v); const nk = key.slice(0, key.length - name.length) + v;
+    setFresh(nk + '~'); setTimeout(() => setFresh(null), ms('slow') + 200);
+  };
   const [fresh, setFresh] = useState(null);
   useEffect(() => { tableRef.current && applyV(tableRef.current, 0); }, [board, edit]);
   const adp = useAdp(s);
@@ -1126,6 +1443,8 @@ function Rankings({ s, set, ui }) {
         const sub = tsys.under[above[1]];
         if (sub && !used.has(sub)) return sub;
         // Kyle (Dec 21): "Tier 7" as the third tier looked wrong. Split the tier above instead ("Fringe Stars"), numbered by place as a last resort.
+        // Kyle (Dec 22): "Fringe Solid Contributors" read badly; more everyday names come first.
+        const ex = TIER_EXTRAS.find(x => !used.has(x)); if (ex) return ex;
         const f = 'Fringe ' + above[1].replace(/^Fringe /, '');
         return !used.has(f) ? f : `Tier ${tiers.filter(t => t[0] <= n).length + 1}`;
       }
@@ -1144,9 +1463,20 @@ function Rankings({ s, set, ui }) {
   const seamText = useRef(null);
   const moveSeam = e => holdTierDrag(e, tableRef.current, seam.n, n => { setSeam(x => x && { ...x, n }); return null; });
   // Press and hold any row or tier to lift it and move it (commit is the same one Edit mode's grips use).
-  const lift = e => { if (seam || e.target.closest('.ractions, button:not(.tapfor), input')) return; holdLift(e, tableRef.current, (from, to) => { commit(from, to); return items[from].key === items[from].id ? items[from].id : null; }); };
+  const lift = e => { if (seam || e.target.closest('.ractions, button:not(.tapfor), input:not([readonly])')) return; holdLift(e, tableRef.current, (from, to) => { commit(from, to); return items[from].key === items[from].id ? items[from].id : null; }); };
+  const landTier = (n, viaPlus) => {
+    const name = suggestTier(n);
+    if (viaPlus && ui.tipOnce) setTimeout(() => ui.tipOnce('tier'), ms('slow'));
+    try { dispatchEvent(new CustomEvent('frk:tiersaved', { detail: { board, name } })); } catch (e) { }
+    const next = S.reflowTiers(s, [...tiers, [n, name]]);
+    set(S.setTiers(s, board, next));
+    const nm = (next.find(t => t[0] === n && (t[1] === name || !tiers.some(o => o[0] === n && o[1] === t[1]))) || [n, name])[1];
+    setFresh('t' + n + nm); setTimeout(() => setFresh(null), ms('slow') + 400);
+  };
   const saveSeam = name => {
-    const n = seam.n; setSeam(null); seamText.current = null;
+    const n = seam.n, viaPlus = !!seam.plus; setSeam(null); seamText.current = null;
+    if (viaPlus && ui.tipOnce) setTimeout(() => ui.tipOnce('tier'), ms('slow'));   // first tier from the +: the tier tip teaches +, pull-apart and renaming
+    try { dispatchEvent(new CustomEvent('frk:tiersaved', { detail: { board, name } })); } catch (e) { }
     const next = S.reflowTiers(s, [...tiers, [n, name]]);
     set(S.setTiers(s, board, next));
     const nm = (next.find(t => t[0] === n && (t[1] === name || !tiers.some(o => o[0] === n && o[1] === t[1]))) || [n, name])[1];
@@ -1173,10 +1503,10 @@ function Rankings({ s, set, ui }) {
   const adAfter = new Map(); { const N = adEvery(s); let n = 0; items.forEach(it => { if (it.t !== 'tier' && ++n % N === 0) adAfter.set(it.id, n / N); }); }
   return html`<div class="screen">
     <${Header} title=${S.boardLabel(board)} onTitle=${() => ui.sheet({ type: 'boards' })} sub=${sub}
-      right=${html`        <${IconBtn} n="filter" label="Filter" active=${chips.length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
+      right=${html`        ${!edit && !photo && !auc && html`<${LeadBtn} s=${s} set=${set} />`}<${IconBtn} n="filter" label="Filter" active=${chips.length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
         <${TextBtn} onClick=${() => { setEdit(!edit); setSel([]); }}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`} />
-    <div class=${cx('pulltip', (!pullTip || edit || (tipsAuto() && !tipSeen('rankings'))) && 'off')} aria-hidden="true"><div><${Icon} n="down" s=${18} /><span>Pull to open positions</span></div></div>
-    <div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="17" height="17"><mask id="pbseam"><rect width="24" height="24" fill="#fff" /><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" /></mask><circle cx="12" cy="12" r="10.5" fill="#fff" mask="url(#pbseam)" /></svg></i></i></div>
+    <div class=${cx('pulltip', (!pullTip || tipWait || !tipOpen) && 'off')} aria-hidden="true" onClick=${() => { if (tipOpen) { setTipOpen(false); ui.sheet({ type: 'boards', from: 'pull' }); } }}><div><${Icon} n="down" s=${18} /><span>Pull to open positions</span></div></div>
+    <div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="17" height="17"><mask id="pbseam"><rect width="24" height="24" fill="#fff" /><path class="pbsm" d=${SEAM0[0]} fill="none" stroke="#000" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" /><path class="pbtk" d=${SEAM0[1]} fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round" /></mask><circle cx="12" cy="12" r="11" fill="#fff" mask="url(#pbseam)" /></svg></i></i></div>
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tableRef}>
       ${sort && html`<style>${`.rtable .prow .sec${isV(sort.key) ? '' : `[data-g="${sort.group}"]`} .cv[data-k="${sort.key}"]{background:var(--sortcol);align-self:stretch;height:auto;display:flex;align-items:center;justify-content:center}`}</style>`}
       <${ColHead} s=${s} c=${edit || photo ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}
@@ -1184,15 +1514,18 @@ function Rankings({ s, set, ui }) {
           // Kyle (Dec 20): chevron sits right next to the stat; tap the stat to switch in order (best first) vs your rank, tap the chevron to pick the stat.
           return html`<span class="onehead"><button class=${cx('cv', 'sortable', oneSort && 'on')} aria-pressed=${oneSort} aria-label=${`Showing ${lbl}, ${oneSort ? 'in order, best first' : 'in your rank order'}. Tap to switch.`}
             onClick=${() => { setSort(null); set(S.update(s, x => { x.oneSort = !s.oneSort; })); tableRef.current && (tableRef.current.scrollTop = 0); }}>${oneSort && html`<i class="onearr" aria-hidden="true">▼</i>`}${lbl}</button><button class="onechev" aria-label="Choose the stat" onClick=${() => ui.sheet({ type: 'onestat', groups: c.sections.map(x => x.group) })}><${Icon} n="down" s=${16} /></button></span>`; })()}
-        label=${edit ? 'Player' : auc ? html`<span class="rmode">Auction value</span>` : html`<button class="rmode" onClick=${nextBrm} aria-label=${`Showing ${brm === 'pos' ? 'position' : 'overall'} rank. Tap to switch.`}>${brm === 'pos' ? 'Position rank' : 'Overall rank'}</button>`}
+        label=${edit ? 'Player' : auc ? html`<span class="rmode">Auction value</span>` : html`<button class="rmode" onClick=${nextBrm} aria-label=${`Showing ${brm === 'pos' ? 'position' : 'overall'} rank. Tap to switch.`}>${brm === 'pos' ? 'Position' : 'Overall'}</button>`}
         sort=${sort} onSort=${(group, key) => { setSort(x => x && x.group === group && x.key === key ? null : { group, key }); tableRef.current && (tableRef.current.scrollTop = 0); }} />
       ${!ids.length && html`<div class="empty"><${Icon} n="find" s=${34} /><p>No players match these filters yet.</p></div>`}
       ${items.map((it, k) => it.t === 'tier'
-        ? html`<div class=${cx('tier', edit && 'editing', ro.dragging === k && 'lifted', fresh === it.key && 'fresh')} key=${it.key} data-key=${it.key} ref=${el => { if (el) ro.refs.current[k] = el; }} style=${ro.styleFor(k)}
-            data-k=${edit || filtered ? null : k} onPointerDown=${edit || filtered ? null : lift} onContextMenu=${e => !edit && e.preventDefault()}>
+        ? html`<div class=${cx('tier', edit && 'editing', !edit && 'swipe', ro.dragging === k && 'lifted', fresh === it.key && 'fresh', fresh === it.key + '~' && 'tinted')} key=${it.key} data-key=${it.key} ref=${el => { if (el) ro.refs.current[k] = el; }} style=${ro.styleFor(k)}
+            data-k=${edit || filtered ? null : k} onPointerDown=${edit || filtered ? null : e => { if (e.target.matches('input:not([readonly])')) return; lift(e); tierSwipe(e, it.key, tOpen, setTOpen, removeTier); }} onContextMenu=${e => !edit && e.preventDefault()}>
             ${edit ? html`<input class="tiername" value=${it.name} aria-label="Tier name" onChange=${e => renameTier(it.key, e.target.value || 'Tier')} />
-              <button class="ibtn sm" aria-label="Delete tier" onClick=${() => dropTier(it.key)}><${Icon} n="trash" s=${18} /></button>${ro.handle(k)}`
-              : html`<span>${it.name}</span>`}
+              <button class="ibtn tdelx" aria-label="Delete tier" onClick=${() => dropTier(it.key)}><${Icon} n="trash" s=${24} /></button>${ro.handle(k)}`
+              : html`<div class="tface"><input class="tn" readonly tabindex="-1" value=${it.name} aria-label=${`Tier ${it.name}. Tap to rename.`} enterkeyhint="done" autocomplete="off"
+                  onMouseDown=${e => { if (e.currentTarget.readOnly) e.preventDefault(); }} onClick=${e => tapTier(e, it.key)}
+                  onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } if (e.key === 'Escape') { e.currentTarget.value = it.name; e.currentTarget.blur(); } }}
+                  onBlur=${e => endRename(e, it.key, it.name)} /></div><button class="tdel" tabindex=${tOpenKey === it.key ? 0 : -1} onClick=${e => removeTier(it.key, e.currentTarget.closest('.tier'))}>Remove</button>`}
           </div>`
         : html`${seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}<${PlayerRow} key=${it.id} n=${pidx[it.id]} lazy=${pidx[it.id]} win=${win} s=${s} id=${it.id} rank=${auc ? priceBtn(it.id) : rkCell(boardRankOf(it.id), brm === 'pos' && (isPosBoard ? board : posPick(s, it.id)), brm === 'pos' && !isPosBoard && !edit && posCycler(s, set, it.id))} c=${edit || photo ? null : c}
             photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], key: k, lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: null }; })()}
@@ -1202,7 +1535,9 @@ function Rankings({ s, set, ui }) {
             actions=${edit ? null : actions}
             trailing=${edit && html`<button class="selc" aria-label="Select" aria-pressed=${sel.includes(it.id)} onClick=${() => toggleSel(it.id)}><${Icon} n=${sel.includes(it.id) ? 'selected' : 'ring'} s=${32} /></button>${ro.handle(k)}`} />${adAfter.has(it.id) && html`<${AdRow} key=${'ad-' + it.id} show=${!!s.ads && !edit} ui=${ui} seed=${adAfter.get(it.id)} />`}`)}
       ${seam && seam.n >= ids.length && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`}
+      ${tierOK && !filtered && html`<div class="fabspace"></div>`}
     </div>
+    <${Presence} show=${tierOK && !filtered && !seam} render=${m => html`<button class=${cx('fab', m)} aria-label="Add a tier" onClick=${addTierHere}><${Icon} n="plus" s=${28} /></button>`} />
     <${Presence} show=${!!(edit && sel.length > 0)} render=${m => html`<div class=${cx('ebar', m)}>
       ${!filtered && html`<button onClick=${addTier}><${Icon} n="pluso" s=${28} />Add tier</button>`}
       <button disabled=${sel.length < 2} onClick=${() => set2Compare(sel)}><${Icon} n="clist" s=${28} />Compare${sel.length ? ` ${sel.length}` : ''}</button>
@@ -1288,6 +1623,15 @@ function FBlock({ k, label, value, isSet, open, onTog, children }) {
     <button type="button" class="fhd" aria-expanded=${open === k} onClick=${() => onTog(k)}><span>${label}</span><em class="fval">${value}</em><${Icon} n="chevd" s=${24} /></button>
     <div class="fbody" inert=${open !== k}><div class="fin">${children}</div></div></div>`;
 }
+// Kyle (Dec 22): Find's sliders icon is alive: three tracks whose knobs slide (y = knob centre in the 32 grid).
+const SL_HOME = [10, 16, 22];
+const SlIcon = ({ k = SL_HOME, cls }) => html`<svg class=${cx('ic slic', cls)} width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
+  ${[8, 16, 24].map((x, i) => html`<g key=${i}><path d=${`M${x} 6V26`} stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    <rect x=${x - 4} y="-2" width="8" height="4" rx="1" fill="currentColor" style=${`transform:translateY(${k[i]}px)`} /></g>`)}</svg>`;
+// knobs follow the first three ranges (low end up the track = higher value); with no ranges they spread when opened
+const slKnobs = ranges => [0, 1, 2].map(i => { const r = ranges[i]; if (!r) return [20, 9, 15][i];
+  const R = statRangeOf(r.group, r.key), lo = R.lo, hi = R.hi, v = (r.min + r.max) / 2, t = hi > lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : .5;
+  return Math.round(24 - t * 16); });
 function FSlider({ r, onSet, onDrop }) {
   const R = statRangeOf(r.group, r.key);
   return html`<div class="fslide"><div class="fsl-top"><b>${STAT_NAME[r.key] || statLabel(r.group, r.key)}</b>
@@ -1298,10 +1642,10 @@ function FSlider({ r, onSet, onDrop }) {
 // Kyle (Dec 21): Find leads with stat lines ("a guy that hits .300 and steals 20+"). Each chip sets one range:
 // 'min' = at least the value, 'max' = at most (ERA, WHIP). Hitting and pitching lines don't mix.
 const STAT_LINES = [
-  ['hitters', 'avg', 'min', 0.3, '.300+ AVG'], ['hitters', 'sb', 'min', 20, '20+ SB'], ['hitters', 'hr', 'min', 30, '30+ HR'],
-  ['hitters', 'r', 'min', 90, '90+ R'], ['hitters', 'rbi', 'min', 90, '90+ RBI'], ['hitters', 'ops', 'min', 0.85, '.850+ OPS'],
-  ['pitchers', 'era', 'max', 3, 'Sub-3.00 ERA'], ['pitchers', 'whip', 'max', 1.1, 'Sub-1.10 WHIP'], ['pitchers', 'k', 'min', 180, '180+ K'],
-  ['pitchers', 'w', 'min', 12, '12+ W'], ['pitchers', 'sv', 'min', 20, '20+ SV'], ['pitchers', 'k9', 'min', 10, '10+ K/9']
+  ['hitters', 'avg', 'min', 0.3, 'hits .300+'], ['hitters', 'sb', 'min', 20, 'steals 20+'], ['hitters', 'hr', 'min', 30, 'hits 30+ HR'],
+  ['hitters', 'r', 'min', 90, 'scores 90+'], ['hitters', 'rbi', 'min', 90, 'drives in 90+'], ['hitters', 'ops', 'min', 0.85, 'has an .850+ OPS'],
+  ['pitchers', 'era', 'max', 3, 'has a sub-3 ERA'], ['pitchers', 'whip', 'max', 1.1, 'has a sub-1.10 WHIP'], ['pitchers', 'k', 'min', 180, 'fans 180+'],
+  ['pitchers', 'w', 'min', 12, 'wins 12+'], ['pitchers', 'sv', 'min', 20, 'saves 20+'], ['pitchers', 'k9', 'min', 10, 'fans 10+ per 9']
 ];
 function FilterSheet({ s, set, ui, onClose, find }) {
   const f = s.filters;
@@ -1310,6 +1654,31 @@ function FilterSheet({ s, set, ui, onClose, find }) {
   const tog = k => setOpen(o => o === k ? null : k);
   const pl = S.posList(f), grp = f.grp || 'all';
   const ranges = f.ranges || [];
+  const [slOn, setSlOn] = useState(!find || reduceMotion());
+  // Kyle (Dec 22): opened from Find's dark "Find a player who…" button, the sheet grows out of the button (clip), and the
+  // button's icon and title travel to their places in the header; closing is the exact reverse back into the button.
+  useLayoutEffect(() => {
+    if (!find || reduceMotion()) return;
+    const sh = document.querySelector('.sheet.fsfull'), bar = () => document.querySelector('.findt .slbar');
+    if (!sh || !bar()) return;
+    const D = ms('base'), E = cb(motion().move);
+    const parts = () => { const btn = bar().querySelector('.slstart') || bar(), b = btn.getBoundingClientRect(), a = sh.getBoundingClientRect();
+      return { clip: `inset(${b.top - a.top}px ${a.right - b.right}px ${a.bottom - b.bottom}px ${b.left - a.left}px round 12px)`,
+        pairs: [[btn.querySelector('.slic'), sh.querySelector('.slhead .slic')], [btn.querySelector('b'), sh.querySelector('.slhead h3')]] }; };
+    const fly = (src, dst) => { const r1 = src.getBoundingClientRect(), r2 = dst.getBoundingClientRect(), k = r1.height / r2.height;
+      return `translate(${r1.left - r2.left}px,${r1.top - r2.top}px) scale(${k})`; };
+    const run = back => { const { clip, pairs } = parts(), o = { duration: D, easing: E, fill: back ? 'forwards' : 'backwards' };
+      const f = [{ clipPath: clip }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }];
+      sh.animate(back ? f.reverse() : f, o);
+      pairs.forEach(([src, dst]) => { if (!src || !dst) return; dst.style.transformOrigin = '0 0';
+        const k = [{ transform: fly(src, dst) }, { transform: 'none' }]; dst.animate(back ? k.reverse() : k, o); }); };
+    sh.style.animation = 'none'; run(false); requestAnimationFrame(() => setSlOn(true));
+    const mo = new MutationObserver(() => { if (!sh.classList.contains('out') || sh.dataset.back) return; sh.dataset.back = 1;
+      const B = bar(); if (!B || !B.getBoundingClientRect().height || sh.style.transform) { sh.style.animation = ''; return; }   // dragged down or no button: plain slide
+      sh.querySelectorAll('.slhead .slic rect').forEach((r, i) => { r.style.transform = `translateY(${SL_HOME[i]}px)`; }); run(true); });
+    mo.observe(sh, { attributes: true, attributeFilter: ['class'] });
+    return () => mo.disconnect();
+  }, []);
   const [pickG, setPickG] = useState('hitters');
   const [editKey, setEditKey] = useState(null);           // the range being set inside the Stat Range block
   // Age: All / Under / Over / Between over a grid of ages 18-45
@@ -1361,7 +1730,7 @@ function FilterSheet({ s, set, ui, onClose, find }) {
   const lead = s.highlight !== false, photoV = s.rowView === 'photo';
   const editing = editKey && ranges.find(r => r.group + ':' + r.key === editKey);
   const lineBlock = html`<div class="sline">
-        <h3>Find a stat line</h3><p>Tap to stack them: a .300 hitter who steals 20+ is two taps. Fine tune any stat below.</p>
+        <div class="slhead"><${SlIcon} k=${slOn ? slKnobs(ranges) : SL_HOME} /><h3>Find a player who…</h3></div><p>Tap to stack them: hits .300+ and steals 20+ is two taps. Fine tune any stat below.</p>
         <div class="slchips">${STAT_LINES.map(L => html`<button type="button" class=${cx('slchip', L[0] === 'pitchers' && 'pit', lineOn(L) && 'on')} aria-pressed=${lineOn(L)} onClick=${() => togLine(L)}>${L[4]}</button>`)}</div></div>`;
   const rangeRows = html`${ranges.map(r => html`<${FBlock} key=${r.group + r.key} open=${open} onTog=${tog} k=${'r:' + r.group + ':' + r.key} label=${STAT_NAME[r.key] || statLabel(r.group, r.key)} value=${`${S.fmtStat(r.min, r.dec)} to ${S.fmtStat(r.max, r.dec)}`} isSet=${true}>
         <${FSlider} r=${r} onSet=${onSet} onDrop=${onDrop} /><//>`)}
@@ -1377,7 +1746,6 @@ function FilterSheet({ s, set, ui, onClose, find }) {
       <div class="ftiles">${[
         ['Keepers', 'lock', !!f.keepers, () => put('keepers', !f.keepers), 'Show keepers'],
         ['ADP', 'list', !!s.adpCol, () => { set(S.update(s, x => { x.adpCol = !s.adpCol; })); if (!s.adpCol && adpMeta(s.adpSource).sample) ui.toast('ADP column on. Sample numbers for now, not real drafts.'); }, 'Show ADP column'],
-        ['Highlight', 'star', !!lead, () => set(S.update(s, x => { x.highlight = !lead; })), 'Highlight stat leaders'],
         ['Leaders', 'trophy', !!photoV, () => set(S.update(s, x => { x.rowView = photoV ? 'stats' : 'photo'; })), 'Leader stat view: photo rows with one stat']
       ].map(([l, ic, on, fn, al]) => html`<button type="button" role="switch" aria-checked=${on} aria-label=${al} class=${cx('ftile', on && 'on')} onClick=${fn}>
         ${ic === 'star' ? html`<i class="fhl" aria-hidden="true">42</i>` : html`<${Icon} n=${ic} s=${24} />`}<b>${l}</b><small>${on ? 'On' : 'Off'}</small></button>`)}</div>
@@ -1532,7 +1900,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // (object-fit contain), so find where the picture itself sits: cx = its centre measured from the box's left edge.
 const photoCx = th => { const r = th.getBoundingClientRect(), im = th.querySelector('img');
   if (!im || im.classList.contains('own')) return { r, cx: r.width / 2 };
-  const ar = im.naturalWidth ? im.naturalWidth / im.naturalHeight : 0.9, cw = Math.min(r.width, r.height * ar);
+  const ar = im.naturalWidth ? im.naturalWidth / im.naturalHeight : 432 / 342,   // not loaded yet: the headshots are all 432x342 (Kyle, Dec 22: a late photo must not move sideways)
+    cw = Math.min(r.width, r.height * ar);
   return { r, cx: r.width - cw / 2 }; };
 
 // Kyle (Dec 20): tap a stat on the player card to see what it means.
@@ -1583,6 +1952,7 @@ const CARD_STAT_ORDER = {
   hitters: ['r', 'hr', 'rbi', 'sb', 'avg', 'obp', 'slg', 'ops', 'nsb', 'wrc', 'h', 'b2', 'b3', 'xbh', 'tb', 'g', 'pa', 'bb', 'so'],
   pitchers: ['w', 'sv', 'k', 'era', 'whip', 'qs', 'svh', 'k9', 'kbb', 'bb9', 'g', 'gs', 'ip', 'l', 'hld', 'bb', 'hra']
 };
+const cardStatInfo = k => STAT_INFO[k] || EXTRA_INFO[k];
 const STAT_INFO = {
   'hitters.age': 'Age on Opening Day', 'hitters.g': 'Games played', 'hitters.pa': 'Plate appearances', 'hitters.r': 'Runs scored',
   'hitters.h': 'Hits', 'hitters.hr': 'Home runs', 'hitters.rbi': 'Runs batted in', 'hitters.sb': 'Stolen bases',
@@ -1598,8 +1968,15 @@ const STAT_INFO = {
   'pitchers.bb': 'Walks allowed (lower is better)', 'pitchers.hra': 'Home runs allowed (lower is better)'
 };
 
+// Kyle (Dec 22): no white keylines on the card's Target/Avoid marks. Instead the green or red shifts lighter when the
+// team colour is close to it (a green team gets a bright green ring, a red team a light red one), so it never gets lost.
+const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return [0, 0, 0]; const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const cdist = (a, b) => { const [r1, g1, b1] = hexRgb(a), [r2, g2, b2] = hexRgb(b), rm = (r1 + r2) / 2; return Math.sqrt((2 + rm / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - rm) / 256) * (b1 - b2) ** 2); };
+const bestOf = (tc, opts) => cdist(opts[0], tc) > 260 ? opts[0] : opts.reduce((a, b) => cdist(b, tc) > cdist(a, tc) ? b : a);
+const markShades = tc => `--tc:${tc};--mkt:${bestOf(tc, ['#31A906', '#7CF05A'])};--mkr:${bestOf(tc, ['#D80101', '#FF7A7A'])}`;
 function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
   const p = BY_ID[id];
+  const [hstep, setHstep] = useState(0);   // card hint step; step 3 lights the action bar
   const [tab, setTab] = useState('Stats');
   const g = SPORTS.baseball.groups[p.group];
   const adp = useAdp(s), ao = adp.rows[id], mine = S.overallRank(s, id), gap = adpGap(ao, mine);
@@ -1610,15 +1987,33 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
   const actions = rowActions(s, set, ui);
   const brd = inBoard ? board : 'overall';
   const on = l => S.inList(s, l, id);
+  // Kyle (Dec 22): adding Target/Avoid fades the photo glow in from its centre (his ask: a fade); taking it off shrinks it back.
+  const GLOW = { t: '#31A906', a: '#D80101' }, glowK = on('target') ? 't' : on('avoid') ? 'a' : '';
+  const glowRef = useRef(null), prevGlow = useRef(glowK), [glowOut, setGlowOut] = useState('');
+  useEffect(() => {
+    const was = prevGlow.current; prevGlow.current = glowK; const el = glowRef.current;
+    if (was === glowK || !el || reduceMotion()) return;
+    el.classList.remove('glowin', 'glowout'); void el.offsetWidth;
+    if (glowK) { setGlowOut(''); el.classList.add('glowin'); }
+    else { setGlowOut(was); el.classList.add('glowout'); }
+    const t = setTimeout(() => { el.classList.remove('glowin', 'glowout'); setGlowOut(''); }, ms('slow') + 80);
+    return () => clearTimeout(t);
+  }, [glowK]);
   // Kyle (Dec 20): Up / Down say who the player passed: "Moved P. Skenes above C. Sale" in green, "below" in red.
   const sn = q => `${q.first[0]}. ${q.last}`;
   const moveBy = d => {
     const ids = S.boardIds(s, board), i = ids.indexOf(id), other = BY_ID[ids[i + d]];
     if (i < 0 || !other) return;
+    // Kyle (Dec 22): the cards trade places for real. Note where every card unit is on screen now (mid-slide included);
+    // PlayerCard slides each one from there to its new spot, the passed player behind this card.
+    CARDFLIP.t = performance.now(); CARDFLIP.r = {};
+    for (const u of document.querySelectorAll('.pushed.card>.pcard.cu[data-pid]')) CARDFLIP.r[u.dataset.pid] = u.getBoundingClientRect().top;
     set(S.moveInBoard(s, board, id, d));
     // Kyle (Dec 20): navy toast, white text, a small green ▲ by whoever went up and a red ▼ by whoever went down.
     const tri = up => html`<i class=${cx('mvtri', up ? 'up' : 'dn')} aria-label=${up ? 'up' : 'down'}></i>`;
-    ui.toast(html`Moved ${sn(p)}${tri(d < 0)} ${d < 0 ? 'above' : 'below'} ${sn(other)}${tri(d > 0)}`);
+    // the toast covers the bottom peek: wait until the cards have landed so the arriving one is seen first
+    clearTimeout(CARDFLIP.tt); const msg = html`Moved ${sn(p)}${tri(d < 0)} ${d < 0 ? 'above' : 'below'} ${sn(other)}${tri(d > 0)}`;
+    CARDFLIP.tt = setTimeout(() => ui.toast(msg), reduceMotion() ? 0 : ms('slow'));
   };
   // Kyle: the name stays on one line and is never cut off: shrink its type to fit (down to 17px), and only wrap past that.
   const nameRef = useRef(null);
@@ -1629,7 +2024,9 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
   const headRef = useRef(null), headH = useRef(0);
   useLayoutEffect(() => {
     const h = headRef.current; if (!h) return;
+    clearTimeout(h._rel);
     if (main && full) { if (!h.style.height) { h.style.height = (headH.current || h.offsetHeight) + 'px'; h.style.flexGrow = '0'; } }
+    else if (main && h.style.height) h._rel = setTimeout(() => { h.style.height = ''; h.style.flexGrow = ''; }, ms('slow') + 60);   // Kyle (Dec 22): collapsing mirrors expanding: the header holds its size until the card is back to normal
     else { h.style.height = ''; h.style.flexGrow = ''; }
   }, [main, full]);
   // Kyle (Dec 21): switching card tabs slides the content: the old tab leaves toward the side it sits on, the new one comes in from the other.
@@ -1681,6 +2078,10 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
   // Kyle: no "Add photo" button. Double tap the player image to pick your own photo.
   const fileRef = useRef(null), photoTapAt = useRef(0);
   const photoTap = e => { const now = e.timeStamp; if (now - photoTapAt.current < 350) { photoTapAt.current = 0; fileRef.current && fileRef.current.click(); } else photoTapAt.current = now; };
+  // Kyle (Dec 22): any past season, Career, Best 3 years or Career bests (js/history.js). The two menus work together:
+  // the left one picks the year, the right one how to look at it. The card never changes size, only the numbers roll.
+  const view = useSeasonView(), H = cardStats(p, view);
+  useStatRoll(bodyRef, `${id}|${view.kind}|${view.y}`);
   let cardLead = null;   // stat leaders for the Stats grid (whole board, like Rankings)
   return html`
     <div class="pcnav grabonly"><button class="pcgrab" aria-label="Close player card" onClick=${ui.pop}></button>
@@ -1692,11 +2093,11 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
       <span class="pinwho"><b>${nm(p)}</b><small>${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small></span><span class="pinph"><${Thumb} p=${p} size=${60} /></span></div>
     <div class="scroll body" ref=${bodyRef}>
       <div class="pchead" ref=${headRef}>
-        <div class="pcid"><span class="pcrkt">${isAuction(s) ? html`<sup>$</sup>${priceOf(s, id)}` : S.boardRank(s, brd, id)}</span><h2 ref=${nameRef}>${nm(p)}<${Marks} s=${s} id=${id} /></h2><small class="meta full">${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small>
+        <div class="pcid"><span class="pcrkt">${isAuction(s) ? html`<sup>$</sup>${priceOf(s, id)}` : S.boardRank(s, brd, id)}</span><h2 ref=${nameRef}>${nm(p)}<${Marks} s=${s} id=${id} card /></h2><small class="meta full">${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small>
           ${on('keepers') && html`<button class="kchip" onClick=${() => ui.sheet({ type: 'keeper', ids: [id] })}><${TinyLock} />${S.keeperTeam(s, id) ? S.keeperTeam(s, id).name : 'Pick a team'}${s.keeperOf?.[id]?.na ? html`<em>NA</em>` : ''}</button>`}
           <dl><div><dt>Age</dt><dd>${p.age}</dd></div><div><dt>League</dt><dd>${S.teamLeague(p.team)}</dd></div>
             ${p.bats && html`<div><dt>Bats</dt><dd>${p.bats}</dd></div>`}${p.throws && html`<div><dt>Throws</dt><dd>${p.throws}</dd></div>`}</dl></div>
-        <div class="pcphoto" style=${`--glow:${on('target') ? '#31A906' : on('avoid') ? '#D80101' : 'transparent'}`} onClick=${photoTap} title="Double tap to add your own photo">
+        <div class=${cx('pcphoto', (glowK || glowOut || prevGlow.current) && 'mk', (glowK || glowOut || prevGlow.current) === 'a' && 'mka', !glowK && (glowOut || prevGlow.current) && !reduceMotion() && 'glowout')} ref=${glowRef} style=${`--glow:${GLOW[glowK || glowOut] || 'transparent'}`} onClick=${photoTap} title="Double tap to add your own photo">
           <${Thumb} p=${p} size=${160} />
           <input ref=${fileRef} class="pcfile" type="file" accept="image/*" aria-label=${PHOTOS[id] ? 'Change photo' : 'Add photo'} onClick=${e => e.stopPropagation()} onChange=${async e => {
             const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1715,24 +2116,29 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
         ${adp.meta.id !== 'off' ? html`<button class="rbadp" onClick=${() => ui.sheet({ type: 'adp', id })} aria-label="ADP details"><b>${ao ? Math.round(ao.overall) : '–'}</b><small>ADP<${Icon} n="info" s=${18} /></small></button>`
           : html`<div><b>${myLists.length}</b><small>Lists</small></div>`}
       </div>
-      <div class="ptabs">${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => switchTab(t)}>${t === 'News' && news && hasHot(news.items) && html`<i class="ndot"></i>`}${t}</button>`)}</div>
-      ${tab === 'Stats' && html`<div class="sdrop"><label><b>2026</b><select class="ovl" aria-label="Season"><option>2026</option></select><${Icon} n="down" s=${24} /></label>
-          <label><b>Season</b><select class="ovl" aria-label="Splits"><option>Season</option></select><${Icon} n="down" s=${24} /></label></div>
+      <div class="ptabs" style=${`--ti:${Math.max(0, TAB_ORDER.indexOf(tab))}`}>${['Stats', 'News', 'Lists', 'Experts'].map(t => html`<button class=${cx(tab === t && 'on')} onClick=${() => switchTab(t)}>${t === 'News' && news && hasHot(news.items) && html`<i class="ndot"></i>`}${t}</button>`)}<i class="pind" aria-hidden="true"></i></div>
+      ${tab === 'Stats' && html`<div class="sdrop"><label><b>${H.label}</b><select class="ovl" aria-label="Season" value=${view.kind === 'season' ? String(view.y) : ''} onChange=${e => pickYear(+e.target.value)}>
+            ${view.kind !== 'season' && html`<option value="" disabled hidden>${H.label}</option>`}
+            <option value=${String(NOW)}>${NOW}</option>${H.list.map(([y, tm]) => html`<option key=${y} value=${String(y)}>${y} · ${tm}</option>`)}
+            ${view.kind === 'season' && !H.now && !H.list.some(([y]) => y === view.y) && html`<option value=${String(view.y)} disabled>${view.y} · not in MLB</option>`}</select><${Icon} n="down" s=${24} /></label>
+          <label><b>${KINDS.find(x => x[0] === view.kind)[1]}</b><select class="ovl" aria-label="Stat view" value=${view.kind} onChange=${e => { const help = pickKind(e.target.value); help && ui.toast(help); }}>${KINDS.map(([k, l]) => html`<option key=${k} value=${k}>${l}</option>`)}</select><${Icon} n="down" s=${24} /></label></div>
         <${StatPages} one=${main && full} locked=${!s.premium} onUnlock=${() => ui.toast('Premium preview: turn it on in Profile › App previews.')}>${(() => {   // Kyle (Dec 20): like stats together, rows line up under the 5x5 column they relate to; no Age (it's in the header)
-          cardLead = s.highlight !== false ? leadersOf(S.boardIds(s, 'overall'), { sections: [{ group: p.group, keys: g.stats.map(x => x[1]) }] }) : null;
+          cardLead = s.highlight !== false && H.now ? leadersOf(S.boardIds(s, 'overall'), { sections: [{ group: p.group, keys: g.stats.map(x => x[1]) }] }) : null;
           const ord = CARD_STAT_ORDER[p.group] || [];
-          return [...ord.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !ord.includes(x[1]) && x[1] !== 'age')];
+          return [...ord.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !ord.includes(x[1]) && x[1] !== 'age'), ...CARD_EXTRA[p.group]];
         })().map(([l, k]) => { const L = cardLead && cardLead[p.group], lead = L && L[k] != null && parseFloat(p.s[k]) === L[k];   // Kyle (Dec 20): same leader highlight as the boards
-          const info = STAT_INFO[p.group + '.' + k];
-          return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${info ? () => ui.toast(`${l} · ${info}`) : null}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${p.s[k]}</em>` : p.s[k] ?? '–'}</b><small>${l}</small></div>`; })}</${StatPages}>
-        ${p.prospect && html`<p class="foot">No 2026 major league stats yet.</p>`}`}
+          const info = cardStatInfo(p.group + '.' + k), v = H.vals[k] ?? '–', yr = H.years[k];
+          return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${info ? () => ui.toast(`${l} · ${info}`) : null}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${v}</em>` : v}</b><small>${l === 'SV+HLD' && yr ? 'S+H' : l}${yr && html`<i class="yr">${yr}</i>`}</small></div>`; })}</${StatPages}>
+        ${p.prospect && html`<p class=${cx('foot', !H.now && 'fhide')}>No 2026 major league stats yet.</p>`}`}
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
       ${tab === 'Lists' && (() => {   // Kyle (Dec 20): the lists this player is on come first, then the rest to add to, then a new list starting with him
         // Kyle (Dec 21): the Keepers row shows the keeper's league team instead of its place in the list
         const lrow = l => { const on = l.players.includes(id);
           return html`<button key=${l.id} class="lrow" onClick=${() => l.id === 'keepers' && !on ? ui.sheet({ type: 'keeper', ids: [id] }) : set(S.toggleInList(s, l.id, [id]))}>
             <${ListBadge} l=${l} /><b>${l.name}</b>${on && html`<span class="cnt lpos">${l.id === 'keepers' ? (S.keeperTeam(s, id) ? S.keeperTeam(s, id).name : 'Pick a team') : `#${l.players.indexOf(id) + 1} of ${l.players.length}`}</span>`}<${Icon} n=${on ? 'checkc' : 'pluso'} s=${32} cls=${on ? '' : 'mute'} /></button>`; };
-        const mine = s.lists.filter(l => l.players.includes(id)), rest = s.lists.filter(l => !l.players.includes(id));
+        // Kyle (Dec 22): no Target or Avoid here; the action bar and the marks on the card already show them
+        const cl = s.lists.filter(l => l.id !== 'target' && l.id !== 'avoid');
+        const mine = cl.filter(l => l.players.includes(id)), rest = cl.filter(l => !l.players.includes(id));
         const startNew = () => ui.sheet({ type: 'newlist', then: (ns, nid) => { set(S.toggleInList(ns, nid, [id], true)); ui.toast(`New list started with ${sn(p)}`, 'green'); } });
         return html`<div class="card ltab">
           <h4 class="lsec">${mine.length ? `On ${mine.length} list${mine.length > 1 ? 's' : ''}` : 'Not on any list yet'}</h4>${mine.map(lrow)}
@@ -1741,12 +2147,8 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
         </div>`; })()}
       ${tab === 'Experts' && html`<${ExpertsTab} s=${s} ui=${ui} p=${p} adp=${adp} ao=${ao} gap=${gap} />`}
     </div>
-    ${hint && html`<div class=${cx('chint', hint.in && 'in')} role="note">
-      <span class="chfing" aria-hidden="true"><i></i></span>
-      <div><b>Swipe the stats up or down</b><span>to flip to the next or previous player.</span>
-        <span class="chud"><${Icon} n="up" s=${16} /><${Icon} n="down" s=${16} />Up and Down below move this player in your rankings.</span></div>
-      <button onClick=${hint.done}>Got it</button></div>`}
-    <nav class="abar">
+    ${hint && html`<${CardHint} hint=${hint} p=${p} step=${hstep} setStep=${setHstep} />`}
+    <nav class=${cx('abar', hint && hstep === 2 && 'hl')}>
       <button class=${cx(on('avoid') && 'on avd')} onClick=${() => actions.avoid(id)}><${Icon} n="avoid" s=${32} /><small>Avoid</small></button>
       <button class=${cx(on('target') && 'on tgt')} onClick=${() => actions.target(id)}><${Icon} n="target" s=${32} /><small>Target</small></button>
       <button class="add" onClick=${() => actions.add(id)}><${Icon} n="plusc" s=${32} /><small>Add To</small></button>
@@ -1757,7 +2159,31 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
 
 // Kyle (Dec 21, later): taller peeks (were 62px) so the main card has less empty space around its stats.
 const CARDHINT = 'frk:cardhint:v1';
+// Kyle (Dec 22): the first-card hint teaches three things, one page each, with a small live demo:
+// swipe the stats sideways for more, swipe up for the next player, and what the buttons below do.
+function CardHint({ hint, p, step, setStep }) {
+  const q = hint.next, sn = x => `${x.first[0]}. ${x.last}`;
+  const pages = [
+    ['Swipe the stats sideways', 'Swipe left on the stats to see the second page, then right to come back.',
+      html`<div class="chd chd1"><div class="chpg"><span>R</span><span>HR</span><span>RBI</span><span>SB</span><span>AVG</span><span>OBP</span><span>SLG</span><span>OPS</span><span>BB</span><span>K</span></div><i class="chf"></i></div>`],
+    ['Swipe up for the next player', `Swipe the stats up to flip to ${q ? sn(q) : 'the next player'}, or down for the one before.`,
+      html`<div class="chd chd2"><span class="chc a"><b>${sn(p)}</b><small>${p.team}<i class="sp"></i>${posLabel(p)}</small></span>${q && html`<span class="chc b"><b>${sn(q)}</b><small>${q.team}<i class="sp"></i>${posLabel(q)}</small></span>`}<i class="chf"></i></div>`],
+    ['The buttons below', null, html`<ul class="chd chd3">
+      <li><b>Avoid</b>Players you would rather not have</li><li><b>Target</b>Players to keep on your radar</li>
+      <li><b>Add To</b>Put him on a list or in Compare</li><li><b>Up · Down</b>Move him one spot in your rankings</li></ul>`],
+  ];
+  const last = step === pages.length - 1;
+  return html`<div class=${cx('chint', 'v2', hint.in && 'in')} role="note">
+    <div class="chview"><div class="chtrack" style=${`transform:translateX(${-step * 100}%)`}>
+      ${pages.map(([t, d, demo], i) => html`<section class=${cx('chpage', i === step && 'on')} aria-hidden=${i !== step}><b>${t}</b>${d && html`<span>${d}</span>`}${demo}</section>`)}
+    </div></div>
+    <div class="chfoot"><span class="chdots">${pages.map((_, i) => html`<i class=${cx(i === step && 'on')}></i>`)}</span>
+      ${step > 0 && html`<button class="chback" onClick=${() => setStep(step - 1)}>Back</button>`}
+      <button onClick=${last ? hint.done : () => setStep(step + 1)}>${last ? 'Got it' : 'Next'}</button></div>
+  </div>`;
+}
 const PEEK_H = 84, PEEK_MAX = 110, PEEK_MIN = 32;   // Kyle (Dec 21): spare height first grows the peeks (up to 110), the rest grows the main card's photo; the 2-row stats keep one size
+const sstep = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 function PlayerCard({ s, set, ui, id: id0, seq }) {
   const [id, setId] = useState(id0);
   const [full, setFull] = useState(false);   // Kyle: expand icon = single player detail view, no peeks
@@ -1784,42 +2210,88 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
       const sat = pr.offsetHeight, sab = pr.offsetWidth; pr.remove();
       const bb = Math.round(Math.min(12, sab * 0.35)), vh = layer.clientHeight, N = L.current.N || 0;
       const extra = N ? vh - (sat + PEEK_H) - (PEEK_H + bb) - 2 * CU_GAP - N : 0;
-      const P = extra >= 0 ? PEEK_H + Math.min(PEEK_MAX - PEEK_H, Math.round(extra * 0.25)) : Math.max(PEEK_MIN, PEEK_H + Math.round(extra / 2));   // short screens: peeks give up room first
+      const P = extra >= 0 ? PEEK_H + Math.min(PEEK_MAX - PEEK_H, Math.floor(extra * 0.25)) : Math.max(PEEK_MIN, PEEK_H + Math.floor(extra / 2));   // short screens: peeks give up room first
       L.current.g = { vh, W: layer.clientWidth, sat, sab, P, N, Ht: sat + P, Hb: P + bb, Tf: sat + 28 };   // Kyle (Dec 21): slimmer peeks (62px), so the main card gets more room   // Kyle (Dec 21): bottom peek about as tall as the top one
     }
     return L.current.g;
   };
   // Where the expanded card sits when player i is the current one (fq blends toward the single-player view).
-  const topAt = (G, i, fq) => lerp(order && i > 0 ? G.Ht + CU_GAP : G.Tf, G.Tf, fq);
-  const botAt = (G, i, fq) => lerp(order && i < order.length - 1 ? G.Hb + CU_GAP : 0, 0, fq);
+  // Kyle (Dec 22): the first and last players keep the empty peek space too, so the open card is the same size and in
+  // the same spot for every player (the dimmed list shows in the gap).
+  const topAt = (G, i, fq) => lerp(order ? G.Ht + CU_GAP : G.Tf, G.Tf, fq);
+  const botAt = (G, i, fq) => lerp(order ? G.Hb + CU_GAP : 0, 0, fq);
   // Natural height of the open card's content (header at its own size), so spare room can go to the peeks and the photo.
+  // Natural height of a card: its chrome + everything in the body, with the header at its own natural (smallest) height.
+  // Kyle (Dec 22): read from the body's scrollHeight so margins, gaps and padding all count, or the card comes out a few px
+  // short and the Stats tab scrolls.
   const natural = el => {
     const b = el && el.querySelector('.scroll.body'); if (!b) return 0;
-    const bs = getComputedStyle(b); let n = (el.offsetHeight ? el.offsetHeight - b.clientHeight : 0) + parseFloat(bs.paddingTop) + parseFloat(bs.paddingBottom);
-    for (const c of b.children) {
-      if (c.classList.contains('ptghost')) continue;
-      if (c.classList.contains('pchead')) { const cs = getComputedStyle(c), id2 = c.querySelector('.pcid');
-        n += Math.max(parseFloat(cs.minHeight) || 0, (id2 ? id2.offsetHeight : 0) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)); }
-      else n += c.offsetHeight;
-    }
-    return Math.round(n);
+    const hd = b.querySelector(':scope>.pchead'); let hn = 0, hh = 0;
+    if (hd) { const cs = getComputedStyle(hd), id2 = hd.querySelector('.pcid');
+      hn = Math.max(parseFloat(cs.minHeight) || 0, (id2 ? id2.offsetHeight : 0) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)); hh = hd.offsetHeight; }
+    const gh = [...b.children].filter(c => c.classList.contains('ptghost')).reduce((t, c) => t + c.offsetHeight, 0);
+    return Math.round((el.offsetHeight ? el.offsetHeight - b.clientHeight : 0) + b.scrollHeight - hh + hn - gh);
   };
-  const measure = () => {
+  const measure = again => {
     // Kyle (Dec 21): every card's name starts on one shared left edge, so the rank column is as wide as the longest rank on screen.
     const live = Object.values(units.current).filter(el => el && el.isConnected), layer = live[0] && live[0].parentElement;
-    if (layer) layer.style.setProperty('--rkd', Math.max(1, ...live.map(el => ((el.querySelector('.pcrkt') || {}).textContent || '').trim().length)));
+    // Kyle (Dec 22, "a little jerk of the left hand text"): the rank column widened or narrowed in one frame whenever a
+    // card with a longer rank (9 vs 10) came within two cards, so every name hopped ~12px sideways mid-swipe. Now it only
+    // ever widens during a card session, and it widens smoothly (--rkd is a registered number that transitions).
+    // Kyle (Dec 22, James Wood #8): even the smooth widen moved every name ~11px when #10 came within two cards. Now the
+    // column is set once, when the card opens, from the longest rank anywhere in the list you're swiping, so it never changes.
+    if (layer && !L.current.rkd && order) { const ib = new Set(S.boardIds(s, s.board));
+      L.current.rkd = Math.max(1, ...order.map(x => String(isAuction(s) ? priceOf(s, x) : S.boardRank(s, ib.has(x) ? s.board : 'overall', x) ?? '').length));
+      const pc = layer.closest('.pushed.card') || layer; pc.style.transition = 'none'; layer.style.setProperty('--rkd', L.current.rkd); pc.offsetWidth; pc.style.transition = ''; }
+    if (layer) { L.current.rkd = Math.max(L.current.rkd || 1, ...live.map(el => ((el.querySelector('.pcrkt') || {}).textContent || '').trim().length));
+      if (layer.style.getPropertyValue('--rkd') !== String(L.current.rkd)) layer.style.setProperty('--rkd', L.current.rkd); }
     for (const [pid, el] of Object.entries(units.current)) {
       if (!el || !el.isConnected) { delete units.current[pid]; continue; }
       const body = el.querySelector('.scroll.body'), ur = el.getBoundingClientRect(), st = body ? body.scrollTop : 0;
       const parts = MM_PARTS.map(q => el.querySelector(q)), more = [...el.querySelectorAll('.pcid .kchip, .pcid dl')];
       [...parts, ...more].forEach(n => { if (n) n.style.transform = ''; });
+      // Kyle (Dec 22, cut-off peeks + empty band): the stats' rise-in offsets push the body's scroll height down while a
+      // card is moving; a measure taken then made the card think its content was taller, for the whole session.
+      el.querySelectorAll('.scroll.body>.spages .sinfo, .scroll.body>.sdots, .pcid>.kchip, .pcid dl>div').forEach(n => { n.style.transform = ''; n.style.clipPath = ''; });
       const ab = el.querySelector('.abar'); if (ab) el.style.setProperty('--abh', ab.offsetHeight + 'px');
-      el._mm = { body, nav: el.querySelector('.pcnav'), abar: el.querySelector('.abar'), more,
+      const hd0 = body && body.querySelector(':scope>.pchead');
+      const rest = hd0 ? [...body.children].filter(n => hd0.compareDocumentPosition(n) & 4) : [];
+      rest.forEach(n => { n.style.transform = ''; });
+      el._mm = { body, rest, grab: el.querySelector('.pcnav .pcgrab'), exp: el.querySelector('.pcnav .pcexp'), abar: el.querySelector('.abar'), more, riseD: [...el.querySelectorAll('.pcid>.kchip, .pcid dl>div')].map(n => ({ n, h: n.offsetHeight })), riseS: [...el.querySelectorAll('.scroll.body>.spages .sinfo, .scroll.body>.sdots')].map(n => ({ n, h: n.offsetHeight })),
         parts: parts.map((n, j) => { if (!n) return null; const r = n.getBoundingClientRect(); return { n, l: r.left - ur.left, t: r.top - ur.top + st, w: r.width, h: r.height, cx: j === 3 ? photoCx(n).cx : 0 }; }),
         fs: parseFloat(getComputedStyle(parts[1] || el).fontSize) || 22 };
     }
     // Kyle (Dec 21): measure the natural height AFTER --abh is set, or a new card's first measure is off and its photo jumps size
-    { const N = natural(units.current[id]); if (N) L.current.N = N; }
+    { const N = natural(units.current[id]); if (N && !L.current.N) L.current.N = N; }   // Kyle (Dec 22): it may only grow (a first read during the opening can come out short, and then Stats scrolls)   // Kyle (Dec 22): measured once per card session (and on resize), so a player with an extra header line can't resize every peek at the end of a swipe
+    // Kyle (Dec 22): every card's header (and so its photo) keeps the main card's resting size the whole time, main or peek,
+    // so nothing inside a card grows or shrinks by layout during a swipe; only the transforms in apply() move it.
+    if (layer && !again) {
+      const G = geom(), main = units.current[id], hd = main && main.querySelector('.scroll.body>.pchead');
+      let want = '';
+      if (G && at >= 0 && L.current.N && hd) {
+        // Fixed for the whole session (N - header = everything below the header, the same for every player), so it never
+        // changes between players; it only grows if some player's header text needs more room than that.
+        const hn = el2 => { const h2 = el2 && el2.querySelector('.scroll.body>.pchead'); if (!h2) return 0; const cs = getComputedStyle(h2), pid = h2.querySelector('.pcid');
+          return Math.max(parseFloat(cs.minHeight) || 0, (pid ? pid.offsetHeight : 0) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)); };
+        // N counts the tallest header any card here needs, so on a short screen the peeks give up that room too and the
+        // Stats tab still fits without scrolling (Kyle, Dec 22).
+        // rest = everything in a card but its header (the same for every player); need = the tallest header seen so far.
+        const hm = hn(main), need = Math.ceil(Math.max(hm, ...Object.values(units.current).filter(u => u && u.isConnected).map(hn)));
+        L.current.need = Math.max(L.current.need || 0, need);
+        // Kyle (Dec 22, "bottom peek image moving to the right"): rest grew by ~12px after the first swipe (another card's
+        // content was taller), which shrank every header and photo at once and slid the photos sideways. Measure it over
+        // every card on screen from the start, so it is settled before anything moves.
+        for (const u of [main, ...Object.values(units.current)]) { if (!u || !u.isConnected) continue; const nat = natural(u); if (nat) L.current.rest = Math.max(L.current.rest || 0, nat - hn(u)); }
+        const N = L.current.rest + L.current.need;
+        if (N !== L.current.N) { L.current.N = N; L.current.g = null; }
+        const G2 = geom();
+        // Kyle (Dec 22): the spare room goes on top of the tallest header (need), not the main card's own, or the
+        // difference was left as an empty band between the page dots and the action bar (about 50px on an iPhone).
+        L.current.hh = Math.round(L.current.need + Math.max(0, G2.vh - G2.Ht - G2.Hb - 2 * CU_GAP - L.current.N));
+        want = L.current.hh + 'px';
+      }
+      if (layer.style.getPropertyValue('--hh') !== want) { if (want) layer.style.setProperty('--hh', want); else layer.style.removeProperty('--hh'); layer.classList.toggle('hh', !!want); measure(true); }
+    }
   };
   // Lay every card out from the one shared value. Called on each frame of a transition or drag, and after renders.
   const apply = () => {
@@ -1858,22 +2330,34 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
         tgt[1] = [nx, nameT, sN]; tgt[2] = [nx, metaT, sM];
         if (rk) tgt[0] = [16, nameT + (nH - rk.h * sN) / 2, sN];
       }
-      if (ph) { const kk = (above ? G.P - 12 : G.P + 14) / ph.h;   /* Kyle (Dec 21): the top peek's photo stays below the status bar, where iOS blurs whatever sits under it */   /* Kyle (Dec 21): peek photos fill the slimmer peeks */ tgt[3] = [ph.l + ph.cx * (1 - kk) - (above ? 0 : 16), box - ph.h * kk, kk]; }   /* Kyle (Dec 21): bottom peek photo sits on the card's bottom edge, nudged 16px left */   // Kyle (Dec 20, later): every card's photo shares one vertical centre line, so photos only move up and down
+      if (ph) { const kk = (above ? G.P - 12 : G.P + 14) / ph.h;   /* Kyle (Dec 21): the top peek's photo stays below the status bar, where iOS blurs whatever sits under it */   /* Kyle (Dec 21): peek photos fill the slimmer peeks */ tgt[3] = [ph.l + ph.cx * (1 - kk), box - ph.h * kk, kk]; }   /* Kyle (Dec 21): bottom peek photo sits on the card's bottom edge. Kyle (Dec 22): no sideways nudge any more; it slid right as the card came in */   // Kyle (Dec 20, later): every card's photo shares one vertical centre line, so photos only move up and down
+      // Kyle (Dec 22): a card coming up keeps its whole top (rank, name, photo) at peek size as long as it can, then grows
+      // on one eased curve; the ranks bar and everything under it ride right under the photo the whole way.
+      const kd = c && !above ? Math.max(c, 1 - sstep((1 - c - 0.4) / 0.6)) : c;
+      let shift = 0;
       mm.parts.forEach((pt, j) => {
         if (!pt) return;
         // Kyle (Dec 20): the big photo stays put until the card's bottom edge reaches the photo's bottom, then rides that edge
         // down to its compact spot (and the exact inverse when a card grows).
         let k = c;
-        if (j === 3 && c && tgt[j]) { const pb = pt.t - st + pt.h, end = tgt[3][1] + pt.h * tgt[3][2]; const hx = above ? h : h - Math.max(0, box - end) * c; k = pb > end ? Math.max(0, Math.min(1, (pb - hx) / (pb - end))) : c; }
+        if (c && !above) k = kd;
+        if (j === 3 && c && tgt[j] && above) { const pb = pt.t - st + pt.h, end = tgt[3][1] + pt.h * tgt[3][2]; const hx = above ? h : h - Math.max(0, box - end) * c; k = pb > end ? Math.max(0, Math.min(1, (pb - hx) / (pb - end))) : c; }
         if (!k || !tgt[j]) { pt.n.style.transform = ''; pt.n.style.transformOrigin = ''; return; }
         const [tl, tt, sc] = tgt[j];
         pt.n.style.transformOrigin = '0 0';
         pt.n.style.transform = `translate(${(tl - pt.l) * k}px, ${(tt - pt.t + st) * k}px) scale(${1 + (sc - 1) * k})`;
+        if (j === 3) shift = Math.min(0, (tt - pt.t + st) * k + pt.h * (sc - 1) * k);   // how far the photo's bottom has risen
       });
-      // Kyle (Dec 20): peeks show only rank, name, team/pos and photo. The keeper owner chip and the Age/Bats rows fade
-      // (Kyle asked for a fade here) over the first half of the shrink, and fade back in over the last half of a grow.
-      mm.more.forEach(n => { n.style.transform = ''; n.style.opacity = c ? String(Math.max(0, 1 - c * 2)) : ''; });
-      if (mm.nav) mm.nav.style.transform = c ? `translateY(${-c * 64}px)` : '';
+      mm.rest.forEach(n => { n.style.transform = shift ? `translateY(${shift.toFixed(2)}px)` : ''; });
+      // Kyle (Dec 22): the keeper team, Age/Bats lines and the stats rise into place from under their own bottom edge
+      // (a mask, no fade) as the card opens, and sink back the same way as it closes.
+      { const wD = !c ? 1 : above ? sstep(1 - c * 3) : sstep((1 - kd - 0.3) / 0.7), wS = c ? sstep((1 - c - 0.35) / 0.65) : 1;
+        mm.more.forEach(n => { n.style.opacity = ''; n.style.clipPath = ''; });
+        const rise = (list, w) => list.forEach(({ n, h }) => { const d = (1 - w) * h; n.style.transform = d > 0.05 ? `translateY(${d.toFixed(2)}px)` : ''; n.style.clipPath = d > 0.05 ? `inset(0 0 ${d.toFixed(2)}px 0)` : ''; });
+        rise(mm.riseD, wD); rise(mm.riseS, wS); }
+      // Kyle (Dec 22): the grab handle shrinks into its middle and grows back out; the full-view icon fades (his ask) in place.
+      if (mm.grab) mm.grab.style.transform = c ? `translateX(-50%) scaleX(${Math.max(0, 1 - c * 1.6).toFixed(3)})` : '';
+      if (mm.exp) { const o = c ? Math.max(0, 1 - c * 2) : 1; mm.exp.style.opacity = o < 1 ? o.toFixed(3) : ''; mm.exp.style.pointerEvents = o < 0.5 ? 'none' : ''; }
       if (mm.abar) mm.abar.style.transform = c ? `translateY(${c * (mm.abar.offsetHeight + 12)}px)` : '';
     }
   };
@@ -1942,13 +2426,25 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
     if (!L.current.busy) L.current.f = at < 0 ? 0 : at;
     measure(); apply();
   });
-  useEffect(() => { const r = () => { L.current.g = null; measure(); apply(); }; addEventListener('resize', r); return () => { removeEventListener('resize', r); cancelAnimationFrame(L.current.run); }; }, []);
+  useEffect(() => { const r = () => { L.current.g = null; L.current.N = 0; L.current.rest = 0; L.current.need = 0; L.current.hh = 0; measure(); apply(); };
+    try { document.fonts && document.fonts.ready.then(() => { if (L.current.need) r(); }); } catch (e) { }   /* re-measure once web fonts have loaded (text sizes change) */
+    // Kyle (Dec 22): re-measure whenever the card's own frame changes size, not only on a window resize (an app viewer can
+    // resize or overlay the page without one), so a size taken at a bad moment can't stick for the whole session.
+    let q = 0; const rq = () => { cancelAnimationFrame(q); q = requestAnimationFrame(() => { if (L.current.busy) { q = 0; setTimeout(rq, 200); return; } r(); }); };
+    let ro = null, seen = 0; const watch = () => { const ly = layerOf(); if (!ly || !window.ResizeObserver) return; ro = new ResizeObserver(() => { const h = ly.clientHeight; if (seen && Math.abs(h - seen) > 1) rq(); seen = h; }); ro.observe(ly); };
+    const wt = setTimeout(watch, 0);
+
+    const vv = window.visualViewport; vv && vv.addEventListener('resize', rq);
+    addEventListener('resize', r); return () => { removeEventListener('resize', r); vv && vv.removeEventListener('resize', rq); clearTimeout(wt); ro && ro.disconnect(); cancelAnimationFrame(q); cancelAnimationFrame(L.current.run); }; }, []);
   useEffect(() => {   // Kyle (Dec 19): pull the card down to send it back to the list
     const layer = layerOf(); if (!layer) return;
     let el = null, y0 = null, x0 = 0, t0 = 0, d = 0, live = false, stat = false, sdir = 0, sprog = 0, ly = 0, lt = 0, vy = 0;
     const scrolled = n => { for (; n && n !== el; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
     const paint = v => { el.style.transform = v ? `translateY(${v}px)` : ''; layer.style.backgroundColor = v ? `rgba(0,1,0,${(0.53 * Math.max(0, 1 - v / el.offsetHeight)).toFixed(3)})` : ''; };
-    const start = e => { el = e.target.closest && e.target.closest('.cu.main');
+    // Kyle (Dec 22, 1:41 screenshot): a swipe must always finish or go back. A second finger used to reset the gesture
+    // mid-swipe, so the release never finished it and the card stayed half way. Now a new touch during a live gesture is
+    // ignored, and a cancelled touch, or the page being hidden mid-gesture, finishes it from where it is.
+    const start = e => { if (live) return; el = e.target.closest && e.target.closest('.cu.main');
       if (!el || L.current.busy || e.touches.length !== 1 || scrolled(e.target) || e.target.closest('input,select,.abar')) { y0 = null; return; }
       y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = e.timeStamp; d = 0; live = false;
       stat = !!e.target.closest('.spages,.sdots') && (L.current.sw.ok(1) || L.current.sw.ok(-1)); sdir = 0; sprog = 0; ly = y0; lt = t0; vy = 0; };
@@ -1962,24 +2458,59 @@ function PlayerCard({ s, set, ui, id: id0, seq }) {
       if (stat) return smove(e, dy, dx);
       if (!live) { if (Math.abs(dy) + Math.abs(dx) < 8) return; if (dy <= 0 || Math.abs(dx) > dy) { y0 = null; return; } live = true; el.style.transition = 'none'; }
       e.cancelable && e.preventDefault(); d = Math.max(0, dy); paint(d); };
-    const end = e => { if (y0 == null || !live) { y0 = null; return; }
+    const end = e => { if (live && e.touches && e.touches.length && e.type === 'touchend') return;   // another finger is still down: wait for the last one
+      if (y0 == null || !live) { y0 = null; live = false; return; }
       if (stat) { y0 = null; live = false; L.current.sw.end(sdir, sprog, vy); return; }
       const fast = d / Math.max(1, e.timeStamp - t0) > 0.6; y0 = null; live = false;
       if (d > 120 || (fast && d > 30)) { el.style.setProperty('--dy', d + 'px'); layer.style.backgroundColor = ''; ui.pop(); }
       else { const m = el; m.style.transition = `transform ${ms('base')}ms ${cb(motion().enter)}`; layer.style.transition = `background-color ${ms('base')}ms ${cb(motion().enter)}`; paint(0); setTimeout(() => { m.style.transition = ''; layer.style.transition = ''; }, ms('base')); } };
     layer.addEventListener('touchstart', start, { passive: true }); layer.addEventListener('touchmove', move, { passive: false });
     layer.addEventListener('touchend', end); layer.addEventListener('touchcancel', end);
-    return () => { layer.removeEventListener('touchstart', start); layer.removeEventListener('touchmove', move); layer.removeEventListener('touchend', end); layer.removeEventListener('touchcancel', end); };
+    const hide = () => { if (live && y0 != null) end({ type: 'touchcancel', timeStamp: performance.now(), touches: [] }); };
+    document.addEventListener('visibilitychange', hide); addEventListener('pagehide', hide); addEventListener('blur', hide);
+    return () => { document.removeEventListener('visibilitychange', hide); removeEventListener('pagehide', hide); removeEventListener('blur', hide); layer.removeEventListener('touchstart', start); layer.removeEventListener('touchmove', move); layer.removeEventListener('touchend', end); layer.removeEventListener('touchcancel', end); };
   }, []);
+  // Kyle (Dec 22): Up/Down slide the cards to their new places on one curve. The passed card goes behind this one
+  // (clipped wherever it overlaps it, corners included, so nothing shows through) and comes out on the other side;
+  // the far cards slide out and in. Tapping again mid-slide starts from where the cards are, so it chains.
+  useLayoutEffect(() => {
+    if (!CARDFLIP.r || performance.now() - CARDFLIP.t > 400) return;
+    const from = CARDFLIP.r; CARDFLIP.r = null; cancelAnimationFrame(CARDFLIP.raf);
+    if (reduceMotion()) return;
+    const mainEl = units.current[id]; if (!mainEl) return;
+    const mv = [];
+    for (const pid of Object.keys(units.current)) {
+      const el = units.current[pid]; if (!el || !el.isConnected || el === mainEl || from[pid] == null) continue;
+      el.style.transform = ''; const dy = from[pid] - el.getBoundingClientRect().top;
+      if (Math.abs(dy) > 0.5) mv.push({ el, dy });
+    }
+    if (!mv.length) return;
+    mainEl.style.zIndex = 3; mv.forEach(m => { m.el.style.zIndex = 1; });
+    const D = ms('slow'), t0 = performance.now(), ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const frame = now => {
+      const k = Math.min(1, (now - t0) / D), e = 1 - ease(k), mr = mainEl.getBoundingClientRect();
+      for (const m of mv) {
+        const y = m.dy * e; m.el.style.transform = y ? `translateY(${y.toFixed(2)}px)` : '';
+        // hide whatever part sits over the featured card (its rounded corners too)
+        const r = m.el.getBoundingClientRect(), a = Math.max(r.top, mr.top), b = Math.min(r.bottom, mr.bottom);
+        if (b <= a || k >= 1) { m.el.style.clipPath = ''; continue; }
+        const cutTop = a - r.top, cutBot = r.bottom - b;
+        m.el.style.clipPath = cutTop < 1 ? `inset(${(b - r.top).toFixed(1)}px 0 0 0)` : cutBot < 1 ? `inset(0 0 ${(r.bottom - a).toFixed(1)}px 0)` : 'inset(50% 0 50% 0)';
+      }
+      if (k < 1) CARDFLIP.raf = requestAnimationFrame(frame);
+      else { mainEl.style.zIndex = ''; mv.forEach(m => { m.el.style.zIndex = ''; m.el.style.clipPath = ''; m.el.style.transform = ''; }); }
+    };
+    CARDFLIP.raf = requestAnimationFrame(frame);
+  }, [at, order && order.join()]);
   const nav = !!order && order.length > 1;
   const hintOk = hint && opened && nav && at >= 0 && !full && !document.querySelector('.wiz,.onb');
   useEffect(() => { if (!hintOk || hintIn) return; const t = setTimeout(() => setHintIn(true), 500); return () => clearTimeout(t); }, [hintOk]);
   const unit = (pid, i) => {
     const role = at < 0 || i === at ? 'main' : i < at ? 'above' : 'below', q = BY_ID[pid];
-    return html`<div class=${cx('screen pcard cu', role, opened && 'settled', role === 'main' && !full && order && at < order.length - 1 && 'pk-down', Math.abs(i - at) > 1 && 'far')} key=${'cu-' + pid}
+    return html`<div class=${cx('screen pcard cu', role, opened && 'settled', role === 'main' && !full && order && at < order.length - 1 && 'pk-down', !full && order && i < order.length - 1 && 'nl', Math.abs(i - at) > 1 && 'far')} key=${'cu-' + pid} data-pid=${pid} style=${markShades(S.teamColor(q.team))}
       ref=${el => { if (el) units.current[pid] = el; }} aria-hidden=${role !== 'main'} role=${role === 'main' ? null : 'button'} aria-label=${role === 'main' ? null : `Show ${nm(q)}`}
       onPointerDown=${role === 'main' ? null : e => grab(e, i)}>
-      <${CardFace} s=${s} set=${set} ui=${ui} id=${pid} main=${role === 'main'} nav=${nav || full} full=${full} onFull=${toggleFull} hint=${role === 'main' && hint && (hintOk || hintIn) ? { in: hintIn && hintOk, done: hintDone } : null} />
+      <${CardFace} s=${s} set=${set} ui=${ui} id=${pid} main=${role === 'main'} nav=${nav || full} full=${full} onFull=${toggleFull} hint=${role === 'main' && hint && (hintOk || hintIn) ? { in: hintIn && hintOk, done: hintDone, next: order && BY_ID[order[at + 1]] } : null} />
     </div>`;
   };
   return at < 0 ? unit(id, -1) : html`${idxs.map(i => unit(order[i], i))}`;
@@ -2041,7 +2572,7 @@ function Lists({ s, set, ui }) {
         : s.lists.filter(l => l.kind !== 'prediction').map(listRow)}</div>
       ${!edit && s.lists.some(l => l.kind === 'prediction') && html`<h3 class="sect predsect">Predictions</h3>
         <div class="card">${s.lists.filter(l => l.kind === 'prediction').map(listRow)}</div>`}
-      <${AdRow} show=${!!s.ads && !edit} ui=${ui} seed=${3} />
+      <${AdRow} show=${!!s.ads && !edit} ui=${ui} seed=${0} size="s" />
     </div>
     <${Presence} show=${!edit} render=${m => html`<button class=${cx('fab', m)} aria-label="Add a list" onClick=${() => ui.sheet({ type: 'newlist' })}><${Icon} n="plus" s=${28} /></button>`} />
   </div>`;
@@ -2058,6 +2589,7 @@ function numberRounds(list, len, style) {
 }
 
 function ListDetail({ s, set, ui, id }) {
+  const adpL = useAdp(s);   // Compare list columns (cmpCols)
   const l = S.listById(s, id);
   const [edit, setEdit] = useState(false);
   // Kyle (Dec 21): a prediction can be locked in. It gets a timestamp and can't be edited after (no reorder, add, remove or Edit).
@@ -2087,7 +2619,7 @@ function ListDetail({ s, set, ui, id }) {
   // Kyle (Dec 20): draft rounds in a list. Pull two players apart (two fingers, or a trackpad pinch) to drop a round
   // divider between them, just like tiers in Rankings. Rounds are numbered top to bottom and renumber themselves;
   // a name you type yourself is kept. Stored on the list as tiers: [[players above, name], ...].
-  const [seam, setSeam] = useTierSpread(tblRef, !edit && !locked && id !== 'keepers' && !!l && l.players.length > 1);
+  const [seam, setSeam] = useTierSpread(tblRef, !edit && !locked && id !== 'keepers' && id !== 'compare' && !!l && l.players.length > 1);
   const seamText = useRef(null), [fresh, setFresh] = useState(null);
   const rounds = (l && l.tiers) || [];
   const rstyle = roundStyle(l);
@@ -2120,6 +2652,12 @@ function ListDetail({ s, set, ui, id }) {
   const RM = [['list', 'List rank'], ['overall', 'Overall rank'], ['pos', 'Position rank']];
   const rm = RM.find(r => r[0] === s.listRankMode) || RM[0];
   const nextRm = () => set(S.update(s, x => { x.listRankMode = RM[(RM.indexOf(rm) + 1) % RM.length][0]; }));
+  // Kyle (Dec 22, "If I filter 2B, should I only see second basemen?"): yes. Filters narrow every list too (the
+  // "Hide keepers" switch is ignored inside a list). Filtered rows are hidden, not removed, so order and rounds stay intact.
+  const lf = { ...s.filters, keepers: true };
+  const lchips = edit ? [] : S.activeFilterChips(lf);
+  const fset = lchips.length ? new Set(S.applyFilters({ ...s, filters: lf }, l.players)) : null;
+  const fok = pid => !fset || fset.has(pid);
   // Kyle (Dec 19): the Keepers list splits into one titled section per league team, like tiers. List rank counts within the team. Edit shows the plain list.
   const teamSecs = id === 'keepers' && !edit && l.players.length ? (() => {
     const by = new Map((s.keeperTeams || []).map(t => [t.id, []])), none = [];
@@ -2128,17 +2666,36 @@ function ListDetail({ s, set, ui, id }) {
     out.sort((a, b) => (b[0].mine ? 1 : 0) - (a[0].mine ? 1 : 0));
     return none.length ? [...out, [{ id: 'none', name: 'No team' }, none]] : out;
   })() : null;
+  // Kyle (Dec 22): hitters and pitchers are never ranked against each other (every Compare duel is hitter vs hitter or
+  // pitcher vs pitcher), so the Compare list shows them as two sections, each with its own order and its own Rank button.
+  // Edit shows the plain list.
+  const grpSecs = id === 'compare' && !edit && l.players.length ? ['hitters', 'pitchers'].filter(g => groups[g].length).map(g => [g, groups[g]]) : null;
+  // Press and hold moves a player within its own section (each section is its own table).
+  const liftG = (e, g) => {
+    if (e.target.closest('.ractions, button:not(.tapfor), input')) return;
+    holdLift(e, e.currentTarget.closest('.rtable'), (from, to) => {
+      const mine = groups[g].slice(), [pid] = mine.splice(from, 1); mine.splice(to, 0, pid);
+      const next = g === 'hitters' ? [...mine, ...groups.pitchers] : [...groups.hitters, ...mine];
+      set(S.update(s, x => { S.listById(x, id).players = next; })); return pid;
+    });
+  };
+  // Kyle (Dec 22): each section shows its own stats under its own labels (no "Double tap" cue on this page).
+  const colsG = g => { const cg = { ...cmpCols(s, g, adpL, l.players) }; cg.leaders = s.highlight !== false ? leadersOf(l.players, cg) : null; return cg; };
   let kw = 0;                                            // running row number across the Keepers team sections
   const rankOf = (pid, k) => rm[0] === 'overall' ? S.overallRank(s, pid) : rm[0] === 'pos' ? S.boardRank(s, posPick(s, pid), pid) : k + 1;
   return html`<div class=${cx('screen inlist-' + l.id, l.kind === 'prediction' && 'predscreen')}>
     <${Header} title=${back}
-      right=${html`<${IconBtn} n="filter" label="Filter" active=${S.activeFilterChips(s.filters).length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
+      right=${html`${!edit && html`<${LeadBtn} s=${s} set=${set} />`}<${IconBtn} n="filter" label="Filter" active=${lchips.length > 0} onClick=${() => ui.sheet({ type: 'filter' })} />
         ${!BUILTIN_LISTS.has(l.id) && html`<${IconBtn} n="share" label="Share list" onClick=${() => ui.sheet({ type: 'share', title: l.name, ids: l.players, list: l })} />`}
         ${!locked && html`<${TextBtn} onClick=${() => setEdit(!edit)}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`}`}
-      sub=${html`<div class="lhead"><${ListBadge} l=${l} /><b onClick=${titleTap}>${l.name}</b><span class="cnt">${l.players.length}</span></div>`} />
-    <div class=${cx('scroll body rtable', edit && 'editing', locked && 'predlocked')} ref=${tblRef}>
-      <${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: 'hitters' })}
-        label=${edit ? 'Player' : html`<button class="rmode" onClick=${nextRm} aria-label=${`Showing ${rm[1]}. Tap to switch.`}>${rm[1]}</button>`} />
+      sub=${html`<div class="lhead"><${ListBadge} l=${l} /><b onClick=${titleTap}>${l.name}</b>${grpSecs && !edit ? html`<${CmpRank} groups=${groups} go=${(g) => ui.goCompare(g, groups[g], l.name)} />` : html`<span class="cnt">${l.players.length}</span>`}</div>`} />
+    <${Presence} show=${lchips.length > 0} render=${m => html`<div class=${cx('chipbar', m)}>
+      <button class="chipx" aria-label="Clear filters" onClick=${() => set(S.update(s, x => { x.filters = { ...S.initialState().filters, keepers: s.filters.keepers }; }))}><${Icon} n="x" s=${20} /></button>
+      ${lchips.map(([k, t]) => html`<span class="chip">${t}</span>`)}<span class="chip fcount">${fset ? fset.size : 0} of ${l.players.length}</span>
+    </div>`} />
+    <div class=${cx('scroll body', grpSecs ? 'cmpsplit' : 'rtable', edit && 'editing', locked && 'predlocked')} ref=${tblRef}>
+      ${!grpSecs && html`<${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: 'hitters' })}
+        label=${edit ? 'Player' : html`<button class="rmode" onClick=${nextRm} aria-label=${`Showing ${rm[1]}. Tap to switch.`}>${rm[1]}</button>`} />`}
       ${edit && rounds.length > 0 && html`<div class="rstyle"><span>Round names</span><div class="seg" role="group" aria-label="Round names">${ROUND_STYLES.map(x => html`<button class=${cx(rstyle.id === x.id && 'on')} aria-pressed=${rstyle.id === x.id} onClick=${() => setRoundStyle(x.id)}>${x.label}</button>`)}</div></div>`}
       ${l.kind === 'prediction' && !edit && html`<div class=${cx('predbar', locked && 'locked', lockAsk && 'ask')}>
         <span class="predlock"><${Icon} n=${locked ? 'lock' : 'stopwatch'} s=${30} /></span>
@@ -2150,15 +2707,22 @@ function ListDetail({ s, set, ui, id }) {
           <button class="predshare" disabled=${!l.players.length} onClick=${() => setLockAsk(true)}>Lock it in</button>`}
       </div>`}
       ${!l.players.length && html`<div class="empty"><${ListBadge} l=${l} size=${54} /><p>No players yet. Add a few, then rank them here or in Compare.</p></div>`}
-      ${teamSecs ? teamSecs.map(([t, ids]) => html`<div class="tier kthead" key=${'kt-' + t.id}><span>${t.name}</span>${t.id !== 'none' && html`<small>${S.teamCounts(s, t.id).reg}/${S.KEEP_LIMIT.reg}${S.teamCounts(s, t.id).na ? ` · NA ${S.teamCounts(s, t.id).na}/${S.KEEP_LIMIT.na}` : ''}</small>`}</div>
-        ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} lazy=${kw++} win=${win} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${c}
-          onOpen=${x => ui.push({ type: 'player', id: x, seq: teamSecs.flatMap(t => t[1]) })} actions=${rowActions(s, set, ui)} />`)}`)
+      ${grpSecs ? grpSecs.map(([g, all]) => [g, all.filter(fok)]).filter(x => x[1].length).map(([g, ids]) => { const cg = colsG(g); return html`<div class="rtable sub" key=${'cg-' + g} data-grp=${g}>
+        <div class="tier cmpsec"><span>${g === 'hitters' ? 'Hitters' : 'Pitchers'}</span></div>
+        <${ColHead} s=${s} c=${cg} onCols=${() => ui.sheet({ type: 'cols', group: g })}
+          label=${html`<button class="rmode" onClick=${nextRm} aria-label=${`Showing ${rm[1]}. Tap to switch.`}>${rm[1]}</button>`} />
+        ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && posCycler(s, set, pid))} c=${cg}
+          rowRef=${el => { if (el) { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = e => liftG(e, g); } }}
+          onOpen=${x => ui.push({ type: 'player', id: x, seq: ids })} actions=${rowActions(s, set, ui)} />`)}</div>`; })
+      : teamSecs ? teamSecs.map(([t, all]) => [t, all, all.filter(fok)]).filter(x => x[2].length).map(([t, all, ids]) => html`<div class="tier kthead" key=${'kt-' + t.id}><span>${t.name}</span>${t.id !== 'none' && html`<button class="kcopen" aria-label=${`See ${t.name} as cards`} onClick=${() => ui.sheet({ type: 'keepcards', team: t, ids: all })}><${KcIcon} /></button>`}</div>
+        ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} lazy=${kw++} win=${win} s=${s} id=${pid} rank=${rkCell(rankOf(pid, all.indexOf(pid)), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${c}
+          onOpen=${x => ui.push({ type: 'player', id: x, seq: teamSecs.flatMap(t => t[1]).filter(fok) })} actions=${rowActions(s, set, ui)} />`)}`)
       : l.players.map((pid, k) => locked && l.kind === 'prediction' && k < 5 ? (k === 0 ? html`<${PredCards} key="predcards" ids=${l.players} ui=${ui} listId=${l.id} />` : null) : html`${l.kind === 'prediction' && k === 5 && html`<div class="tier predcut" key="predcut"><span>Also in the running</span></div>`}${roundsAt(k)}${seamAt(k)}<${PlayerRow} key=${pid} n=${k} lazy=${k} win=${win} s=${s} id=${pid} rank=${edit ? k + 1 : rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${edit ? null : c}
-        rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
+        rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = fset ? null : lift; } } }} style=${fok(pid) ? ro.styleFor(k) : 'display:none'} dragging=${ro.dragging === k}
         onOpen=${edit ? null : x => ui.push({ type: 'player', id: x, seq: { list: l.id } })} actions=${edit ? null : rowActions(s, set, ui)}
         trailing=${edit && html`<button class="ibtn sm danger" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(k)}`} />${(k + 1) % adEvery(s) === 0 && html`<${AdRow} key=${'ad-' + k} show=${!!s.ads && !edit} ui=${ui} seed=${(k + 1) / adEvery(s)} />`}`)}
       ${!teamSecs && roundsAt(l.players.length)}${!teamSecs && seamAt(-1)}
-      ${!locked && (groups.hitters.length > 1 || groups.pitchers.length > 1) && html`<div class="btnrow">
+      ${!locked && !grpSecs && (groups.hitters.length > 1 || groups.pitchers.length > 1) && html`<div class="btnrow">
         <button class="ghost" onClick=${() => { const g = groups.hitters.length > 1 ? 'hitters' : 'pitchers'; ui.goCompare(g, groups[g], l.name); }}><${Icon} n="clist" s=${24} />Rank in Compare</button>
       </div>`}
       <div class="fabspace"></div>
@@ -2187,36 +2751,43 @@ function PredCards({ ids, ui, listId }) {
 const lockStamp = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 function NewListSheet({ s, set, ui, onClose, then }) {
+  // Kyle (Dec 22): List and Prediction are two separate, equal choices. Each side has its own title, one-tap starts
+  // and its own "make your own" form; nothing from one side shows on the other. Switching sides slides.
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('crown');
   const [color, setColor] = useState(LIST_COLORS[0]);
-  // Kyle (Dec 21): a new list is either a plain List or a Prediction (preseason award picks or top 5, shared as a graphic).
   const [kind, setKind] = useState('list');
-  const [award, setAward] = useState(PREDICTIONS[0][0]);
-  const aw = PREDICTIONS.find(x => x[0] === award);
-  const predName = name.trim() || (award === 'custom' ? '' : aw[1]);
+  const isP = kind === 'prediction';
   const make = (close, opts) => { const [ns, id] = S.createList(s, opts); set(ns); close(); then ? then(ns, id) : ui.push({ type: 'list', id }); };
-  const submit = close => {
-    if (kind === 'prediction') { if (!predName) return; return make(close, { name: predName, icon: icon === 'crown' ? 'trophy' : icon, color, kind: 'prediction', predict: award, predictTitle: predName }); }
-    if (!name.trim()) return; make(close, { name: name.trim(), icon, color });
-  };
-  // Kyle: suggested lists live here, in the add-a-list flow, not on the Lists screen.
   const used = new Set(s.lists.map(l => l.name));
-  const sugg = LIST_TEMPLATES.filter(t => !used.has(t[0]));
+  const listSugg = LIST_TEMPLATES.filter(t => !used.has(t[0]));
+  const predSugg = PREDICTIONS.filter(p => p[0] !== 'custom' && !used.has(p[1]));
+  const predOpts = (award, title) => ({ name: title, icon: 'trophy', color: '#FABD1B', kind: 'prediction', predict: award, predictTitle: title });
+  const submit = close => {
+    const n = name.trim(); if (!n) return;
+    make(close, isP ? { ...predOpts('custom', n), icon: icon === 'crown' ? 'trophy' : icon, color } : { name: n, icon, color });
+  };
+  const pick = (k) => { if (k !== kind) { setKind(k); setName(''); setIcon(k === 'prediction' ? 'trophy' : 'crown'); } };
+  const row = (o, label, close) => html`<button type="button" class="lrow tpl" key=${label} onClick=${() => make(close, o)}>
+    <${ListBadge} l=${o} /><b>${label}</b><${Icon} n="pluso" s=${32} cls="mute" /></button>`;
+  const pane = (k, close) => { const p = k === 'prediction', on = kind === k;
+    return html`<div class="nlpane" aria-hidden=${!on} inert=${!on}>
+      <p class="lkhint">${p ? `Call the ${PREDICT_SEASON} award winners or your top 5. Lock it in, then share your first five as a graphic.` : 'Rank any group of players your way: targets, sleepers, trade ideas.'}</p>
+      ${(p ? predSugg.length : listSugg.length) > 0 && html`<h3 class="sect">${p ? 'Quick predictions' : 'Quick lists'}</h3>
+        <div class="card sugg">${p ? predSugg.map(([a, t]) => row(predOpts(a, t), t, close)) : listSugg.map(t => row(templateOpts(t), t[0], close))}</div>`}
+      <h3 class="sect">${p ? 'Make your own prediction' : 'Make your own list'}</h3>
+      <div class="namefield"><span class="nfbadge"><${ListBadge} l=${{ icon: p && icon === 'crown' ? 'trophy' : icon, color, kind: p ? 'prediction' : undefined }} size=${32} /></span>
+        <input id=${p ? 'newPredName' : 'newListName'} value=${on ? name : ''} onInput=${e => setName(e.target.value)} placeholder=${p ? 'Name your prediction' : 'Name your list'} aria-label=${p ? 'Prediction name' : 'List name'} /></div>
+      <h3 class="sect">Select an avatar</h3>
+      <div class="avatars">${AV_ICONS.map(i => html`<button type="button" class=${cx(icon === i && 'on')} aria-label=${i} onClick=${() => setIcon(i)}><${Icon} n=${p && i === 'trophy' ? 'trophygold' : i} s=${30} /></button>`)}</div>
+      <div class="swatches">${LIST_COLORS.map(c => html`<button type="button" class=${cx(color === c && 'on')} style=${`--c:${c}`} aria-label="Colour" onClick=${() => setColor(c)}></button>`)}</div>
+      <button class="primary wide" disabled=${!on || !name.trim()}>${p ? 'Create Prediction' : 'Create List'}</button>
+    </div>`; };
   return html`<${Sheet} title="Create new list" onClose=${onClose}>${close => html`
     <form class="newlist" onSubmit=${e => { e.preventDefault(); submit(close); }}>
-      <div class="seg lkind" role="group" aria-label="List type">${[['list', 'List'], ['prediction', 'Prediction']].map(([k, l]) => html`<button type="button" class=${cx(kind === k && 'on')} aria-pressed=${kind === k} onClick=${() => setKind(k)}>${l}</button>`)}</div>
-      ${kind === 'prediction' && html`<p class="lkhint">Pick your ${PREDICT_SEASON} award winners or top 5. Your first five become a graphic to share.</p>
-        <div class="awards">${PREDICTIONS.map(([k, l]) => html`<button type="button" class=${cx(award === k && 'on')} aria-pressed=${award === k} onClick=${() => setAward(k)}>${l}</button>`)}</div>`}
-      <div class="namefield"><span class="nfbadge"><${ListBadge} l=${{ icon: kind === 'prediction' && icon === 'crown' ? 'trophy' : icon, color }} size=${32} /></span>
-        <input id="newListName" value=${name} onInput=${e => setName(e.target.value)} placeholder=${kind === 'prediction' ? (award === 'custom' ? 'Name your prediction' : aw[1]) : 'Name your list'} aria-label="List name" autofocus /></div>
-      <h3 class="sect">Select an avatar</h3>
-      <div class="avatars">${AV_ICONS.map(i => html`<button type="button" class=${cx(icon === i && 'on')} aria-label=${i} onClick=${() => setIcon(i)}><${Icon} n=${i} s=${30} /></button>`)}</div>
-      <div class="swatches">${LIST_COLORS.map(c => html`<button type="button" class=${cx(color === c && 'on')} style=${`--c:${c}`} aria-label="Colour" onClick=${() => setColor(c)}></button>`)}</div>
-      <button class="primary wide" disabled=${kind === 'prediction' ? !predName : !name.trim()}>${kind === 'prediction' ? 'Create Prediction' : 'Create List'}</button>
-      ${kind === 'list' && sugg.length > 0 && html`<h3 class="sect">Suggested lists</h3>
-      <div class="card sugg">${sugg.map(([n, ic, col]) => html`<button type="button" class="lrow tpl" onClick=${() => { const [ns, id] = S.createList(s, { name: n, icon: ic, color: col }); set(ns); close(); then ? then(ns, id) : ui.push({ type: 'list', id }); }}>
-        <${ListBadge} l=${{ icon: ic, color: col }} /><b>${n}</b><${Icon} n="pluso" s=${32} cls="mute" /></button>`)}</div>`}
+      <div class="nlkind" role="group" aria-label="What are you making?">${[['list', 'List', 'list', 'Rank players your way'], ['prediction', 'Prediction', 'trophygold', 'Call the season']].map(([k, l, ic, sub]) => html`
+        <button type="button" class=${cx('nlk', kind === k && 'on')} aria-pressed=${kind === k} onClick=${() => pick(k)}><${Icon} n=${ic} s=${28} /><b>${l}</b><small>${sub}</small></button>`)}</div>
+      <div class="nlview"><div class="nltrack" style=${`transform:translateX(${isP ? -50 : 0}%)`}>${pane('list', close)}${pane('prediction', close)}</div></div>
     </form>`}
   </${Sheet}>`;
 }
@@ -2277,14 +2848,16 @@ function PickSheet({ s, set, ui, listId, group, onClose, onDone, cta }) {
   const l = listId ? S.listById(s, listId) : null;
   const pool = PLAYERS.filter(p => (!group || p.group === group) && !(l && l.players.includes(p.id)) && fitsList(l, p.id));
   const res = q ? pool.filter(p => (nm(p) + ' ' + p.team + ' ' + p.pos.join(' ')).toLowerCase().includes(q.toLowerCase())) : pool.slice().sort((a, b) => S.overallRank(s, a.id) - S.overallRank(s, b.id));
-  const secs = useMemo(() => q ? null : suggestFor(s, l ? l.players : [], pool), [q, l && l.players.length]);
+  // Kyle (Dec 22): with Hide keepers on, kept players aren't suggested (a typed search still finds them; the Keepers list itself is unchanged)
+  const hideK = !s.filters.keepers && !(l && l.id === 'keepers');
+  const secs = useMemo(() => q ? null : suggestFor(s, l ? l.players : [], hideK ? pool.filter(p => !S.inList(s, 'keepers', p.id)) : pool), [q, l && l.players.length, hideK]);
   const tog = id => setSel(x => x.includes(id) ? x.filter(y => y !== id) : [...x, id]);
   return html`<${Sheet} full title="Add players" onClose=${onClose}>${close => html`
     <div class="shead light"><span></span><b>${l ? `Add to ${l.name}` : 'Add players'}</b><button class="tbtn" onClick=${close}>Cancel</button></div>
     <label class="search"><${Icon} n="search" s=${32} /><input id="pickSearch" value=${q} onInput=${e => setQ(e.target.value)} placeholder="Search players, teams, positions" aria-label="Search players" />
       ${q && html`<button class="ibtn sm" aria-label="Clear" onClick=${() => setQ('')}><${Icon} n="close" s=${16} /></button>`}</label>
     ${q && html`<h3 class="sect">Results (${res.length})</h3>`}
-    <div class="scroll pick">${(q ? [[null, res]] : secs).map(([title, ps, hint]) => html`${title && html`<h3 class="sect">${title}</h3>`}${ps.map(p => html`<button class="srow" key=${p.id} onClick=${() => tog(p.id)}><${Thumb} p=${p} size=${48} /><span class="who"><b>${nm(p)}</b><${Meta} p=${p} />${hint && html`<small class="likehint">${hint(p)}</small>`}</span>
+    <div class="scroll pick">${(q ? [[null, res]] : secs).map(([title, ps, hint]) => html`${title && html`<h3 class="sect">${title}</h3>`}${ps.map(p => html`<button class="srow" key=${p.id} onClick=${() => tog(p.id)}><${Thumb} p=${p} size=${48} /><span class="who"><b>${nm(p)}${S.inList(s, 'keepers', p.id) && html`<i class="pklock" aria-label="Keeper"><${TinyLock} /></i>`}<${Marks} s=${s} id=${p.id} nokeep /></b><${Meta} p=${p} />${hint && html`<small class="likehint">${hint(p)}</small>`}</span>
       <span class="selc"><${Icon} n=${sel.includes(p.id) ? 'selected' : 'ring'} s=${32} /></span></button>`)}`)}</div>
     <button class="primary wide stick" disabled=${!sel.length} onClick=${() => {
       if (l && listId === 'keepers') { close(); setTimeout(() => ui.sheet({ type: 'keeper', ids: sel }), 240); return; }
@@ -2334,6 +2907,8 @@ function AddToSheet({ s, set, ui, ids, onClose }) {
 
 // Kyle (Dec 21): Compare and Prediction shares are images in the app's look, sized for Instagram, X and Facebook.
 // Compare = two players side by side in team colours; Prediction = 5 stacked players with their predicted finish.
+// Vote links live on the Netlify site; the app there calls itself, anywhere else (the artifact, local tests) calls the live site.
+const VOTE_API = /netlify\.app$|^localhost$/.test(location.hostname) && location.port !== '8765' ? '' : 'https://fantasy-rank-kings.netlify.app';
 const SHARE_TITLES = ['Who would you rather have?', 'Who you got?', 'Who goes first?'];
 const sharePhoto = p => [PHOTOS[p.id], p.img ? IMG(p.id) : null, silOf(p)].filter(Boolean);
 function ShareSheet({ s, title, ids, poll, list, onClose, ui }) {
@@ -2363,11 +2938,37 @@ function ShareSheet({ s, title, ids, poll, list, onClose, ui }) {
   }, [size, ttl, ids.join(), graphic]);
   const pick = id => { setSize(id); try { localStorage.setItem('frk:sharesize', id); } catch (e) {} };
   const lines = poll
-    ? [qTitle, `${nm(BY_ID[ids[0]])} or ${nm(BY_ID[ids[1]])}`, '', 'Vote on Fantasy Rank Kings']
+    ? [qTitle, `${nm(BY_ID[ids[0]])} or ${nm(BY_ID[ids[1]])}?`, '', ...ids.slice(0, 2).map(id => { const p = BY_ID[id]; return `${p.last} (${p.team} ${posLabel(p)}): ${keyStats(p).map(([l, v]) => `${v ?? '–'} ${l}`).join(' · ')}`; }), '', 'Made with Fantasy Rank Kings']   // Kyle (Dec 22): stats can ride in the post text
     : pred ? [`My ${PREDICT_SEASON} ${list.predictTitle || list.name} prediction`, ...ids.slice(0, 5).map((id, i) => `${i + 1}. ${nm(BY_ID[id])} (${BY_ID[id].team} · ${posLabel(BY_ID[id])})`), ...(list.lockedAt ? ['', `Locked in ${lockStamp(list.lockedAt)}`] : []), '', 'Made with Fantasy Rank Kings']
     : [`${title} · Fantasy Rank Kings`, ...ids.slice(0, 25).map((id, i) => `${i + 1}. ${nm(BY_ID[id])} (${BY_ID[id].team} · ${posLabel(BY_ID[id])})`)];
   const text = lines.join('\n');
   const copyIt = async () => { try { await navigator.clipboard.writeText(text); ui.toast('Copied. Paste it anywhere.', 'green'); } catch (e) { ui.toast('Copy was blocked. Select the text and copy it.'); } };
+  // Kyle (Dec 22): live voting. A vote link opens a public page (netlify/functions) anyone can vote on.
+  // That page is public, so its image uses silhouettes, never player photos (ESPN headshots are private use only).
+  const [link, setLink] = useState(null);
+  useEffect(() => setLink(null), [ttl]);
+  const shareLink = async () => {
+    if (busy) return; setBusy(true);
+    const a = BY_ID[ids[0]], b = BY_ID[ids[1]];
+    try {
+      let url = link;
+      if (!url) {
+        const c = document.createElement('canvas');
+        const g = a.group === b.group ? SPORTS.baseball.groups[a.group] : null;
+        const keys = g ? g.compare.filter(k => k !== 'g') : ['age'];
+        const stats = keys.map(k => [statLabel(a.group, k), k, k === 'age' || (g && g.lowerBetter.includes(k))]);
+        await drawCompare(c, { a, b, title: qTitle, stats, color: p => S.teamColor(p.team), photo: p => [silOf(p)], w: 1200, h: 675 });
+        const who = p => ({ first: p.first, last: p.last, team: p.team, pos: posLabel(p), color: S.teamColor(p.team) });
+        const r = await fetch(VOTE_API + '/api/poll', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: qTitle, a: who(a), b: who(b), img: c.toDataURL('image/jpeg', 0.86) }) });
+        if (!r.ok) throw new Error('poll');
+        url = (await r.json()).url; setLink(url);
+      }
+      const text = `${qTitle} ${nm(a)} or ${nm(b)}?`;
+      try { if (navigator.share) { await navigator.share({ title: text, text, url }); setBusy(false); return; } } catch (e) { if (e && e.name === 'AbortError') { setBusy(false); return; } }
+      try { await navigator.clipboard.writeText(url); ui.toast('Vote link copied. Paste it anywhere.', 'green'); } catch (e) { ui.toast(url); }
+    } catch (e) { ui.toast('Couldn’t make the vote link. Check your connection and try again.'); }
+    setBusy(false);
+  };
   const shareImg = async () => {
     if (!cv.current || !img) return;
     setBusy(true);
@@ -2383,9 +2984,10 @@ function ShareSheet({ s, title, ids, poll, list, onClose, ui }) {
       <div class="shprev" style=${`--ar:${sz.w}/${sz.h}`}>${img ? html`<img src=${img} alt=${lines.join(' ')} />` : html`<span class="shload">Drawing…</span>`}</div>
       <div class="shsizes" role="group" aria-label="Image size">${SHARE_SIZES.map(x => html`<button class=${cx(size === x.id && 'on')} aria-pressed=${size === x.id} onClick=${() => pick(x.id)}>
         <i style=${`aspect-ratio:${x.w}/${x.h}`}></i><b>${x.label}</b><small>${x.sub}</small></button>`)}</div>
-      <button class="primary wide" disabled=${!img || busy} onClick=${shareImg}><${Icon} n="share" s=${18} />Share image</button>
+      ${poll && html`<button class="primary wide" disabled=${busy} onClick=${shareLink}><${Icon} n="share" s=${18} />Share a vote link</button>`}
+      <button class=${poll ? 'ghost onDark wide' : 'primary wide'} disabled=${!img || busy} onClick=${shareImg}><${Icon} n="share" s=${18} />Share image</button>
       <button class="ghost onDark wide" onClick=${copyIt}><${Icon} n="copy" s=${18} />Copy as text</button>
-      <p class="hint">${poll ? 'Live voting arrives with accounts. For now the image carries the question.' : 'Press and hold the image to save it to Photos.'}</p>
+      <p class="hint">${poll ? 'A vote link opens a page anyone can vote on, with live results. It shows silhouettes instead of player photos.' : 'Press and hold the image to save it to Photos.'}</p>
     </div>`}
     ${!graphic && html`<pre class="sharetext">${text}</pre>
     <button class="primary wide" onClick=${copyIt}><${Icon} n="copy" s=${18} />Copy to share</button>
@@ -2494,11 +3096,17 @@ function Find({ s, set, ui }) {
   const res = q ? S.applyFilters(s, PLAYERS.map(p => p.id)).filter(id => { const p = BY_ID[id]; return (nm(p) + ' ' + p.team + ' ' + (TEAM_NAME[p.team] || '') + ' ' + p.pos.join(' ')).toLowerCase().includes(q.trim().toLowerCase()); }) : [];   // full team name too, so "pirates" works
   // Kyle (Dec 21): Find's stats scroll sideways like Rankings. A stat line's own stats lead, then your Find columns
   // (menu in the header opens FindColsSheet), then every other stat to scroll to.
+  // Kyle (Dec 22): with no stat line on, Find leads with ADP info: the market's ADP and how far your rank sits from it
+  // (+ = you have him higher than the market). A stat line keeps its own stats first, as before.
+  const adp = useAdp(s), adpLead = !lines.length && adp.meta.id !== 'off';
+  VLABEL.adp = adp.meta.sample ? 'ADP*' : 'ADP';
   const colsOf = ids => {
     const gs = ['hitters', 'pitchers'].filter(g => ids.some(id => BY_ID[id].group === g));
     const keysOf = g => { const mine = lines.filter(r => r.group === g).map(r => r.key);   // Kyle (Dec 21): the stats you picked in a stat line come first, in your order
       return [...new Set([...mine, ...FIND_KEYS(s, g), ...statKeys(s, g)])]; };
-    return { group: gs.length === 1 ? gs[0] : null, mixed: gs.length > 1, sections: (gs.length ? gs : ['hitters']).map(g => ({ group: g, keys: keysOf(g) })) };
+    const c = { group: gs.length === 1 ? gs[0] : null, mixed: gs.length > 1, sections: [...(adpLead ? [{ group: 'all', keys: ['adp', 'adpd'] }] : []), ...(gs.length ? gs : ['hitters']).map(g => ({ group: g, keys: keysOf(g) }))] };
+    if (adpLead) { c.vk = {}; ids.forEach(id => { const o = adp.rows[id], r = S.overallRank(s, id); c.vk[id] = { adp: o ? o.overall : null, adpd: r ? adpGap(o, r) : null }; }); }
+    return c;
   };
   const block = (title, ids, extra) => {
     const c = picking ? null : colsOf(ids), allOn = ids.length > 0 && ids.every(id => sel.includes(id));
@@ -2529,13 +3137,13 @@ function Find({ s, set, ui }) {
         ? html`<span class="sltags">${lines.map(r => html`<em key=${r.group + r.key}>${S.rangeKeyLabel ? S.rangeKeyLabel(r) : r.label} ${S.fmtStat(r.min, r.dec)}–${S.fmtStat(r.max, r.dec)}</em>`)}</span>
             <button class="tbtn" onClick=${() => ui.sheet({ type: 'filter', from: 'find' })}>Edit</button>
             <button class="tbtn" onClick=${() => set(S.update(s, x => { x.filters.ranges = []; }))}>Clear</button>`
-        : html`<button class="slstart" onClick=${() => ui.sheet({ type: 'filter', from: 'find' })}><${Icon} n="configure" s=${34} /><span><b>Find a stat line</b><small>Like a .300 hitter with 20+ steals</small></span><${Icon} n="chevr" s=${24} cls="mute" /></button>`}</div>`}
+        : html`<button class="slstart" onClick=${() => ui.sheet({ type: 'filter', from: 'find' })}><${SlIcon} /><span><b>Find a player who…</b><small>hits .300+ and steals 20+</small></span><${Icon} n="chevr" s=${24} cls="mute" /></button>`}</div>`}
       ${showing ? html`${block(`Matches (${matches.length})`, showing)}
           ${!showing.length && (() => { const n = S.applyFilters({ ...s, filters: { ...S.initialState().filters, ranges: lines } }, S.boardIds(s, 'overall')).length;
             return n ? html`<div class="empty"><p>${n} ${n === 1 ? 'player fits' : 'players fit'} this stat line, but your other filters (position, age, league…) hide them.</p>
                 <button class="ghost" onClick=${() => set(S.update(s, x => { x.filters = { ...S.initialState().filters, ranges: x.filters.ranges }; }))}>Clear other filters</button></div>`
               : html`<div class="empty"><p>Nobody fits that stat line. Loosen one of the numbers.</p></div>`; })()}`
-        : block('Trending', TRENDING, i => i === 2 && html`<${AdRow} key="ad" show=${!!s.ads} ui=${ui} seed=${1} />`)}
+        : block('Trending', TRENDING, i => i === 2 && html`<${AdRow} key="ad" show=${!!s.ads} ui=${ui} seed=${1} size="s" />`)}
       <div class="fabspace"></div>
     </div>
     <div class=${cx('fspanel', srch && 'on')} aria-hidden=${!srch} inert=${!srch}>
@@ -2647,6 +3255,27 @@ function MotionLab({ ui }) {
 // ---------------------------------------------------------------- Keeper teams (Kyle, Dec 19)
 // Adding a keeper asks which team keeps him, and in which kind of slot: 6 regular, 2 NA per team.
 const slotTxt = c => `${c.reg}/${S.KEEP_LIMIT.reg} · NA ${c.na}/${S.KEEP_LIMIT.na}`;
+// Kyle (Dec 22): the cards button on a Keepers team header (it replaced the 6/6 count) opens that team as cards in clear
+// cases. The cards live in js/keepercards.js + css/keepercards.css, loaded the first time; this hands them the live team.
+const KcIcon = () => html`<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="4" width="12" height="17" rx="2.5" /><path d="M5 8v12.5A3.5 3.5 0 0 0 8.5 24H17M23 8v9M11.5 16.5h5" /></svg>`;
+function KeeperCards({ s, ui, team, ids, onClose }) {
+  const ref = useRef(null), ics = useRef(null);
+  useEffect(() => {
+    let stop = null, gone = false; const back = document.activeElement;
+    const card = id => { const p = BY_ID[id], g = SPORTS.baseball.groups[p.group], ord = CARD_STAT_ORDER[p.group] || [];
+      const keys = [...ord.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !ord.includes(x[1]) && x[1] !== 'age')];
+      return { first: p.first, last: p.last, team: p.team, club: TEAM_NAME[p.team] || p.team, color: S.teamColor(p.team), pos: p.pos, age: p.age, rank: S.overallRank(s, id), na: !!s.keeperOf?.[id]?.na,
+        src: PHOTOS[id] || (p.img ? IMG(id) : silOf(p)), stats: parseFloat(p.s.g) >= 0 ? keys.map(([l, k]) => [l, p.s[k] ?? '–']) : null }; };
+    const cards = ids.map(card), svg = [...ics.current.children].map(x => x.outerHTML);
+    import('./keepercards.js').then(m => m.mountKeeperCards(ref.current, {
+      team: { name: team.name, season: PREDICT_SEASON, limit: S.KEEP_LIMIT, players: [...cards.filter(c => !c.na), ...cards.filter(c => c.na)] },
+      icons: { crown: svg[0], close: svg[1], left: svg[2], right: svg[3] }, done: onClose
+    })).then(f => { gone ? f() : stop = f; }).catch(() => { if (!gone) { onClose(); ui.toast('The cards could not load. Try again.'); } });
+    return () => { gone = true; stop && stop(); back && back.isConnected && back.focus({ preventScroll: true }); };
+  }, []);
+  return html`<div style="position:absolute;inset:0"><span hidden ref=${ics}><${Icon} n="crown" /><${Icon} n="close" s=${30} /><${Icon} n="chevl" /><${Icon} n="chevr" /></span><div class="kcards" ref=${ref}></div></div>`;
+}
+
 function KeeperSheet({ s, set, ui, ids, onClose }) {
   const cur = ids.length === 1 ? s.keeperOf?.[ids[0]] : null;
   const kept = ids.length === 1 && S.inList(s, 'keepers', ids[0]);
@@ -2689,7 +3318,7 @@ function Previews({ s, set, ui }) {
         ${TIPS.map(([id, l, d, ic]) => html`<button class="lrow" key=${id} onClick=${() => ui.tip(id)}>
           <span class="lbadge" style="--lc:var(--sport);--sz:28px"><${Icon} n=${ic} s=${17} /></span><b>${l} tips</b><${Icon} n="chevr" s=${24} cls="mute" /></button>`)}</div>
       <h3 class="sect">Ads preview</h3>
-      <div class="card flush"><div class="adpref"><span><b>Show sample ads</b><small>Made-up sponsors, to preview an ad-supported version</small></span>
+      <div class="card flush"><div class="adpref"><span><b>Show sample ads</b><small>Your Figma ads, to preview an ad-supported version</small></span>
         <button role="switch" aria-checked=${!!s.ads} aria-label="Show sample ads" class=${cx('switch', s.ads && 'on')} onClick=${() => set(S.update(s, x => { x.ads = !s.ads; if (x.ads) x.premium = false; }))}><i></i></button></div></div>
       <h3 class="sect">Premium preview</h3>
       <div class="card flush"><div class="adpref"><span><b>Preview as Premium</b><small>No ads, and the extra stats page unlocks. A preview only: nothing is charged.</small></span>
@@ -2738,12 +3367,13 @@ function KeeperTeams({ s, set, ui }) {
     <div class="scroll body">
       <p class="hint left">${LEAGUE.name}: ${LEAGUE.asOf}, not final declarations. Each team keeps ${S.KEEP_LIMIT.reg + S.KEEP_LIMIT.na}: ${S.KEEP_LIMIT.reg} regular and ${S.KEEP_LIMIT.na} NA. Tap a name to rename it.</p>
       ${teams.map(t => { const ks = S.teamKeepers(s, t.id), c = S.teamCounts(s, t.id);
+        const kseq = teams.flatMap(x => S.teamKeepers(s, x.id));   // Kyle (Dec 22): full card view with peeks, as in the rankings
         return html`<div class="kteam" key=${t.id}>
           <div class="kthead"><input class="ktname" value=${t.name} aria-label="Team name" onChange=${e => { const v = e.target.value.trim(); if (v) set(S.renameKeeperTeam(s, t.id, v)); else e.target.value = t.name; }} />
             ${t.mine && html`<i class="mine">You</i>`}<span class=${cx('ktcnt', c.reg >= S.KEEP_LIMIT.reg && c.na >= S.KEEP_LIMIT.na && 'full')}>${slotTxt(c)}</span>
             <button class="ibtn sm danger" aria-label=${'Remove ' + t.name} onClick=${() => del(t)}><${Icon} n="trash" s=${22} /></button></div>
           ${ks.length ? ks.map(pid => { const p = BY_ID[pid], na = s.keeperOf[pid]?.na;
-            return html`<div class="ktrow" key=${pid}><button class="ktp" onClick=${() => ui.push({ type: 'player', id: pid })}><b>${nm(p)}</b><small>${p.team} · ${posLabel(p)}</small></button>
+            return html`<div class="ktrow" key=${pid}><button class="ktp" onClick=${() => ui.push({ type: 'player', id: pid, seq: kseq })}><b>${nm(p)}</b><small>${p.team} · ${posLabel(p)}</small></button>
               <button class=${cx('ktslot', na && 'na')} aria-label=${na ? 'Move to a regular slot' : 'Move to an NA slot'} onClick=${() => {
                 if (S.teamRoom(s, t.id, !na, [pid]) < 1) { ui.toast(`${t.name} has no open ${na ? 'regular' : 'NA'} slot`); return; }
                 set(S.assignKeepers(s, [pid], t.id, !na)); }}>${na ? 'NA' : 'REG'}</button></div>`; })
@@ -2784,6 +3414,8 @@ function Profile({ s, set, ui }) {
       <div class="seg">${['Roto', 'H2H Categories', 'Points', 'Auction'].map(f => html`<button class=${cx(s.format === f && 'on')} onClick=${() => set(S.update(s, x => { x.format = f; }))}>${f === 'H2H Categories' ? 'H2H' : f}</button>`)}</div>
       <h3 class="sect">Appearance</h3>
       <div class="seg">${[['auto', 'Auto', 'auto'], ['day', 'Day', 'sun'], ['night', 'Night', 'moon'], ['board', 'Board', 'ball']].map(([k, l, i]) => html`<button class=${cx(s.theme === k && 'on')} onClick=${() => set(S.update(s, x => { x.theme = k; }))}><${Icon} n=${i} s=${16} />${l}</button>`)}</div>
+      <h3 class="sect">Player cards</h3>
+      <div class="seg">${[['team', 'Team colour'], ['white', 'White']].map(([k, l]) => html`<button class=${cx((s.cardStyle || 'team') === k && 'on')} onClick=${() => set(S.update(s, x => { x.cardStyle = k; }))}>${l}</button>`)}</div>
       <h3 class="sect">League</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.push({ type: 'keepteams', k: 'keepteams' })}>
         <span class="lbadge" style="--lc:#6B767A;--sz:28px"><${Icon} n="lock" s=${17} /></span><b>Keeper teams</b><span class="cnt">${(s.keeperTeams || []).length} ${(s.keeperTeams || []).length === 1 ? 'team' : 'teams'}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
@@ -2804,7 +3436,7 @@ function Profile({ s, set, ui }) {
       <div class="dsrc"><b>ADP</b><div class="seg">${ADP_CHOICES.map(([k, l]) => html`<button class=${cx((s.adpSource || 'sample') === k && 'on')} onClick=${() => set(S.update(s, x => { x.adpSource = k; }))}>${l}</button>`)}</div>
         <small>${(s.adpSource || 'sample') === 'off' ? 'ADP is hidden on player cards and Rankings.' : 'Made-up sample numbers, not real drafts. Yahoo, FantasyPros or NFBC can plug in once licensed.'}</small></div>
       <h3 class="sect">Data</h3>
-      <div class="card note"><p><b>2026 stats</b> from ${SOURCES.stats}. <b>Starting order</b> from ${SOURCES.ranks}. Player photos are placeholders until licensed headshots are in place; a live data feed comes next.</p></div>
+      <div class="card note"><p><b>2026 stats</b> from ${SOURCES.stats}. <b>Past seasons</b> through 2025 from the <a href="https://sabr.org/lahman-database/" target="_blank" rel="noopener">SABR Lahman Baseball Database</a>, shared under <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>, combined with ESPN for quality starts, holds and 2026. Best 3 years is the three seasons in a row with the most fantasy points (ESPN standard scoring), shown as a yearly average. Career bests in rate stats need 300 plate appearances, 100 innings, or 40 in relief, and less in the short 2020 season. <b>Starting order</b> from ${SOURCES.ranks}. Player photos are placeholders until licensed headshots are in place; a live data feed comes next.</p></div>
       <h3 class="sect">Backup</h3>
       <p class="hint left">Rankings, lists and predictions live only on this phone. Export a backup file now and then (Save to Files), and import it to move to a new phone or after clearing Safari.</p>
       <div class="btnrow"><button id="exportBackup" class="ghost" onClick=${async () => { try { const r = await B.exportBackup(s); if (r !== 'cancelled') ui.toast(r === 'shared' ? 'Backup ready' : 'Backup saved to Downloads', 'green'); } catch (e) { try { await navigator.clipboard.writeText(JSON.stringify(B.buildBackup(s))); ui.toast('Backup copied. Paste it into Notes to keep it.', 'green'); } catch (x) { ui.toast('Export was blocked on this device.', 'red'); } } }}><${Icon} n="share" s=${17} />Export backup</button>
@@ -2884,7 +3516,7 @@ function CompareHome({ s, set, ui }) {
   const bucket = S.listById(s, 'compare').players;
   const count = gg => bucket.filter(id => BY_ID[id].group === gg).length;
   const ids = s.order[s.sport].filter(id => bucket.includes(id) && BY_ID[id].group === g);
-  const c = colsFor(s, g);
+  const adpC = useAdp(s), c = cmpCols(s, g, adpC, ids);
   // Kyle (Dec 20): Compare runs in sets. A set is up to SET_MAX players from the bucket (board order); when it's saved
   // they clear out of Compare and the next set is whoever is left.
   const setIds = ids.slice(0, SET_MAX);
@@ -2925,7 +3557,7 @@ function CompareHome({ s, set, ui }) {
   const suggest = () => { const pick = suggestSet(sRef.current, g, adpS); if (!pick.length) { ui.toast('Every player near the top has been compared recently.'); return; }
     set(S.toggleInList(sRef.current, 'compare', pick, true)); ui.toast(`Suggested set: ${pick.length} ${g} near each other`); };
   // Kyle: in Edit, the hero becomes "Clear all" for this group.
-  const clearAll = () => ui.confirm({ text: `Remove all ${ids.length} ${g} from Compare? They stay in your rankings.`, action: `Clear all ${g}`, danger: true,
+  const clearAll = () => ui.confirm({ text: ids.length === 1 ? `Remove this ${g.slice(0, -1)} from Compare? They stay in your rankings.` : `Remove all ${ids.length} ${g} from Compare? They stay in your rankings.`, action: `${ids.length === 1 ? 'Clear 1 ' + g[0].toUpperCase() + g.slice(1, -1) : `Clear all ${ids.length} ${g[0].toUpperCase() + g.slice(1)}`}`, danger: true,
     onYes: () => { set(S.toggleInList(sRef.current, 'compare', ids, false)); setEdit(false); } });
   const toss = id => e => { if (edit || e.target.closest('button, .ractions')) return; holdThrow(e, scr.current, () => {
     set(S.toggleInList(sRef.current, 'compare', [id], false));
@@ -2936,7 +3568,7 @@ function CompareHome({ s, set, ui }) {
       sub=${html`<div class="seg in">${['hitters', 'pitchers'].map(x => html`<button class=${cx(g === x && 'on')} onClick=${() => { if (x !== g) goGroup(GROUPS.indexOf(x) - GROUPS.indexOf(g)); }}>${S.boardLabel(x)} (${count(x)})</button>`)}</div>`} />
     ${!edit && ids.length >= 2 && html`<div class="pullhint" aria-hidden="true"><${Icon} n="down" s=${20} /><span class="ph1">Pull to start ranking</span><span class="ph2">Release to start</span></div>`}
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tblRef}>
-      ${edit ? html`<button class="cclear" disabled=${!ids.length} onClick=${clearAll}><${Icon} n="trash" s=${24} /><b>Clear all ${g}</b><small>${ids.length} in Compare</small></button>`
+      ${edit ? html`<button class="cclear" disabled=${!ids.length} onClick=${clearAll}><${Icon} n="trash" s=${24} /><b>${ids.length === 1 ? 'Clear 1 ' + g[0].toUpperCase() + g.slice(1, -1) : `Clear all ${ids.length} ${g[0].toUpperCase() + g.slice(1)}`}</b></button>`
       : html`<button class="chero" aria-disabled=${ids.length < 2} onClick=${() => { if (ids.length >= 2 && Date.now() - (heroSwipe.t || 0) > 600) ui.startDuel(g, setIds, heroFrom()); }} aria-label=${ids.length >= 2 ? `Start ranking a set of ${setIds.length} ${g}` : `No ${g} to rank yet. Swipe sideways to change group.`}
         onPointerDown=${hDown} onPointerMove=${hMove} onPointerUp=${hUp} onPointerCancel=${hUp}>
         <div class="cpair" ref=${cpRef}>${hero.length === 2 ? hero.map(id => html`<div style=${`--tc:${S.teamColor(BY_ID[id].team)}`}><${Portrait} p=${BY_ID[id]} /></div>`)
@@ -3035,6 +3667,89 @@ const sinkOffset = drag => {
   return o;
 };
 
+// Kyle (Dec 22): one numbered spot per player in the set. A spot fills only once that rank can no longer
+// change (E.locked): the photo slams down into it; undo lifts it back out the same way.
+function DSpots({ sess }) {
+  const spots = E.locked(sess);
+  const prev = useRef(null), [gone, setGone] = useState([]);
+  useLayoutEffect(() => {
+    const was = prev.current; prev.current = spots;
+    if (!was) return;
+    const out = [];
+    was.forEach((id, i) => { if (id && spots[i] !== id) out.push({ i, id, k: id + ':' + Date.now() }); });
+    if (spots.some((id, i) => id && was[i] !== id)) { haptic(24); setTimeout(() => haptic(12), 220); }
+    if (out.length) { setGone(g => [...g, ...out]); setTimeout(() => setGone(g => g.filter(x => !out.includes(x))), ms('base') + 60); }
+  }, [spots.join()]);
+  const fresh = prev.current;
+  return html`<div class="dspots" style=${`--n:${spots.length}`} aria-label=${`${spots.filter(Boolean).length} of ${spots.length} spots locked in`}>
+    ${spots.map((id, i) => html`<span class=${cx('dspot', id && 'on')} key=${i} aria-label=${id ? `#${i + 1} ${BY_ID[id].last}` : `#${i + 1} open`}>
+      <b>${i + 1}</b>
+      ${id && html`<i class=${cx('dsp', fresh && fresh[i] !== id && 'in')} key=${id} style=${`--tc:${S.teamColor(BY_ID[id].team)}`}><${Thumb} p=${BY_ID[id]} size=${34} /></i>`}
+      ${gone.filter(x => x.i === i).map(x => html`<i class="dsp out" key=${x.k} style=${`--tc:${S.teamColor(BY_ID[x.id].team)}`}><${Thumb} p=${BY_ID[x.id]} size=${34} /></i>`)}
+      ${id ? html`<em key=${'n' + id}>${BY_ID[id].last}</em>` : gone.filter(x => x.i === i).slice(-1).map(x => html`<em class="out" key=${'o' + x.k}>${BY_ID[x.id].last}</em>`)}
+    </span>`)}
+  </div>`;
+}
+
+// Kyle (Dec 22, "mimic what to do on top of the actual first rank screen"): the first duel teaches on the real screen.
+// Same card as the player card hint (chint v2), dropping in from the top; each page plays its demo on the duel itself:
+// the stat bar scrolls, the left face rides up, the spots bounce, then Skip / Set / Toss-up bounce one after another.
+const DUELTIP = 'duel2';
+function DuelHint({ arena, pill, setDrag, onDone }) {
+  const [step, setStep] = useState(0), [on, setOn] = useState(false);
+  const fRef = useRef(null);
+  useEffect(() => { markTip(DUELTIP); const t = setTimeout(() => setOn(true), 350); return () => clearTimeout(t); }, []);
+  const done = () => { setOn(false); setTimeout(onDone, ms('slow') + 60); };
+  useEffect(() => {
+    const ar = arena.current, root = ar && ar.parentElement, f = fRef.current;
+    if (!ar || !root || !f) return;
+    let rr = root.getBoundingClientRect();
+    const finger = (x, y, sc) => { f.style.transform = `translate(${x - rr.left - 20}px,${y - rr.top - 20}px) scale(${sc})`; };
+    const ramp = (p, a, b) => p <= a ? 0 : p >= b ? 1 : sstep((p - a) / (b - a));
+    let raf, t0 = performance.now(), lastDy = 0;
+    const hl = step === 2 ? root.querySelector('.dspots') : step === 3 ? root.querySelector('.dock') : null;
+    if (hl) hl.classList.add('hl');
+    const tick = now => {
+      const T = 3200, p = ((now - t0) % T) / T;
+      rr = root.getBoundingClientRect();   // the duel may still be growing out of the hero
+      if (step === 0 && pill.current) {
+        const el = pill.current, r = el.getBoundingClientRect(), max = Math.min(2 * RH, el.scrollHeight - el.clientHeight);
+        const y = max * (ramp(p, .12, .42) - ramp(p, .6, .9));
+        el.scrollTop = y;
+        const card = root.querySelector('.dhint'), top = Math.max(r.top, card ? card.getBoundingClientRect().bottom + 8 : r.top), bot = Math.min(r.bottom, ar.getBoundingClientRect().bottom - 40);
+        finger(r.left + r.width / 2, (top + bot) / 2 + 50 - y * .6, p < .06 || (p > .46 && p < .56) || p > .94 ? 0 : 1);
+      } else if (step === 1) {
+        const r = ar.getBoundingClientRect(), dy = Math.round(-Math.min(130, r.height * .18) * (ramp(p, .12, .45) - ramp(p, .58, .88)));
+        if (dy !== lastDy) { lastDy = dy; setDrag({ side: dy ? 'left' : null, dy }); }
+        finger(r.left + r.width / 4, r.bottom - r.height * .16 + dy, p < .06 || p > .92 ? 0 : 1);
+      } else finger(rr.left + rr.width / 2, rr.bottom, 0);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); if (hl) hl.classList.remove('hl');
+      if (step === 0 && pill.current) pill.current.scrollTo({ top: 0, behavior: 'smooth' });
+      if (step === 1) setDrag({ side: null, dy: 0 }); };
+  }, [step]);
+  const pages = [
+    ['Scroll the middle bar', 'Drag the bar up or down to see more stats. Both players\' stats move with it.'],
+    ['Swipe up the player you\'d rather have', 'They stay, the other one sinks and the next player drops in. Swipe a player down to drop them.'],
+    ['Spots fill as ranks lock in', 'Each numbered spot fills with a photo once that rank can\'t change. Undo empties it again.'],
+    ['The buttons below', null, html`<ul class="chd chd3">
+      <li><b>Skip</b>Not sure yet? Save this player for a later set</li><li><b>Set</b>How much of this set is ranked. Tap it for the details</li>
+      <li><b>Toss-up</b>Too close to call. Keeps your current order</li></ul>`],
+  ];
+  const last = step === pages.length - 1;
+  return html`<i class=${cx('dhf', on && step < 2 && 'on')} ref=${fRef} aria-hidden="true"></i>
+    <div class=${cx('chint', 'v2', 'dhint', on && 'in')} role="note">
+    <div class="chview"><div class="chtrack" style=${`transform:translateX(${-step * 100}%)`}>
+      ${pages.map(([t, d, demo], i) => html`<section class=${cx('chpage', i === step && 'on')} aria-hidden=${i !== step}><b>${t}</b>${d && html`<span>${d}</span>`}${demo}</section>`)}
+    </div></div>
+    <div class="chfoot"><span class="chdots">${pages.map((_, i) => html`<i class=${cx(i === step && 'on')}></i>`)}</span>
+      ${step > 0 && html`<button class="chback" onClick=${() => setStep(step - 1)}>Back</button>`}
+      <button onClick=${last ? done : () => setStep(step + 1)}>${last ? 'Got it' : 'Next'}</button></div>
+  </div>`;
+}
+
 function Duel({ s, set, ui, group, ids, from }) {
   const g = SPORTS.baseball.groups[group];
   const [sess, setSess] = useState(() => E.createSession(ids));
@@ -3046,7 +3761,7 @@ function Duel({ s, set, ui, group, ids, from }) {
   // Warm every cutout in this session up front, so the next player never pops in late.
   useEffect(() => { ids.forEach(id => { const p = BY_ID[id]; if (p && p.img && !PHOTOS[id]) { const im = new Image(); im.decoding = 'async'; im.src = IMG(id); } }); }, []);
   const [toast, setToast] = useState(null);
-  const [tip, setTip] = useState(!s.seenTip);
+  const [tip, setTip] = useState(() => !tipSeen(DUELTIP));   // Kyle (Dec 22): new walkthrough; everyone sees it once, and again after replaying onboarding
   const [manage, setManage] = useState(false);
   const busy = useRef(false);
   const pill = useRef(null);
@@ -3136,9 +3851,8 @@ function Duel({ s, set, ui, group, ids, from }) {
     setGhosts(gh); setEnter(en); setDrag({ side: null, dy: 0 });
     setHist(h => [...h, { sess, candSide }]);
     setSess(next); setCandSide(nCandSide);
-    const placedMsg = placedNow.length ? placedNow.map(x => `${BY_ID[x.id].last} #${next.sorted.indexOf(x.id) + 1}`).join(' · ') : null;
+    const placedMsg = null;   // Kyle (Dec 22): the spots row (DSpots) shows locked positions now
     setToast(toss && !placedMsg ? { placed: `Toss-up · ${BY_ID[winner].last} stays ahead`, k: Date.now() } : { up: BY_ID[winner].last, down: BY_ID[loser].last, upSide: side, placed: placedMsg, k: Date.now() });
-    if (tip) { setTip(false); set(S.update(s, x => { x.seenTip = true; })); }
     setTimeout(() => { setGhosts([]); setEnter({}); busy.current = false; }, ms('slow') + 30);
   }
 
@@ -3164,7 +3878,7 @@ function Duel({ s, set, ui, group, ids, from }) {
   };
   const pdown = (side, e) => {
     if (busy.current) return;
-    if (!onFace(e)) { gs.current = { stats: true, y: e.clientY, top: pill.current.scrollTop, id: e.pointerId, on: false }; return; }
+    if (!onFace(e)) { gs.current = { stats: true, y: e.clientY, top: pill.current.scrollTop, id: e.pointerId, on: false, name: e.target.closest('.pname') ? cur[side] : null }; return; }
     gs.current = { side, y: e.clientY, x: e.clientX, id: e.pointerId, on: false };
     setHold(null); clearTimeout(holdT.current);
     const st = gs.current;
@@ -3186,7 +3900,11 @@ function Duel({ s, set, ui, group, ids, from }) {
   };
   const pup = e => {
     const st = gs.current; gs.current = {}; clearTimeout(holdT.current);
-    if (st.stats) { snapPill(); return; }
+    // Kyle (Dec 22): tap a player's name to open their full player card over the duel; closing it comes back here
+    if (st.stats) { if (!st.on && st.name) {   // the tap's own click must not land on the card that just opened (it would close it)
+        const eat = ev => { ev.stopPropagation(); ev.preventDefault(); removeEventListener('click', eat, true); };
+        addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 600);
+        ui.push({ type: 'player', id: st.name, seq: before }); } snapPill(); return; }   // Kyle (Dec 22): full card view with peeks (this set, board order)
     if (!st.side || st.held) return;
     const dy = e.clientY - st.y;
     if (st.on && dy < -70) decide(st.side);
@@ -3208,6 +3926,7 @@ function Duel({ s, set, ui, group, ids, from }) {
     const a = parseFloat(BY_ID[cur[side]].s[key]), b = parseFloat(BY_ID[cur[side === 'left' ? 'right' : 'left']].s[key]);
     if (a === b) return '';
     const better = (key === 'age' || g.lowerBetter.includes(key)) ? a < b : a > b;   // younger wins Age, as in Figma
+    if (better && isRate(group, key) && !rateOk(BY_ID[cur[side]], BY_ID[cur[side === 'left' ? 'right' : 'left']])) return '';   // Kyle (Dec 22): small samples don't win rate stats
     return better ? 'lead' : '';
   };
 
@@ -3259,9 +3978,8 @@ function Duel({ s, set, ui, group, ids, from }) {
         ? html`<div class="dtoast" key=${toast.k}><span><${Icon} n="crown" s=${16} /> ${toast.placed}</span></div>`
         : html`<div class="dtoast two" key=${toast.k}>${(toast.upSide === 'left' ? [['u', toast.up], ['d', toast.down]] : [['d', toast.down], ['u', toast.up]]).map(([k, name]) =>
             html`<span class=${k}><i class="tri" aria-hidden="true"></i>${name}</span>`)}</div>`)}
-      ${tip && html`<div class="tip" onClick=${() => { setTip(false); set(S.update(s, x => { x.seenTip = true; })); }}>
-        <div class="hand"></div><p><b>Swipe a player up</b> to rank them higher.<br />Swipe down to drop them.</p><small>Tap to start</small></div>`}
     </div>
+    <${DSpots} sess=${sess} />
     <div class="dock dset">
       <button class="dact" onClick=${skipOne} aria-label="Skip this player for now">Skip</button>
       <button class="dring" onClick=${() => setManage(true)} aria-label=${`Set progress: ${progress} of ${sess.total} placed. Open details`}>
@@ -3269,6 +3987,7 @@ function Duel({ s, set, ui, group, ids, from }) {
         <span><b>Set</b><small>${progress}/${sess.total}</small></span></button>
       <button class="dact" onClick=${tossUp} aria-label="Too close to call: keep your current order">Toss-up</button>
     </div>
+    ${tip && html`<${DuelHint} arena=${arena} pill=${pill} setDrag=${setDrag} onDone=${() => setTip(false)} />`}
     ${manage && html`<${Sheet} full title="Compare details" onClose=${() => setManage(false)}>${close => html`
       <div class="shead light"><span></span><b>${from || S.boardLabel(group)} · ${sess.asked} calls</b><button class="tbtn" onClick=${close}>Done</button></div>
       <div class="scroll pick">
@@ -3285,10 +4004,17 @@ function Duel({ s, set, ui, group, ids, from }) {
 }
 
 function Results({ s, set, ui, group, sess, before, from, onAgain, onUndo }) {
+  // Kyle (Dec 22): the result arrives as a final list in the app's own rows (Night look on the dark screen): rank, name,
+  // team and position, the Compare columns. Hold and drag to adjust it right here; the ▲/▼ marks follow against the order
+  // before the duel. Whatever order is on screen is what Save and Share use. Rows rise into place, last rank first.
   const [saved, setSaved] = useState(false);
-  const order = sess.sorted;
+  const [order, setOrder] = useState(() => sess.sorted.slice());
+  const tblRef = useRef(null);
+  const adpR = useAdp(s), c = { ...cmpCols(s, group, adpR, order) };
+  c.leaders = s.highlight !== false ? leadersOf(order, c) : null;   // gold leaders within this set, like a list
   const left = useMemo(() => S.listById(s, 'compare').players.filter(id => BY_ID[id].group === group && !order.includes(id)).length, [saved]);
   const boards = ['Overall', S.boardLabel(group), ...new Set(order.flatMap(id => BY_ID[id].pos))];
+  const prior = before.filter(x => order.includes(x));   // skipped players don't count
   const save = () => {
     let ns = S.writeBoardOrder(s, 'overall', order);
     // Kyle (Dec 20): a finished set clears out of Compare (skipped players stay for a later set), and is remembered
@@ -3297,22 +4023,19 @@ function Results({ s, set, ui, group, sess, before, from, onAgain, onUndo }) {
     ns = S.update(ns, x => { x.rankedCount = (x.rankedCount || 0) + 1; x.settled = [...order, ...(x.settled || []).filter(id => !order.includes(id))].slice(0, 300); });
     set(ns); setSaved(true); ui.toast('Rankings updated', 'green');
   };
-  return html`<div class="results">
-    <div class="rtop">
-      ${onUndo && !saved && html`<button class="dbtn" aria-label="Undo last call" onClick=${onUndo}><${Icon} n="undo" s=${18} /></button>`}
-      <button class="dbtn xclose" aria-label="Close" onClick=${ui.pop}><${Icon} n="close" s=${30} /></button>
-    </div>
-    <div class="crown"><${Icon} n="crown" s=${44} w=${1.8} /></div>
-    <h2>${saved ? 'Set cleared.' : 'Set done.'}</h2>
-    <p>${sess.asked} head-to-head calls${sess.inferred ? `. ${sess.inferred} more settled themselves` : ''}${(sess.skipped || []).length ? `. ${sess.skipped.length} skipped for a later set` : ''}.</p>
-    <div class="scroll rlist">
-      ${order.map((id, i) => {
-        const was = before.filter(x => order.includes(x)).indexOf(id), mv = was - i;   // skipped players don't count
-        return html`<div class="rrow" role="button" style=${`--tc:${S.teamColor(BY_ID[id].team)}`} onClick=${() => ui.push({ type: 'player', id, seq: order })}><span class="rk">${i + 1}</span><${Thumb} p=${BY_ID[id]} size=${38} />
-          <span class="who"><b>${nm(BY_ID[id])}</b><small>${BY_ID[id].team} · ${posLabel(BY_ID[id])}</small></span>
-          <span class=${cx('mv', mv > 0 && 'up', mv < 0 && 'down')}>${mv > 0 ? `▲ ${mv}` : mv < 0 ? `▼ ${-mv}` : '–'}</span></div>`;
-      })}
-      <div class="updates"><b>The following rankings will be updated</b>${boards.map(b => html`<span><${Icon} n="check" s=${14} w=${3} />${b}</span>`)}</div>
+  const move = (from, to) => setOrder(o => { const n = o.slice(); const [m] = n.splice(from, 1); n.splice(to, 0, m); return n; });
+  const lift = e => { if (saved || e.target.closest('.ractions, button:not(.tapfor)')) return; holdLift(e, tblRef.current, (from, to) => { const pid = order[from]; move(from, to); return pid; }); };
+  const rankCell = (id, k) => { const mv = prior.indexOf(id) - k;
+    return html`<span class="rrk">${k + 1}<i class=${cx('mv', mv > 0 && 'up', mv < 0 && 'down')}>${mv > 0 ? `▲${mv}` : mv < 0 ? `▼${-mv}` : '–'}</i></span>`; };
+  return html`<div class="results rfinal">
+    <${Header} right=${html`${onUndo && !saved && html`<button class="dbtn rfu" aria-label="Undo last call" onClick=${onUndo}><${Icon} n="undo" s=${18} /></button>`}<${LeadBtn} s=${s} set=${set} /><button class="dbtn xclose rfx" aria-label="Close" onClick=${ui.pop}><${Icon} n="close" s=${30} /></button>`}
+      sub=${html`<div class="lhead"><span class="rcrown"><${Icon} n="crown" s=${32} w=${1.8} /></span><b>${saved ? 'Set cleared' : 'Set done'}</b><span class="cnt">${order.length}</span></div>`} />
+    <div class="scroll body rtable rflist" ref=${tblRef}>
+      <${ColHead} s=${s} c=${c} onCols=${() => ui.sheet({ type: 'cols', group })} />
+      ${order.map((id, k) => html`<${PlayerRow} key=${id} n=${k} s=${s} id=${id} rank=${rankCell(id, k)} c=${c} style=${`--i:${order.length - 1 - k}`}
+        rowRef=${el => { if (el) { el.dataset.k = k; el.dataset.key = id; el.onpointerdown = lift; } }}
+        onOpen=${x => ui.push({ type: 'player', id: x, seq: order })} actions=${rowActions(s, set, ui)} />`)}
+      <div class="updates"><b>${saved ? 'Updated' : 'Saving updates'}</b>${boards.map(b => html`<span><${Icon} n="check" s=${14} w=${3} />${b}</span>`)}</div>
     </div>
     <div class="ractions2">
       ${saved ? (left >= 2 ? html`<button class="primary wide" onClick=${ui.pop}>Next set · ${Math.min(left, SET_MAX)} ${group}</button>`
@@ -3385,9 +4108,45 @@ function App({ boot }) {
   const set = ns => { setS(ns); S.save(ns); };
   useEffect(() => { window.claude?.hot?.snapshot?.(() => ({ state: sRef.current })); }, []);
   useEffect(() => {
-    const h = () => { const t = location.hash.slice(1); if (TABS.some(x => x[0] === t)) { setTab(t); setStack([]); } };
+    const h = () => { const t = location.hash.slice(1); if (TABS.some(x => x[0] === t)) { goTab(t); setStack([]); } };
     addEventListener('hashchange', h); return () => removeEventListener('hashchange', h);
   }, []);
+  // Kyle (Dec 22): switching bottom tabs slides. The new screen comes in from the side its tab sits on and the old one
+  // leaves the other way (no fades); the tab bar stays put. Each tab remembers how far it was scrolled.
+  const [leave, setLeave] = useState(null);   // { k: old tab, d: 1 = moving right (new comes from the right) | -1, n }
+  const tabRef = useRef(tab); tabRef.current = tab;
+  const tabScroll = useRef({}), lastBoard = useRef(null), stageRef = useRef(null);
+  const goTab = t => {
+    const old = tabRef.current; if (t === old) return;
+    const el = stageRef.current && stageRef.current.querySelector(':scope>.screen:not(.tabout) .scroll.body');
+    if (el) tabScroll.current[old] = el.scrollTop;
+    const ix = k => TABS.findIndex(x => x[0] === k), D = ms('base');
+    if (!reduceMotion() && D > 30) { const n = Date.now(); setLeave({ k: old, d: ix(t) > ix(old) ? 1 : -1, n }); setTimeout(() => setLeave(x => x && x.n === n ? null : x), D + 40); }
+    else setLeave(null);
+    setTab(t);
+  };
+  useLayoutEffect(() => {
+    const st = stageRef.current; if (!st) return;
+    const scr = [...st.querySelectorAll(':scope>.screen')];
+    scr.forEach(x => x.classList.remove('tabin', 'tabout', 'tdl', 'tdr'));
+    if (leave && scr.length > 1) { const dc = leave.d > 0 ? 'tdr' : 'tdl', [o, n] = leave.d > 0 ? [scr[0], scr[1]] : [scr[1], scr[0]]; o.classList.add('tabout', dc); n.classList.add('tabin', dc);
+      // Kyle (Dec 22): the round + twists down out of the old screen as the slide starts, and twists up in from the
+      // bottom once the new screen has landed (like the Positions pull baseball). Web Animations, so re-renders can't cut it.
+      const D = ms('base'), drop = 'translateY(calc(100% + 40px)) rotate(-200deg)';
+      o.querySelectorAll('.fab').forEach(f => f.animate([{ transform: 'none' }, { transform: drop }], { duration: ms('fast') + 60, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' }));
+      n.querySelectorAll('.fab').forEach(f => { f.getAnimations().forEach(x => x.cancel());
+        // Kyle (Dec 22, later): tossed like a ball: it flies up past its spot, hangs, falls back and settles with a small bounce
+        const a = f.animate([{ transform: drop, easing: 'cubic-bezier(.2,.7,.4,1)' },
+          { transform: 'translateY(-34px) rotate(-35deg)', offset: .48, easing: 'cubic-bezier(.5,0,.8,.5)' },
+          { transform: 'translateY(0) rotate(0deg)', offset: .8, easing: 'cubic-bezier(.2,.6,.4,1)' },
+          { transform: 'translateY(-5px) rotate(0deg)', offset: .9, easing: 'cubic-bezier(.5,0,.8,.5)' }, { transform: 'none' }],
+          { duration: ms('slow') + 120, delay: D - 40, fill: 'backwards' }); a.id = 'twist'; });
+    }
+  }, [tab, leave && leave.n]);
+  useLayoutEffect(() => {
+    const st = stageRef.current, y = tabScroll.current[tab]; if (!st || !y) return;
+    const b = st.querySelector(':scope>.screen.tabin .scroll.body') || (st.querySelectorAll(':scope>.screen').length === 1 && st.querySelector(':scope>.screen .scroll.body')); if (b) b.scrollTop = y;
+  }, [tab]);
   const tt = useRef(), tt2 = useRef();
   const ui = {
     push: v => setStack(st => [...st, v]),
@@ -3397,12 +4156,21 @@ function App({ boot }) {
     },
     sheet: v => setSheet(v),
     confirm: v => setConfirm(v),
-    tab: t => { setTab(t); setStack([]); try { history.replaceState(null, '', '#' + t); } catch (e) { } },
+    tab: t => { goTab(t); setStack([]); try { history.replaceState(null, '', '#' + t); } catch (e) { } },
     toast: (text, tone = '') => { clearTimeout(tt.current); clearTimeout(tt2.current); setToast({ text, tone, k: Date.now() }); tt.current = setTimeout(() => { setToast(x => x && { ...x, out: true }); tt2.current = setTimeout(() => setToast(null), ms('base')); }, 2200); },
     onboard: () => setTour({ kind: 'onb', k: Date.now() }),
     tip: id => { markTip(id); setTour({ kind: 'tip', id, k: Date.now() }); },
+    tipOnce: id => { if (tipDue(id)) { markTip(id); setTour({ kind: 'tip', id, k: Date.now() }); } },   // action tips: call from the action, shows only the first time
     account: mode => setAcct({ mode, k: Date.now() }),
     closeAcct: () => { setAcct(x => x && { ...x, leaving: true }); setTimeout(() => setAcct(x => x && x.leaving ? null : x), ms('slow') + 80); },
+    // Kyle (Dec 22): when onboarding slides away, the Rankings tip is already sitting under it (no Rankings flash, no
+    // second slide up). Its demo starts once onboarding has cleared; closing it slides it down to Rankings.
+    onbToTip: () => {
+      if (!tipDue('rankings')) return ui.closeTour();
+      markTip('rankings');
+      setTour(x => x && { ...x, leaving: true, under: 'rankings' });
+      setTimeout(() => setTour(x => x && x.under ? { kind: 'tip', id: x.under, k: 'under', instant: true } : x), ms('slow') + 80);
+    },
     closeTour: () => { setTour(x => x && { ...x, leaving: true }); setTimeout(() => setTour(x => x && x.leaving ? null : x), ms('slow') + 80); },
     startDuel: (group, ids, from) => setStack(st => [...st, { type: 'duel', group, ids, from, k: Date.now() }]),
     goCompare: (group, ids, from) => {
@@ -3413,7 +4181,7 @@ function App({ boot }) {
 
   // After an onboarding run, each feature's wizard shows the first time its tab opens (Figma 4.0 / 5.0 / 6.0 / 7.0 wizards).
   useEffect(() => {
-    if (tour || acct || stack.length || !tipsAuto() || tipSeen(tab) || !TIPS.some(t => t[0] === tab)) return;
+    if (tour || acct || stack.length || !tipsAuto() || tipSeen(tab) || tab === 'compare' || !TIPS.some(t => t[0] === tab)) return;   // Kyle (Dec 22): Compare teaches inside the first duel (DuelHint) instead
     const t = setTimeout(() => ui.tip(tab), 450); return () => clearTimeout(t);
   }, [tab, tour, acct, stack.length]);
 
@@ -3422,15 +4190,17 @@ function App({ boot }) {
   const base = { rankings: Rankings, lists: Lists, compare: CompareHome, find: Find, profile: Profile }[tab];
   // A card, sheet or toast opening over Rankings doesn't change it, so the 300-row board is reused instead of rebuilt.
   // If Rankings starts reading something outside s, add it to this list.
-  const board0 = useMemo(() => tab === 'rankings' ? html`<${Rankings} ...${props} />` : null, [tab, s, tour, acct, PHOTO_REV, FONT_REV]);
+  const board0 = useMemo(() => tab === 'rankings' ? html`<${Rankings} key="rankings" ...${props} />` : null, [tab, s, tour, acct, PHOTO_REV, FONT_REV]);
+  if (board0) lastBoard.current = board0;
+  const TABC = { rankings: Rankings, lists: Lists, compare: CompareHome, find: Find, profile: Profile };
+  const leaving = leave && leave.k !== tab && (leave.k === 'rankings' ? lastBoard.current : html`<${TABC[leave.k]} key=${leave.k} ...${props} />`);
   const fullscreen = top && top.type === 'duel';
   const cardup = stack.length > 0 && stack[stack.length - 1].type === 'player';   // Kyle: no tab bar on a player card; the card slides over it
 
   const inlist = stack.some(x => x.type === 'list');   // Kyle (Dec 20): no tab bar inside a list; it slides away
-  const adsUp = !!s.ads && !fullscreen && !cardup && !inlist && !(tour && !tour.leaving) && !(acct && !acct.leaving);   // sample ad banner rides above the tab bar
-  return html`<div class=${cx('app', tour && !tour.leaving && 'touring', night && 'night', board && 'board', cardup && 'cardup', top && top.type === 'player' && 'cardin', inlist && 'inlist', adsUp && 'adsup')}>
-    <div class="stage">
-      ${board0 || html`<${base} ...${props} />`}
+  return html`<div class=${cx('app', s.cardStyle === 'white' && 'cardwhite', tour && (!tour.leaving || tour.under) && 'touring', night && 'night', board && 'board', cardup && 'cardup', top && top.type === 'player' && 'cardin', inlist && 'inlist')}>
+    <div class="stage" ref=${stageRef}>
+      ${TABS.map(([k]) => k === tab ? (board0 || html`<${base} key=${tab} ...${props} />`) : leaving && k === leave.k ? leaving : null)}
       ${stack.map((v, i) => html`<div class=${cx('pushed', v.type === 'duel' && 'up', v.type === 'player' && 'card', v.from && v.from.hero && 'morph', v.leaving && 'leaving')} key=${v.type + (v.id || v.k || i)} style=${`z-index:${10 + i}`}
         ref=${v.type === 'duel' ? el => morphRef(el, v) : v.type !== 'player' ? el => edgeBack(el, ui) : null}
         onClick=${v.type === 'player' ? e => { if (e.target === e.currentTarget && !v.leaving) ui.pop(); } : null}>
@@ -3443,11 +4213,11 @@ function App({ boot }) {
         ${v.type === 'previews' && html`<${Previews} ...${props} />`}
       </div>`)}
     </div>
-    <${AdBanner} show=${adsUp} ui=${ui} />
     ${!fullscreen && html`<nav class="tabbar" aria-label="Main">${TABS.map(([k, l, i]) => html`
       <a href=${'#' + k} class=${cx(tab === k && !live.length && 'on')} aria-current=${tab === k ? 'page' : null} onClick=${e => { e.preventDefault(); setTabTap(x => ({ ...x, [k]: (x[k] || 0) + 1 })); ui.tab(k); }}><${TabIcon} k=${k} i=${i} n=${tabTap[k] || 0} /><span>${l}</span></a>`)}</nav>`}
-    ${tour && tour.kind === 'onb' && html`<${Onboarding} key=${tour.k} s=${s} welcome=${tour.welcome} leaving=${tour.leaving} onDone=${how => { armTips(); ui.tab('rankings'); if (how === 'skip' || tour.welcome) return ui.closeTour(); ui.account(how === 'login' ? 'login' : 'create'); setTimeout(() => setTour(x => x && x.kind === 'onb' ? null : x), ms('slow') + 80); }} />`}
-    ${tour && tour.kind === 'tip' && html`<${Wizard} key=${tour.k} id=${tour.id} s=${s} set=${set} toast=${ui.toast} leaving=${tour.leaving} onClose=${ui.closeTour} />`}
+    ${tour && (tour.kind === 'tip' || tour.under) && html`<${Wizard} key=${tour.kind === 'tip' ? tour.k : 'under'} id=${tour.id || tour.under} s=${s} set=${set} toast=${ui.toast} leaving=${tour.kind === 'tip' && tour.leaving} instant=${tour.instant || !!tour.under} held=${tour.kind === 'onb'} onClose=${ui.closeTour} />`}
+    ${tour && tour.kind === 'onb' && html`<${Onboarding} key=${tour.k} s=${s} welcome=${tour.welcome} leaving=${tour.leaving} onDone=${how => { armTips(); ui.tab('rankings'); if (how === 'skip' || tour.welcome) return ui.onbToTip(); ui.account(how === 'login' ? 'login' : 'create'); setTimeout(() => setTour(x => x && x.kind === 'onb' ? null : x), ms('slow') + 80); }} />`}
+
     ${acct && html`<${AccountFlow} key=${acct.k} mode=${acct.mode} s=${s} set=${set} toast=${ui.toast} leaving=${acct.leaving} onClose=${ui.closeAcct} />`}
     <div class=${cx('sbar', (fullscreen || night || (tour && !tour.leaving) || (acct && !acct.leaving)) && 'light')} aria-hidden="true">
       <span>9:41</span><i class="island"></i>
@@ -3470,6 +4240,7 @@ function App({ boot }) {
       ${sheet.type === 'newlist' && html`<${NewListSheet} ...${props} then=${sheet.then} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'pick' && html`<${PickSheet} ...${props} listId=${sheet.listId} group=${sheet.group} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'keeper' && html`<${KeeperSheet} ...${props} ids=${sheet.ids} onClose=${() => setSheet(null)} />`}
+      ${sheet.type === 'keepcards' && html`<${KeeperCards} ...${props} team=${sheet.team} ids=${sheet.ids} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'adp' && html`<${AdpSheet} ...${props} id=${sheet.id} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'price' && html`<${PriceSheet} ...${props} Sheet=${Sheet} id=${sheet.id} name=${nm(BY_ID[sheet.id])} fromBoard=${sheet.fromBoard} onClose=${() => setSheet(null)} />`}
       ${sheet.type === 'restore' && html`<${RestoreSheet} ...${props} onClose=${() => setSheet(null)} />`}

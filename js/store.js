@@ -1,4 +1,4 @@
-import { PLAYERS, BY_ID, SEED_ORDER, SEED_TIERS, SYSTEM_LISTS, SPORTS, LEAGUE, TIER_SYSTEMS } from './data.js';
+import { PLAYERS, BY_ID, SEED_ORDER, SEED_TIERS, SYSTEM_LISTS, SPORTS, LEAGUE, TIER_SYSTEMS, OLD_PRED_LISTS } from './data.js';
 
 const KEY = 'frk:v2';
 
@@ -27,6 +27,10 @@ export function load() {
       const known = new Set(s.order.baseball);
       for (const id of SEED_ORDER) if (!known.has(id)) s.order.baseball.push(id);
       s.order.baseball = s.order.baseball.filter(id => BY_ID[id]);
+      // Kyle (Dec 22): AL/NL MVP lists made from the old suggestions were plain lists; make them real predictions
+      // (gold trophy, Predictions section, lock and share). Players stay, nothing gets locked.
+      for (const l of s.lists) { const a = !l.kind && OLD_PRED_LISTS[l.name];
+        if (a) Object.assign(l, { kind: 'prediction', predict: a, predictTitle: l.name }); }
       // Kyle (Dec 21): Day/Night follows the phone's appearance by default; Day or Night in Profile overrides it. Once, move to Auto.
       if (!raw.themeAuto) { s.theme = 'auto'; s.themeAuto = 1; save(s); }
       // Check raw, not s: the fresh base already carries the flag.

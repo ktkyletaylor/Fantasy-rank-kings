@@ -348,3 +348,305 @@
 .tierdemo.t5 .tfb .tnm .n2{animation:tn2 6s steps(12,end) .7s infinite}
 /* Kyle (Dec 21): tips whose cards cascade up from the bottom don't also slide in from the right */
 .wiz .wvis:has(>.wlists),.wiz .wvis:has(>.cdemo),.wiz .wvis:has(>.fdemo2){transform:none;transition:none}
+/* Kyle (Dec 22): the tip screens come and go as ONE page: the whole sheet (background, text, demo, X) slides up
+   from the bottom and drops back down together. Demos that cascade start once the page has landed. */
+.wiz{background-color:rgba(3,16,46,.94);transform:translateY(100%);transition:transform var(--m-slow) var(--e-exit)}
+.wiz.in{background-color:rgba(3,16,46,.94);transform:none;transition-timing-function:var(--e-enter)}
+.wiz .wcopy,.wiz .wvis,.wiz .wd,.wiz.in .wcopy,.wiz.in .wvis,.wiz.in .wd{transform:none;transition:none}
+.wiz .wclose,.wiz.in .wclose{translate:0 0;transition:transform var(--m-base) var(--e-move)}
+.wiz.in .wl{transition-delay:calc(var(--m-slow) + var(--i) * 70ms)}
+.wiz.in .cside,.wiz.in .wcap{transition-delay:var(--m-slow)}
+.wiz.in .cside.stay{transition-delay:calc(var(--m-slow) + 80ms)}
+.wiz.in .cdemo .cor{transition-delay:calc(var(--m-slow) + 140ms)}
+.wiz.in .wcap{transition-delay:calc(var(--m-slow) + 200ms)}
+.wiz.in .fch{transition-delay:calc(var(--m-slow) + var(--i) * 60ms)}
+.wiz.leaving .wl,.wiz.leaving .wcta.on{transform:none;transition:none}
+.wiz.leaving .cside,.wiz.leaving .cdemo .cor,.wiz.leaving .wcap,.wiz.leaving .fch{translate:0 0;transition:none}
+/* Kyle (Dec 22): Find tip arrives with the stat lines already in place and .300+ AVG already picked;
+   only the 20+ SB tap and the matching players animate. */
+.wiz .fch,.wiz.in .fch,.wiz.leaving .fch{translate:0 0;transition:none}
+.fch.c0{animation:none;background:#2172D1;color:#fff}
+.fch.c0 .tap{animation:none}
+/* Kyle (Dec 22): tier tip back to pure pull-apart (Figma 927:198990 + Tier section): the seam opens blue with the
+   suggested name, settles into a white tier header like the real one, a tap retypes the name, then a swipe from
+   the right reveals Remove and springs back. 8s loop. */
+.tierdemo.t5,.tierdemo.t5 .tseam,.tierdemo.t5 .tseam .tfg,.tierdemo.t5 .tnm,.tierdemo.t5 .tnm span,.tierdemo.t5 .caret,.tierdemo.t5 .tfb .tap,.tierdemo.t5 .finger,.tierdemo.t5 .finger::before{animation-duration:8s}
+.tierdemo.t5 .tfb{padding:0;display:block;position:relative;overflow:hidden;background:#D80101}
+.trm{position:absolute;right:0;top:0;bottom:0;width:96px;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:700}
+.tsw{position:absolute;inset:0;display:flex;align-items:center;padding-left:16px;background:#2172D1;animation:tsw 8s var(--e-move) .7s infinite}
+@keyframes tsw{0%,32%{background:#2172D1;transform:none}38%,66%{background:#fff;transform:none}72%,80%{background:#fff;transform:translateX(-96px)}86%,90%{background:#fff;transform:none}96%,100%{background:#2172D1;transform:none}}
+.tierdemo.t5 .tnm{font-style:normal;animation:ttext4 8s var(--e-move) .7s infinite}
+@keyframes ttext4{0%,22%{transform:translateY(48px);color:#fff}29%,32%{transform:none;color:#fff}38%,88%{transform:none;color:#111B30}96%,100%{transform:translateY(48px);color:#fff}}
+.tierdemo.t5 .tnm{box-shadow:inset 0 -2px #2172D1}
+.tierdemo.t5 .tfb .tnm .n1{animation:tn1b 8s steps(12,end) .7s infinite}
+.tierdemo.t5 .tfb .tnm .n2{animation:tn2b 8s steps(12,end) .7s infinite}
+@keyframes tn1b{0%,44%{max-width:200px}51%,100%{max-width:0}}
+@keyframes tn2b{0%,52%{max-width:0}62%,100%{max-width:200px}}
+.tierdemo.t5 .tnm .caret{background:#2172D1;animation:tcaret2 8s step-end .7s infinite}
+@keyframes tcaret2{0%,41%{opacity:0}41%,64%{opacity:1}64%,100%{opacity:0}}
+.tierdemo.t5 .tfb .tap{left:40px;animation:ttap4 8s var(--e-move) .7s infinite}
+@keyframes ttap4{0%,38%{transform:scale(0)}40%{transform:scale(1)}44%,100%{transform:scale(0)}}
+.tsw .tap2{position:absolute;right:30px;top:2px;width:44px;height:44px;border-radius:50%;background:#C9CED6b3;transform:scale(0);animation:tswf 8s var(--e-move) .7s infinite}
+@keyframes tswf{0%,66%{transform:scale(0)}68%{transform:scale(1) translateX(0)}74%{transform:scale(1) translateX(-60px)}78%,100%{transform:scale(0) translateX(-60px)}}
+.tierdemo.t5{animation-name:tband4}
+.tierdemo.t5 .tseam{animation-name:tseam4}
+.tierdemo.t5 .tseam .tfg{animation-name:tflap4}
+@keyframes tseam4{0%,6%{height:0}20%,90%{height:48px}97%,100%{height:0}}
+@keyframes tband4{0%,6%{transform:none}20%,90%{transform:translateY(-24px)}97%,100%{transform:none}}
+@keyframes tflap4{0%,20%{height:50%}26%,90%{height:0}97%,100%{height:50%}}
+.tierdemo.t5 .finger.vt.f1,.tierdemo.t5 .finger.vt.f2{animation-name:tfing4}
+.tierdemo.t5 .finger.vt::before{animation-name:vtrail4}
+@keyframes tfing4{0%,1%{transform:scale(0)}5%,21%{transform:scale(1)}26%,100%{transform:scale(0)}}
+@keyframes vtrail4{0%,6%{transform:scaleY(0)}15%,20%{transform:scaleY(1)}26%,100%{transform:scaleY(0)}}
+.tierdemo.t5 .tfb span.tsw{animation:tsw 8s var(--e-move) .7s infinite}
+.tierdemo.t5 .tfb span.tnm{animation:ttext4 8s var(--e-move) .7s infinite}
+.tierdemo.t5 .tfb{background:none}
+.tierdemo.t5 .tfb span.trm{background:#D80101;font-style:normal}
+.tierdemo.t5 .tnm span{color:inherit;font-style:normal}
+.tierdemo.t5 .tfb span.trm{width:88px}
+@keyframes tsw{0%,32%{background:#2172D1;transform:none}38%,66%{background:#fff;transform:none}72%,80%{background:#fff;transform:translateX(-88px)}86%,90%{background:#fff;transform:none}96%,100%{background:#2172D1;transform:none}}
+/* Dec 22: while a tier name is being typed it sits on the grey Edit bar (no underline), then eases back to white */
+@keyframes tsw{0%,32%{background:#2172D1;transform:none}38%,40%{background:#fff;transform:none}43%,62%{background:#EBEEEF;transform:none}66%{background:#fff;transform:none}72%,80%{background:#fff;transform:translateX(-88px)}86%,90%{background:#fff;transform:none}96%,100%{background:#2172D1;transform:none}}
+.tierdemo.t5 .tfb span.tnm{animation:ttext4 8s var(--e-move) .7s infinite,tuline 8s step-end .7s infinite}
+@keyframes tuline{0%,41%{box-shadow:inset 0 -2px #2172D1}41%,64%{box-shadow:none}64%,100%{box-shadow:inset 0 -2px #2172D1}}
+.tierdemo.t5 .tnm .caret{background:#111B30}
+/* Dec 22 (Kyle): adding a tier has no typing step: the gap opens (grey/blue flaps), settles, and the suggested name
+   rises in from below on a grey tint that fades to the white header. Tapping the name to rename is shown after. */
+@keyframes tsw{0%,22%{background:#2172D1;transform:none}27%,31%{background:#EBEEEF;transform:none}37%,40%{background:#fff;transform:none}43%,62%{background:#EBEEEF;transform:none}66%{background:#fff;transform:none}72%,80%{background:#fff;transform:translateX(-88px)}86%,90%{background:#fff;transform:none}96%,100%{background:#2172D1;transform:none}}
+@keyframes ttext4{0%,25%{transform:translateY(48px);color:#111B30}31%,88%{transform:none;color:#111B30}96%,100%{transform:translateY(48px);color:#111B30}}
+
+/* Dec 22 (Kyle): the Rankings tip waits under onboarding: already in place, demo paused until onboarding clears */
+.wiz.instant.in{transition:none}
+.wiz.instant.leaving{transition:transform var(--m-slow) var(--e-exit)}
+.wiz.held,.wiz.held *{animation-play-state:paused !important}
+/* demo rows: name, then the keeper lock (like the app) */
+.wmain .twho span .nmx,.obrow span .nmx{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.wmain .twho span .tiny,.obrow span .tiny{flex:none}
+/* Dec 22 (Kyle): list tip pluses match the create sheet (pluso 32px, --mid2); picked = blue check */
+.wl .pl{color:var(--mid2,#8F9DA3)}
+.wl.on .pl,.wl .plf{color:#2172D1}
+/* Kyle (Dec 22): Find tip v3. .300+ AVG on with its hitters already listed; a tap on 20+ SB; the non-stealers slide
+   out left, the two who fit both close up and the box shrinks to them. Reverses at the end of the 6s loop. */
+.fd3 .fmatch{position:relative;height:var(--h0);animation:fd3h 6s var(--e-move) infinite}
+.fd3 .fmhead{transform:none;animation:none}
+.fd3 .fmr{position:absolute;left:0;right:0;background:#fff;transform:none}
+.fd3 .fmr.drop{animation:fd3drop 6s var(--e-move) calc(var(--i) * 50ms) infinite}
+.fd3 .fmr.keep{animation:fd3keep 6s var(--e-move) infinite}
+.fd3 .fch.c1{animation:fd3chip 6s var(--e-move) infinite}
+.fd3 .fch.c1 .tap{animation:fd3tap 6s var(--e-move) infinite}
+@keyframes fd3chip{0%,24%{background:#EBEEEF;color:#111B30}28%,86%{background:#2172D1;color:#fff}90%,100%{background:#EBEEEF;color:#111B30}}
+@keyframes fd3tap{0%,20%{transform:scale(0)}24%{transform:scale(1)}30%,100%{transform:scale(0)}}
+@keyframes fd3drop{0%,30%{transform:none}40%,88%{transform:translateX(-110%)}96%,100%{transform:none}}
+@keyframes fd3keep{0%,38%{transform:none}48%,84%{transform:translateY(var(--dy))}92%,100%{transform:none}}
+@keyframes fd3h{0%,38%{height:var(--h0)}48%,84%{height:var(--h1)}92%,100%{height:var(--h0)}}
+/* Dec 22: Quick Add demo follows the new row drawer: Avoid, Target, Add grow in left to right with the pull
+   (from 55%, 14px left, each a bit after the one before), a small overshoot when it opens, shrink back on close. */
+.wdrawer>*{transform:translateX(-14px) scale(.55);animation:wdgrow 3.4s cubic-bezier(.22,1.5,.36,1) .7s infinite}
+.wdrawer>:nth-child(2){animation-name:wdgrow2}
+.wdrawer>:nth-child(3){animation-name:wdgrow3}
+@keyframes wdgrow{0%,16%{transform:translateX(-14px) scale(.55);animation-timing-function:cubic-bezier(.22,1.5,.36,1)}34%,70%{transform:none;animation-timing-function:var(--e-move)}88%,100%{transform:translateX(-14px) scale(.55)}}
+@keyframes wdgrow2{0%,21%{transform:translateX(-14px) scale(.55);animation-timing-function:cubic-bezier(.22,1.5,.36,1)}38%,70%{transform:none;animation-timing-function:var(--e-move)}88%,100%{transform:translateX(-14px) scale(.55)}}
+@keyframes wdgrow3{0%,26%{transform:translateX(-14px) scale(.55);animation-timing-function:cubic-bezier(.22,1.5,.36,1)}42%,70%{transform:none;animation-timing-function:var(--e-move)}88%,100%{transform:translateX(-14px) scale(.55)}}
+.wrow.pull{animation-name:wpull2}
+@keyframes wpull2{0%,12%{transform:none;animation-timing-function:cubic-bezier(.22,1.5,.36,1)}38%,70%{transform:translateX(156px);animation-timing-function:var(--e-move)}92%,100%{transform:none}}
+/* Find tip columns match the real screen: AVG, R, HR with one stat line on; AVG, SB, R once 20+ SB is added.
+   A changing column rolls up to its new stat in step with the tap. */
+.fd3 .swap{position:relative;overflow:hidden;display:inline-grid;height:20px}
+.fd3 .fmr .swap{height:22px}
+.fd3 .swap i{font-style:normal;grid-area:1/1;line-height:inherit;display:block;text-align:center;animation:fd3roll 6s var(--e-move) infinite}
+.fd3 .swap i+i{animation-name:fd3roll2}
+@keyframes fd3roll{0%,26%{transform:none}32%,86%{transform:translateY(-110%)}92%,100%{transform:none}}
+@keyframes fd3roll2{0%,26%{transform:translateY(110%)}32%,86%{transform:none}92%,100%{transform:translateY(110%)}}
+/* Dec 22: Find chips now finish "Find a player who…" (longer words), so two to a row like the real sheet */
+.fchips{grid-template-columns:repeat(2,1fr)}
+/* Kyle (Dec 22, "pick one, not both"): one motion only. The row slides open on the plain ease (no bounce) and the
+   icons just grow with it, left to right, in step with the row. No sideways shift, no second overshoot. */
+.wdrawer>*{transform:scale(.55);animation:wdgrow5 3.4s var(--e-move) .7s infinite}
+.wdrawer>:nth-child(2){animation-name:wdgrow5b}
+.wdrawer>:nth-child(3){animation-name:wdgrow5c}
+@keyframes wdgrow5{0%,14%{transform:scale(.55)}30%,72%{transform:none}90%,100%{transform:scale(.55)}}
+@keyframes wdgrow5b{0%,18%{transform:scale(.55)}34%,72%{transform:none}90%,100%{transform:scale(.55)}}
+@keyframes wdgrow5c{0%,22%{transform:scale(.55)}38%,72%{transform:none}90%,100%{transform:scale(.55)}}
+.wrow.pull{animation-name:wpull}
+/* Kyle (Dec 22): only one of Avoid / Target can be on. Quick Add demo v3, 6s: pull the row open (icons grey, growing
+   in), tap Avoid (turns red, the row's red wash sweeps in), then tap Target (Avoid goes grey, Target green, the green
+   wash sweeps over the red), the row slides home still marked, then the mark wipes away and it loops. */
+.qa2 .wrow.pull{animation:qa2pull 6s var(--e-move) .5s infinite}
+@keyframes qa2pull{0%,6%{transform:none}20%,68%{transform:translateX(156px)}82%,100%{transform:none}}
+.qa2 .finger.trail{animation:qa2pf 6s var(--e-move) .5s infinite}
+.qa2 .finger.trail::before{animation:qa2tr 6s var(--e-move) .5s infinite}
+@keyframes qa2pf{0%{transform:scale(0)}4%,19%{transform:scale(1)}24%,100%{transform:scale(0)}}
+@keyframes qa2tr{0%,6%{transform:scaleX(0)}16%,19%{transform:scaleX(1)}24%,100%{transform:scaleX(0)}}
+.qa2 .wdrawer>svg,.qa2 .wdrawer>span{animation-duration:6s;animation-delay:.5s}
+.qa2 .wdrawer>:nth-child(1){animation-name:qa2g1}.qa2 .wdrawer>:nth-child(2){animation-name:qa2g2}.qa2 .wdrawer>:nth-child(3){animation-name:qa2g3}
+@keyframes qa2g1{0%,7%{transform:scale(.55)}17%,68%{transform:none}80%,100%{transform:scale(.55)}}
+@keyframes qa2g2{0%,9%{transform:scale(.55)}19%,68%{transform:none}80%,100%{transform:scale(.55)}}
+@keyframes qa2g3{0%,11%{transform:scale(.55)}21%,68%{transform:none}80%,100%{transform:scale(.55)}}
+.qa2 .wdrawer svg path{fill:#D7DCDE}
+.qa2 .wdrawer>svg:nth-child(1) path{animation:qa2red 6s var(--e-move) .5s infinite}
+.qa2 .wdrawer>svg:nth-child(2) path{animation:qa2grn 6s var(--e-move) .5s infinite}
+@keyframes qa2red{0%,29%{fill:#D7DCDE}31%,49%{fill:#D80101}52%,100%{fill:#D7DCDE}}
+@keyframes qa2grn{0%,49%{fill:#D7DCDE}52%,80%{fill:#31A906}84%,100%{fill:#D7DCDE}}
+.qa2 .qtap{position:absolute;left:4px;top:5px;width:44px;height:44px;border-radius:50%;background:#C9CED6;opacity:.85;transform:scale(0);animation:qa2tap 6s var(--e-move) .5s infinite;pointer-events:none}
+@keyframes qa2tap{0%,24%{transform:translateX(0) scale(0)}27%{transform:translateX(0) scale(1)}30%{transform:translateX(0) scale(.82)}33%{transform:translateX(0) scale(1)}
+  40%{transform:translateX(52px) scale(1)}47%{transform:translateX(52px) scale(1)}50%{transform:translateX(52px) scale(.82)}53%{transform:translateX(52px) scale(1)}58%,100%{transform:translateX(52px) scale(0)}}
+/* the row's wash: red, then green over it; same look as a marked row in Rankings */
+.qa2 .wrow.pull .wmain{position:relative;background:#fff}
+.qa2 .wrow.pull .wmain>*{position:relative;z-index:1}
+.qa2 .wrow.pull .twho{background:transparent}
+.qa2 .wrow.pull .wmain::before,.qa2 .wrow.pull .wmain::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;clip-path:inset(0 100% 0 0)}
+.qa2 .wrow.pull .wmain::before{background:linear-gradient(135deg,#FF1F4A26 0,transparent 40px),linear-gradient(90deg,#D801012e 0,transparent 170px),#fff;animation:qa2wr 6s var(--e-move) .5s infinite}
+.qa2 .wrow.pull .wmain::after{background:linear-gradient(135deg,#3DFF1A2e 0,transparent 40px),linear-gradient(90deg,#31A90638 0,transparent 170px),#fff;animation:qa2wg 6s var(--e-move) .5s infinite}
+@keyframes qa2wr{0%,30%{clip-path:inset(0 100% 0 0)}38%,58%{clip-path:inset(0 0 0 0)}59%,100%{clip-path:inset(0 100% 0 0)}}
+@keyframes qa2wg{0%,50%{clip-path:inset(0 100% 0 0)}58%,88%{clip-path:inset(0 0 0 0)}96%,100%{clip-path:inset(0 0 0 100%)}}
+.qa2 .wrow.pull .wmain>.trk,.qa2 .wrow.pull .wmain>*{background:transparent}
+/* Dec 22: Quick Add demo v4 matches the new real drawer (light tray, grey icons with 10px labels, Add to in sport
+   blue, 1px edge on the row) and the real Avoid -> Target swap. 9s story: pull, tap Avoid, close (red sweeps in with
+   the row); pull again (Avoid shows red), tap Target, close (green sweeps over the red); hold; the mark wipes away. */
+.qa3 .wdrawer{background:var(--subtle);color:var(--mid);justify-content:space-around}
+.qa3 .wdrawer .qd{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--mid)}
+.qa3 .wdrawer .qd small{font-size:10px;font-weight:600;line-height:12px;color:inherit}
+.qa3 .wdrawer .qd svg path{fill:currentColor}
+.qa3 .wdrawer .qad{color:var(--sport)}
+.qa3 .wslide .wrow.pull .wmain{box-shadow:-1px 0 0 var(--line)}
+.qa3 .wrow.pull{animation:qa3pull 9s var(--e-move) .5s infinite}
+@keyframes qa3pull{0%,3%{transform:none}14%,24%{transform:translateX(156px)}36%,44%{transform:none}55%,65%{transform:translateX(156px)}77%,100%{transform:none}}
+.qa3 .finger.trail{animation:qa3pf 9s var(--e-move) .5s infinite}
+.qa3 .finger.trail::before{animation:qa3tr 9s var(--e-move) .5s infinite}
+@keyframes qa3pf{0%{transform:scale(0)}3%,13%{transform:scale(1)}16%,41%{transform:scale(0)}44%,54%{transform:scale(1)}57%,100%{transform:scale(0)}}
+@keyframes qa3tr{0%,4%{transform:scaleX(0)}11%,13%{transform:scaleX(1)}16%,45%{transform:scaleX(0)}52%,54%{transform:scaleX(1)}57%,100%{transform:scaleX(0)}}
+.qa3 .wdrawer>.qd{transform:scale(.55);animation:qa3g1 9s var(--e-move) .5s infinite}
+.qa3 .wdrawer>.qtg{animation-name:qa3g2}.qa3 .wdrawer>.qad{animation-name:qa3g3}
+@keyframes qa3g1{0%,3%{transform:scale(.55)}11%,24%{transform:none}34%,44%{transform:scale(.55)}52%,65%{transform:none}75%,100%{transform:scale(.55)}}
+@keyframes qa3g2{0%,4%{transform:scale(.55)}12.5%,24%{transform:none}34%,45%{transform:scale(.55)}53.5%,65%{transform:none}75%,100%{transform:scale(.55)}}
+@keyframes qa3g3{0%,5%{transform:scale(.55)}14%,24%{transform:none}34%,46%{transform:scale(.55)}55%,65%{transform:none}75%,100%{transform:scale(.55)}}
+.qa3 .wdrawer>.qav{animation:qa3g1 9s var(--e-move) .5s infinite,qa3red 9s var(--e-move) .5s infinite}
+.qa3 .wdrawer>.qtg{animation:qa3g2 9s var(--e-move) .5s infinite,qa3grn 9s var(--e-move) .5s infinite}
+@keyframes qa3red{0%,19%{color:var(--mid)}20.5%,60%{color:var(--red,#D80101)}61.5%,100%{color:var(--mid)}}
+@keyframes qa3grn{0%,60%{color:var(--mid)}61.5%,98%{color:var(--green,#31A906)}99%,100%{color:var(--mid)}}
+.qa3 .wdrawer svg path,.qa3 .wdrawer>svg:nth-child(1) path,.qa3 .wdrawer>svg:nth-child(2) path{animation:none}
+.qa3 .qtap{animation:qa3tap 9s var(--e-move) .5s infinite}
+@keyframes qa3tap{0%,15%{transform:translateX(0) scale(0)}17%{transform:translateX(0) scale(1)}19%{transform:translateX(0) scale(.82)}21%{transform:translateX(0) scale(1)}23%,56%{transform:translateX(0) scale(0)}
+  57%{transform:translateX(52px) scale(0)}58%{transform:translateX(52px) scale(1)}60%{transform:translateX(52px) scale(.82)}62%{transform:translateX(52px) scale(1)}64%,100%{transform:translateX(52px) scale(0)}}
+.qa3 .wrow.pull .wmain::before{animation:qa3wr 9s var(--e-move) .5s infinite}
+.qa3 .wrow.pull .wmain::after{animation:qa3wg 9s var(--e-move) .5s infinite}
+@keyframes qa3wr{0%,24%{clip-path:inset(0 100% 0 0)}36%,78%{clip-path:inset(0 0 0 0)}79%,100%{clip-path:inset(0 100% 0 0)}}
+@keyframes qa3wg{0%,65%{clip-path:inset(0 100% 0 0)}77%,89%{clip-path:inset(0 0 0 0)}97%,100%{clip-path:inset(0 0 0 100%)}}
+/* Kyle (Dec 22): in the Lists tip a picked suggestion shows only its check, the + goes away under it */
+.wl .pl>.ic,.wl .pl>svg{transition:transform var(--m-fast) var(--e-move)}
+.wlists.demo .d1 .pl>svg{animation:lpickout 4s var(--e-move) .8s infinite}
+.wlists.demo .d3 .pl>svg{animation:lpickout 4s var(--e-move) 1.6s infinite}
+@keyframes lpickout{0%,8%{transform:none}14%,72%{transform:scale(0)}80%,100%{transform:none}}
+/* Kyle (Dec 22): every tip's close X comes in after the page, tossed up from below: it rises a little past its spot,
+   drops back and settles, spinning as it comes, like the Positions sheet's X. */
+.wiz.in .wclose{animation:wxtoss 760ms calc(var(--m-slow) + 120ms) both}
+.wiz.in .wclose>svg{animation:wxspin 760ms calc(var(--m-slow) + 120ms) both}
+@keyframes wxtoss{0%{translate:0 calc(150px + var(--sab));animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+  62%{translate:0 -18px;animation-timing-function:cubic-bezier(.5,0,.7,.4)}86%{translate:0 0;animation-timing-function:ease-out}93%{translate:0 -3px;animation-timing-function:ease-in}100%{translate:0 0}}
+@keyframes wxspin{0%{rotate:-540deg;animation-timing-function:cubic-bezier(.2,.7,.4,1)}62%{rotate:-40deg;animation-timing-function:cubic-bezier(.3,.6,.5,1)}100%{rotate:0deg}}
+/* Kyle (Dec 22): Find tip rows look like the real Find rows (rank, name over team/pos, a divider, plain stat
+   columns, 60px), and the phases are separate so whole rows clearly leave: tap -> the column rolls to SB ->
+   the players who don't fit slide out as whole rows -> the two who do close up and the box shrinks. */
+.fd4 .fmatch{margin-top:14px}
+.fd4 .fmhead{height:36px;padding:0 0 0 60px;background:#F5F6F7;font-size:11px}
+.fd4 .fmhead b{font-size:11px;color:#8F9DA3;text-transform:uppercase;letter-spacing:.04em}
+.fd4 .fmr{height:60px;padding:0;box-shadow:none}
+.fd4 .fmr .frk{width:44px;flex:none;text-align:center;font-size:16px;font-weight:600;color:#111B30;margin-left:8px}
+.fd4 .fmr .twho{align-self:stretch;margin-left:8px;box-shadow:inset 0 -1px #EBEEEF;padding-right:8px}
+.fd4 .fmr .twho span{font-size:16px;font-weight:600;color:#111B30;display:flex;align-items:center;gap:4px}
+.fd4 .fmr .fv{align-self:stretch;display:grid;place-items:center;font-size:15px;font-weight:600;color:#111B30;box-shadow:inset 0 -1px #EBEEEF}
+.fd4 .fmr .fv:first-of-type{box-shadow:inset 1px 0 #EBEEEF,inset 0 -1px #EBEEEF}
+.fd4 .fmr .fv.swap{display:inline-grid;height:auto}
+.fd4 .fmhead span{width:52px}
+.fd4 .fmatch{animation-name:fd4h}
+.fd4 .fmr.drop{animation-name:fd4drop}
+.fd4 .fmr.keep{animation-name:fd4keep}
+.fd4 .swap i{animation-name:fd4roll}.fd4 .swap i+i{animation-name:fd4roll2}
+@keyframes fd4roll{0%,25%{transform:none}31%,90%{transform:translateY(-110%)}96%,100%{transform:none}}
+@keyframes fd4roll2{0%,25%{transform:translateY(110%)}31%,90%{transform:none}96%,100%{transform:translateY(110%)}}
+@keyframes fd4drop{0%,35%{transform:none}45%,84%{transform:translateX(-110%)}93%,100%{transform:none}}
+@keyframes fd4keep{0%,45%{transform:none}55%,78%{transform:translateY(var(--dy))}86%,100%{transform:none}}
+@keyframes fd4h{0%,45%{height:var(--h0)}55%,78%{height:var(--h1)}86%,100%{height:var(--h0)}}
+.fd4 .fch.c1{animation-name:fd4chip}
+@keyframes fd4chip{0%,22%{background:#EBEEEF;color:#111B30}25%,90%{background:#2172D1;color:#fff}95%,100%{background:#EBEEEF;color:#111B30}}
+.fd4 .fmr .fv.swap{align-self:center;height:22px;overflow:hidden;display:grid;box-shadow:none}
+.fd4 .fmr .fv.swap i{grid-area:1/1;line-height:22px}
+.fd4 .fmr{box-shadow:inset 0 -1px #EBEEEF}
+.fd4 .fmr .fv,.fd4 .fmr .twho{box-shadow:none}
+.fd4 .fmr .fv:first-of-type{box-shadow:inset 1px 0 #EBEEEF}
+/* Dec 22 (match the sheets' .xround): tip close X is a cutout, a white disc with the X punched through so the
+   wizard's navy shows through. Same mask as the end of app.css. Delayed overshoot toss unchanged. */
+.wiz .wclose{background:transparent;color:transparent}
+.wiz .wclose>svg{width:56px;height:56px;background:#fff;border-radius:50%;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 48 48'%3E%3Cpath fill-rule='evenodd' d='M16 -8A24 24 0 1 0 16 40A24 24 0 1 0 16 -8ZM17.4141 16L24.4851 23.071C24.8757 23.4616 24.8757 24.0947 24.4851 24.4853C24.0946 24.8758 23.4614 24.8758 23.0709 24.4853L15.9999 17.4142L8.92879 24.4853C8.53826 24.8758 7.9051 24.8758 7.51457 24.4853C7.12405 24.0947 7.12405 23.4616 7.51457 23.071L14.5856 16L7.51457 8.92891C7.12405 8.53838 7.12405 7.90522 7.51457 7.51469C7.9051 7.12417 8.53826 7.12417 8.92879 7.51469L15.9999 14.5858L23.0709 7.51469C23.4614 7.12417 24.0946 7.12417 24.4851 7.51469C24.8757 7.90522 24.8757 8.53838 24.4851 8.92891L17.4141 16Z'/%3E%3C/svg%3E") center/100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-8 -8 48 48'%3E%3Cpath fill-rule='evenodd' d='M16 -8A24 24 0 1 0 16 40A24 24 0 1 0 16 -8ZM17.4141 16L24.4851 23.071C24.8757 23.4616 24.8757 24.0947 24.4851 24.4853C24.0946 24.8758 23.4614 24.8758 23.0709 24.4853L15.9999 17.4142L8.92879 24.4853C8.53826 24.8758 7.9051 24.8758 7.51457 24.4853C7.12405 24.0947 7.12405 23.4616 7.51457 23.071L14.5856 16L7.51457 8.92891C7.12405 8.53838 7.12405 7.90522 7.51457 7.51469C7.9051 7.12417 8.53826 7.12417 8.92879 7.51469L15.9999 14.5858L23.0709 7.51469C23.4614 7.12417 24.0946 7.12417 24.4851 7.51469C24.8757 7.90522 24.8757 8.53838 24.4851 8.92891L17.4141 16Z'/%3E%3C/svg%3E") center/100% no-repeat}
+.wiz .wclose>svg *{fill:transparent;stroke:transparent}
+/* Kyle (Dec 22, later): the real row drawer is back to the original: navy tray (--drawer), 144px, three 48px slots,
+   plain 32px icons in #D7DCDE, no labels, green/red when on. The Quick Add tip matches it. */
+.qa3 .wdrawer{width:144px;background:var(--drawer,#111B30);color:#D7DCDE;justify-content:flex-start;padding:0}
+.qa3 .wdrawer .qd{width:48px;height:48px;display:grid;place-items:center;color:#D7DCDE}
+.qa3 .wdrawer .qad{color:#D7DCDE}
+.qa3 .wslide .wrow.pull .wmain{box-shadow:none}
+.qa3 .wrow.pull{animation-name:qa3pull144}
+@keyframes qa3pull144{0%,3%{transform:none}14%,24%{transform:translateX(144px)}36%,44%{transform:none}55%,65%{transform:translateX(144px)}77%,100%{transform:none}}
+.qa3 .wdrawer>.qav{animation-name:qa3g1,qa3red2}
+.qa3 .wdrawer>.qtg{animation-name:qa3g2,qa3grn2}
+@keyframes qa3red2{0%,19%{color:#D7DCDE}20.5%,60%{color:#D80101}61.5%,100%{color:#D7DCDE}}
+@keyframes qa3grn2{0%,60%{color:#D7DCDE}61.5%,98%{color:#31A906}99%,100%{color:#D7DCDE}}
+
+/* ---------- onboarding, opened up (Kyle, Dec 22: version A of the mockup) ----------
+   Slide 1 is the circle; from slide 2 it grows into a big window onto the real app (pictures in img/onb).
+   --pw = the window's width in px (set by Onboarding). */
+.onb3 .obody{flex:1;min-height:0;display:flex;flex-direction:column;touch-action:pan-y}
+.onb3 .ostage{flex:1;min-height:0;position:relative;display:flex;justify-content:center;align-items:flex-start;padding:4px 20px 0}
+.onb3 .owin{position:relative;width:100%;height:100%;border-radius:22px;overflow:hidden;background:#fff;
+  transition:width var(--m-slow) var(--e-move),height var(--m-slow) var(--e-move),border-radius var(--m-slow) var(--e-move),margin-top var(--m-slow) var(--e-move);
+  -webkit-mask:linear-gradient(#000 calc(100% - 56px),#0000);mask:linear-gradient(#000 calc(100% - 56px),#0000)}
+.onb3.at0 .owin{width:min(280px,72vw);height:min(280px,72vw);border-radius:50%;margin-top:6%;-webkit-mask:none;mask:none;background:#03122F}
+.onb3 .orail3{position:absolute;top:0;bottom:0;left:50%;width:calc(var(--pw) * 1px);margin-left:calc(var(--pw) * -.5px);display:flex;transition:transform var(--m-slow) var(--e-move);will-change:transform}
+.onb3 .orail3.drag,.onb3 .owrail.drag{transition:none}
+.onb3 .opg{flex:none;width:calc(var(--pw) * 1px);height:100%;position:relative;overflow:hidden;background:#fff;--k:calc(var(--pw) / 390)}
+.onb3 .opg>img,.onb3 .oshot{position:absolute;left:0;top:0;width:calc(var(--pw) * 1px);user-select:none;-webkit-user-drag:none}
+.onb3 .oshot>img{width:100%;display:block}
+.onb3 .opg.duel{background:#000613}.onb3 .opg.duel>img{top:auto;bottom:-70px}
+.onb3 .opg.card{background:#3F4A55}.onb3 .opg.card>img{top:-8px}
+.onb3 .oshot{transition:top var(--m-slow) var(--e-move),left var(--m-slow) var(--e-move)}
+.onb3.at0 .oshot{top:-44px;left:58px}
+/* ranking up and down: the real rows 2 and 3 trade places and back; the rank numbers stay put */
+.onb3 .oblank,.onb3 .omv{position:absolute;left:calc(var(--k) * 44px);width:calc(var(--k) * 346px);top:calc(var(--k) * 184px);height:calc(var(--k) * 60px)}
+.onb3 .oblank{height:calc(var(--k) * 120px);background:#fff}
+.onb3 .omv{background:#fff url(../img/onb/rank.webp) no-repeat;background-size:calc(var(--pw) * 1px) auto;background-position:calc(var(--k) * -44px) calc(var(--k) * -184px)}
+.onb3 .omv.r3{top:calc(var(--k) * 244px);background-position:calc(var(--k) * -44px) calc(var(--k) * -244px)}
+.onb3.at0.in .omv.r3{animation:omvup 6s var(--e-move) .9s infinite;z-index:1}
+.onb3.at0.in .omv.r2{animation:omvdn 6s var(--e-move) .9s infinite}
+@keyframes omvup{0%,6%{transform:none;box-shadow:none}13%{transform:scale(1.03);box-shadow:0 10px 24px #0003}27%,31%{transform:translateY(calc(var(--k) * -60px)) scale(1.03);box-shadow:0 10px 24px #0003}38%,52%{transform:translateY(calc(var(--k) * -60px));box-shadow:none}
+  59%{transform:translateY(calc(var(--k) * -60px)) scale(1.03);box-shadow:0 10px 24px #0003}73%,77%{transform:scale(1.03);box-shadow:0 10px 24px #0003}84%,100%{transform:none;box-shadow:none}}
+@keyframes omvdn{0%,13%{transform:none}27%,59%{transform:translateY(calc(var(--k) * 60px))}73%,100%{transform:none}}
+/* photo view: a tap on Filters, the faces wipe in (leader in gold), hold, wipe back to the stats */
+.onb3 .oph{clip-path:inset(0 100% 0 0)}
+.onb3.at1 .oph{animation:opwipe 6.4s var(--e-move) .5s infinite}
+@keyframes opwipe{0%,22%{clip-path:inset(0 100% 0 0)}36%,78%{clip-path:inset(0 0 0 0)}92%,100%{clip-path:inset(0 0 0 100%)}}
+.onb3 .oedge{position:absolute;top:0;bottom:0;left:0;width:3px;background:#FABD1B;transform:translateX(-4px)}
+.onb3.at1 .oedge{animation:opedge 6.4s var(--e-move) .5s infinite}
+@keyframes opedge{0%,22%{transform:translateX(-4px)}36%,78%{transform:translateX(calc(var(--pw) * 1px))}78.01%{transform:translateX(-4px)}92%,100%{transform:translateX(calc(var(--pw) * 1px))}}
+.onb3 .otap{position:absolute;left:calc(var(--k) * 314px - 22px);top:calc(var(--k) * 31px - 22px);width:44px;height:44px;border-radius:50%;background:#D7DCDEcc;box-shadow:0 2px 10px #0004;transform:scale(0);pointer-events:none}
+.onb3.at1 .otap{animation:optap 6.4s var(--e-move) .5s infinite}
+@keyframes optap{0%,8%{transform:scale(0)}12%{transform:scale(1)}15%{transform:scale(.82)}18%{transform:scale(1)}22%,100%{transform:scale(0)}}
+.onb3 .olbl{position:absolute;left:12px;bottom:66px;background:#03102E;color:#fff;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:20px;height:28px;display:flex;align-items:center;padding:0 12px;transform:translateY(120px)}
+.onb3.at1 .olbl{animation:oplbl 6.4s var(--e-move) .5s infinite}
+@keyframes oplbl{0%,30%{transform:translateY(120px)}38%,80%{transform:none}90%,100%{transform:translateY(120px)}}
+/* whose rankings: the planned last step (only ours works yet) */
+.onb3 .opg.align{background:#F5F6F7;padding:22px 16px;color:#111B30;display:flex;flex-direction:column;gap:10px;text-align:left}
+.onb3 .opg.align h4{margin:0 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#8F9DA3}
+.onb3 .osrc{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;padding:10px 12px;box-shadow:0 1px 2px #0001;border:2px solid transparent}
+.onb3 .osrc.on{border-color:#FABD1B}
+.onb3 .osrc b{font-size:16px;display:block}.onb3 .osrc small{font-size:12px;color:#6B767A;font-weight:600}
+.onb3 .osrc.soon b{color:#6B767A}
+.onb3 .ofaces{margin-left:auto;display:flex}
+.onb3 .ofaces img{width:38px;height:38px;border-radius:50%;object-fit:cover;object-position:50% 10%;background:#EBEEEF;border:2px solid #fff;margin-left:-10px}
+/* the words under the window */
+.onb3 .owords{flex:none;overflow:hidden}
+.onb3 .owrail{display:flex;transition:transform var(--m-slow) var(--e-move)}
+.onb3 .ow{flex:none;width:100%;padding:16px 28px 0;text-align:center;box-sizing:border-box}
+.onb3 .ow h2{margin:0 0 6px;font-size:22px;font-weight:700;line-height:28px}
+.onb3 .ow p{margin:0 auto;font-size:15px;line-height:21px;font-weight:500;color:#fffd;max-width:340px;min-height:42px}
+.onb3 .obot{gap:12px;padding-top:14px}
+@media (max-height:700px){.onb3 .ow{padding-top:10px}.onb3 .ow h2{font-size:20px;line-height:26px;margin-bottom:4px}.onb3 .ow p{font-size:14px;line-height:19px}.onb3 .obot{gap:8px;padding-top:10px}}
