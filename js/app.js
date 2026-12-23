@@ -7,7 +7,7 @@ const ROW_PHOTOS = false;
 import { TEAM_NAME, TEAM_COLORS, SPORTS, PLAYERS, BY_ID, TRENDING, LIST_ICONS, LIST_COLORS, LIST_TEMPLATES, templateOpts, SOURCES, LEAGUE, ROUND_STYLES } from './data.js';
 import * as S from './store.js';
 import * as E from './engine.js';
-import { Onboarding, Wizard, TIPS, tipSeen, tipDue, markTip, tipsAuto, armTips } from './tour.js';
+import { Onboarding, Wizard, TIPS, tipSeen, tipDue, markTip, tipsAuto, armTips, applyStart } from './tour.js';
 import { AccountFlow, getAccount, signOut } from './account.js';
 // Kyle (Dec 21): league-mates opening the shared link for the first time get a short welcome. Anyone who already
 // has saved rankings (Kyle) never sees it by surprise. Checked before the app saves anything.
@@ -1642,10 +1642,10 @@ function FSlider({ r, onSet, onDrop }) {
 // Kyle (Dec 21): Find leads with stat lines ("a guy that hits .300 and steals 20+"). Each chip sets one range:
 // 'min' = at least the value, 'max' = at most (ERA, WHIP). Hitting and pitching lines don't mix.
 const STAT_LINES = [
-  ['hitters', 'avg', 'min', 0.3, 'hits .300+'], ['hitters', 'sb', 'min', 20, 'steals 20+'], ['hitters', 'hr', 'min', 30, 'hits 30+ HR'],
-  ['hitters', 'r', 'min', 90, 'scores 90+'], ['hitters', 'rbi', 'min', 90, 'drives in 90+'], ['hitters', 'ops', 'min', 0.85, 'has an .850+ OPS'],
-  ['pitchers', 'era', 'max', 3, 'has a sub-3 ERA'], ['pitchers', 'whip', 'max', 1.1, 'has a sub-1.10 WHIP'], ['pitchers', 'k', 'min', 180, 'fans 180+'],
-  ['pitchers', 'w', 'min', 12, 'wins 12+'], ['pitchers', 'sv', 'min', 20, 'saves 20+'], ['pitchers', 'k9', 'min', 10, 'fans 10+ per 9']
+  ['hitters', 'avg', 'min', 0.3, '.300+ AVG'], ['hitters', 'sb', 'min', 20, '20+ SB'], ['hitters', 'hr', 'min', 30, '30+ HR'],
+  ['hitters', 'r', 'min', 90, '90+ Runs'], ['hitters', 'rbi', 'min', 90, '90+ RBI'], ['hitters', 'ops', 'min', 0.85, '.850+ OPS'],
+  ['pitchers', 'era', 'max', 3, 'ERA under 3.00'], ['pitchers', 'whip', 'max', 1.1, 'WHIP under 1.10'], ['pitchers', 'k', 'min', 180, '180+ K'],
+  ['pitchers', 'w', 'min', 12, '12+ Wins'], ['pitchers', 'sv', 'min', 20, '20+ Saves'], ['pitchers', 'k9', 'min', 10, '10+ K/9']
 ];
 function FilterSheet({ s, set, ui, onClose, find }) {
   const f = s.filters;
@@ -1730,7 +1730,7 @@ function FilterSheet({ s, set, ui, onClose, find }) {
   const lead = s.highlight !== false, photoV = s.rowView === 'photo';
   const editing = editKey && ranges.find(r => r.group + ':' + r.key === editKey);
   const lineBlock = html`<div class="sline">
-        <div class="slhead"><${SlIcon} k=${slOn ? slKnobs(ranges) : SL_HOME} /><h3>Find a player who…</h3></div><p>Tap to stack them: hits .300+ and steals 20+ is two taps. Fine tune any stat below.</p>
+        <div class="slhead"><${SlIcon} k=${slOn ? slKnobs(ranges) : SL_HOME} /><h3>Find a player with…</h3></div>
         <div class="slchips">${STAT_LINES.map(L => html`<button type="button" class=${cx('slchip', L[0] === 'pitchers' && 'pit', lineOn(L) && 'on')} aria-pressed=${lineOn(L)} onClick=${() => togLine(L)}>${L[4]}</button>`)}</div></div>`;
   const rangeRows = html`${ranges.map(r => html`<${FBlock} key=${r.group + r.key} open=${open} onTog=${tog} k=${'r:' + r.group + ':' + r.key} label=${STAT_NAME[r.key] || statLabel(r.group, r.key)} value=${`${S.fmtStat(r.min, r.dec)} to ${S.fmtStat(r.max, r.dec)}`} isSet=${true}>
         <${FSlider} r=${r} onSet=${onSet} onDrop=${onDrop} /><//>`)}
@@ -2011,10 +2011,14 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
     set(S.moveInBoard(s, board, id, d));
     // Kyle (Dec 20): navy toast, white text, a small green ▲ by whoever went up and a red ▼ by whoever went down.
     const tri = up => html`<i class=${cx('mvtri', up ? 'up' : 'dn')} aria-label=${up ? 'up' : 'down'}></i>`;
-    // the toast covers the bottom peek: wait until the cards have landed so the arriving one is seen first
-    clearTimeout(CARDFLIP.tt); const msg = html`Moved ${sn(p)}${tri(d < 0)} ${d < 0 ? 'above' : 'below'} ${sn(other)}${tri(d > 0)}`;
-    CARDFLIP.tt = setTimeout(() => ui.toast(msg), reduceMotion() ? 0 : ms('slow'));
+    // Kyle (Dec 23): no toast over the peeks. The message takes over the Avoid / Target / Add To part of this card's
+    // action row (Up and Down stay put and tappable); each tap updates it, and it slides back down a moment later.
+    clearTimeout(CARDFLIP.tt); clearTimeout(mvT.current);
+    setMv({ k: (mv ? mv.k : 0) + 1, up: d < 0, msg: html`<b>${sn(p)}${tri(d < 0)}</b><span>${d < 0 ? 'above' : 'below'} ${sn(other)}${tri(d > 0)}</span>` });
+    mvT.current = setTimeout(() => { setMv(m => m && { ...m, out: true }); mvT.current = setTimeout(() => setMv(null), ms('base') + 40); }, 2600);
   };
+  const [mv, setMv] = useState(null), mvT = useRef(0);
+  useEffect(() => () => clearTimeout(mvT.current), []);
   // Kyle: the name stays on one line and is never cut off: shrink its type to fit (down to 17px), and only wrap past that.
   const nameRef = useRef(null);
   // Kyle (Dec 20): once the card scrolls past the header, pin rank, name, team and position at the top so you know who it is.
@@ -2053,17 +2057,47 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
     a.g.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${-a.dir * W}px)` }], { duration: D, easing, fill: 'forwards' }).onfinish = () => a.g.remove();
     fresh.forEach(n => n.animate([{ transform: `translateX(${a.dir * W}px)` }, { transform: 'translateX(0)' }], { duration: D, easing }));
   }, [tab]);
+  // Kyle (Dec 23, "I don't like this happening"): no second header sliding in over the big photo. Scrolling the card
+  // shrinks ONE header, driven by the scroll itself: rank, name and team ride up and scale down into a 72px bar,
+  // the photo scales down around its bottom into the bar's corner, the other header lines wipe away under the name.
+  // Once the header is that small it stays; .pcpin is only the team-colour backing behind it from then on.
   useEffect(() => {
-    const b = bodyRef.current; if (!b || !main) { setPinned(false); return; }
-    const chk = () => { const h = nameRef.current; setPinned(!!h && b.scrollTop > 0 && h.getBoundingClientRect().bottom < b.getBoundingClientRect().top + 30); };
-    const place = () => {   // the pinned photo: a 60px-tall copy of the big photo's box, its picture centred on the big picture
-      const th = b.querySelector('.pcphoto .thumb'), pin = b.parentElement && b.parentElement.querySelector('.pcpin'); if (!th || !pin) return;
-      const { r, cx: c } = photoCx(th), k = 60 / r.height, l = r.left - b.parentElement.getBoundingClientRect().left;
-      pin.style.setProperty('--pw', r.width * k + 'px'); pin.style.setProperty('--pl', l + c * (1 - k) + 'px');
-    };
-    const im = b.querySelector('.pcphoto img'); im && im.addEventListener('load', place);
-    chk(); place(); b.addEventListener('scroll', chk, { passive: true }); addEventListener('resize', place);
-    return () => { b.removeEventListener('scroll', chk); removeEventListener('resize', place); im && im.removeEventListener('load', place); };
+    const b = bodyRef.current; setPinned(false); if (!b || !main) return;
+    const card = b.parentElement, pin = card && card.querySelector('.pcpin'), BAND = 72, S = 0.8, K = 60;
+    let g = null, raf = 0, last = -1;
+    const els = () => { const h = b.querySelector(':scope>.pchead'); if (!h) return null;
+      return { h, ph: h.querySelector('.pcphoto'), th: h.querySelector('.pcphoto .thumb'), nm: ['.pcrkt', 'h2', '.meta'].map(q => h.querySelector('.pcid>' + q)).filter(Boolean),
+        rest: [...h.querySelectorAll('.pcid>.kchip,.pcid>dl')], id: h.querySelector('.pcid') }; };
+    const clear = e => { if (!e) return; const was = card.classList.contains('shrunk'); card.classList.remove('shrunk');
+      was && [...e.nm, ...e.rest, e.ph, e.id].forEach(n => { if (n) { n.style.translate = ''; n.style.scale = ''; n.style.transformOrigin = ''; n.style.clipPath = ''; n.style.zIndex = ''; } });
+      if (pin) { pin.classList.remove('band', 'held'); pin.style.background = ''; } };
+    const measure = () => { const e = els(); if (!e || !e.nm.length || !e.th) { g = null; return; } clear(e);
+      const br = b.getBoundingClientRect(), y0 = b.scrollTop, R = n => { const r = n.getBoundingClientRect(); return { L: r.left - br.left, T: r.top - br.top + y0, W: r.width, H: r.height }; };
+      const nm = e.nm.map(R), T0 = Math.min(...nm.map(r => r.T)), B0 = Math.max(...nm.map(r => r.T + r.H)), hr = R(e.h), { r: tr, cx: c } = photoCx(e.th);
+      g = { e, nm, T0, B0, rest: e.rest.map(R), D: Math.max(1, hr.T + hr.H - BAND), TT: Math.max(24, (BAND + 22 - (B0 - T0) * S) / 2), k: K / tr.height, P: Math.max(1, tr.top - br.top + y0 + tr.height - BAND + 6), ox: tr.left - br.left - R(e.ph).L + c, oy: tr.top - br.top + y0 + tr.height - R(e.ph).T };
+      if (pin) { pin.classList.add('band'); pin.style.background = getComputedStyle(e.h).backgroundColor; }
+      last = -1; apply(); };
+    const apply = () => { raf = 0; if (!g || !g.e.h.isConnected) return measure();
+      const y = Math.max(0, b.scrollTop); if (y === last) return; last = y;
+      const { e } = g;
+      if (y === 0) { clear(e); if (pin) { pin.classList.add('band'); pin.style.background = getComputedStyle(e.h).backgroundColor; } return; }
+      const t = Math.min(1, y / g.D), s = 1 - (1 - S) * t, top = g.T0 + (g.TT - g.T0) * t;
+      card.classList.add('shrunk'); e.id.style.zIndex = '5'; if (e.ph) e.ph.style.zIndex = '5';
+      e.nm.forEach((n, i) => { const r = g.nm[i];
+        n.style.scale = s; n.style.transformOrigin = '50% 50%';
+        n.style.translate = `${16 + (r.L - 16) * s - (r.L + r.W * (1 - s) / 2)}px ${top + (r.T - g.T0) * s - (r.T - y + r.H * (1 - s) / 2)}px`; });
+      const cut = top + (g.B0 - g.T0) * s + 4;   // the name's bottom edge: the lines under it wipe away there
+      e.rest.forEach((n, i) => { const v = g.rest[i].T - y; n.style.clipPath = `inset(${Math.max(0, Math.min(g.rest[i].H + 2, cut - v))}px -40px -40px -40px)`; });
+      if (e.ph) { e.ph.style.transformOrigin = `${g.ox}px ${g.oy}px`; const tp = Math.min(1, y / g.P); e.ph.style.scale = 1 - (1 - g.k) * tp; e.ph.style.translate = `0 ${Math.max(0, y - g.P)}px`; }
+      if (pin) pin.classList.toggle('held', y >= g.D - 0.5); };
+    const on = () => { if (!raf) raf = requestAnimationFrame(apply); };
+    const re = () => { g = null; on(); };
+    const im = b.querySelector('.pcphoto img'); im && im.addEventListener('load', re);
+    // the card resets its scroll when it moves to another player; catch that even when no scroll event follows
+    const tk = setInterval(() => { if (b.scrollTop !== last) on(); }, 250);
+    let n0 = 60; const early = () => { if (n0-- > 0) { if (b.scrollTop !== last) apply(); fr = requestAnimationFrame(early); } }; let fr = requestAnimationFrame(early);
+    measure(); b.addEventListener('scroll', on, { passive: true }); addEventListener('resize', re);
+    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(fr); clearInterval(tk); b.removeEventListener('scroll', on); removeEventListener('resize', re); im && im.removeEventListener('load', re); g && clear(g.e); };
   }, [main, id]);
   useEffect(() => {
     const h = nameRef.current; if (!h) return;
@@ -2128,7 +2162,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
           return [...ord.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !ord.includes(x[1]) && x[1] !== 'age'), ...CARD_EXTRA[p.group]];
         })().map(([l, k]) => { const L = cardLead && cardLead[p.group], lead = L && L[k] != null && parseFloat(p.s[k]) === L[k];   // Kyle (Dec 20): same leader highlight as the boards
           const info = cardStatInfo(p.group + '.' + k), v = H.vals[k] ?? '–', yr = H.years[k];
-          return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${info ? () => ui.toast(`${l} · ${info}`) : null}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${v}</em>` : v}</b><small>${l === 'SV+HLD' && yr ? 'S+H' : l}${yr && html`<i class="yr">${yr}</i>`}</small></div>`; })}</${StatPages}>
+          return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${info ? () => ui.toast(`${l} · ${info}`) : null}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${v}</em>` : v}</b><small>${l === 'SV+HLD' && yr ? 'S+H' : l}${yr && html`<i class="yr"> (’${String(yr).slice(2)})</i>`}</small></div>`; })}</${StatPages}>
         ${p.prospect && html`<p class=${cx('foot', !H.now && 'fhide')}>No 2026 major league stats yet.</p>`}`}
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
       ${tab === 'Lists' && (() => {   // Kyle (Dec 20): the lists this player is on come first, then the rest to add to, then a new list starting with him
@@ -2154,6 +2188,7 @@ function CardFace({ s, set, ui, id, main, nav, full, onFull, hint }) {
       <button class="add" onClick=${() => actions.add(id)}><${Icon} n="plusc" s=${32} /><small>Add To</small></button>
       <button disabled=${!inBoard} onClick=${() => moveBy(-1)}><${Icon} n="up" s=${32} /><small>Up</small></button>
       <button disabled=${!inBoard} onClick=${() => moveBy(1)}><${Icon} n="down" s=${32} /><small>Down</small></button>
+      ${mv && html`<div class=${cx('abmv', mv.out && 'out')} role="status" aria-live="polite" ref=${el => { if (el && !el.style.getPropertyValue('--abbg')) el.style.setProperty('--abbg', getComputedStyle(el.parentElement).backgroundColor); }}><div class="abmvin"><p key=${mv.k}>${mv.msg}</p></div></div>`}
     </nav>`;
 }
 
@@ -3137,7 +3172,7 @@ function Find({ s, set, ui }) {
         ? html`<span class="sltags">${lines.map(r => html`<em key=${r.group + r.key}>${S.rangeKeyLabel ? S.rangeKeyLabel(r) : r.label} ${S.fmtStat(r.min, r.dec)}–${S.fmtStat(r.max, r.dec)}</em>`)}</span>
             <button class="tbtn" onClick=${() => ui.sheet({ type: 'filter', from: 'find' })}>Edit</button>
             <button class="tbtn" onClick=${() => set(S.update(s, x => { x.filters.ranges = []; }))}>Clear</button>`
-        : html`<button class="slstart" onClick=${() => ui.sheet({ type: 'filter', from: 'find' })}><${SlIcon} /><span><b>Find a player who…</b><small>hits .300+ and steals 20+</small></span><${Icon} n="chevr" s=${24} cls="mute" /></button>`}</div>`}
+        : html`<button class="slstart" onClick=${() => ui.sheet({ type: 'filter', from: 'find' })}><${SlIcon} /><span><b>Find a player with…</b><small>.300+ AVG and 20+ SB</small></span><${Icon} n="chevr" s=${24} cls="mute" /></button>`}</div>`}
       ${showing ? html`${block(`Matches (${matches.length})`, showing)}
           ${!showing.length && (() => { const n = S.applyFilters({ ...s, filters: { ...S.initialState().filters, ranges: lines } }, S.boardIds(s, 'overall')).length;
             return n ? html`<div class="empty"><p>${n} ${n === 1 ? 'player fits' : 'players fit'} this stat line, but your other filters (position, age, league…) hide them.</p>
@@ -3309,7 +3344,7 @@ function Previews({ s, set, ui }) {
   return html`<div class="screen">
     <div class="pcnav"><button class="iback" aria-label="Back" onClick=${ui.pop}><${Icon} n="chevl" s=${32} /></button><b>App previews</b><span style="width:32px"></span></div>
     <div class="scroll body">
-      <p class="hint left">Try the flows a new player would see. Nothing here changes your rankings.</p>
+      <p class="hint left">Try the flows a new player would see. Rankings you’ve already changed are never touched.</p>
       <h3 class="sect">Account</h3>
       <${AccountRows} ui=${ui} />
       <h3 class="sect">Getting started</h3>
@@ -3779,7 +3814,10 @@ function Duel({ s, set, ui, group, ids, from }) {
     const a = arena.current; if (!a) return;
     const fit = () => {
       const v = a.querySelector('.panel:not(.pghost) .pvals'); if (!v) return;
-      const top = v.getBoundingClientRect().top - a.getBoundingClientRect().top;
+      // Layout position, not the on-screen one: measured mid-entrance (the duel grows in, panels slide) a transformed
+      // rect put the stat pill far too high and allowed too many rows, so the photo covered the lower stats (Kyle, Dec 22 iPhone).
+      let top = 0, e = v; for (; e && e !== a; e = e.offsetParent) top += e.offsetTop;
+      if (e !== a) top = v.getBoundingClientRect().top - a.getBoundingClientRect().top;
       // Kyle: taller stat rows, and the list runs on behind the player cutout, fading into the team colour.
       const portrait = (Math.min(a.clientHeight * .30, 220) + 22) * .7 + 34;      // Kyle: drop the extra stat so it all fits easily
       const rows = Math.max(3, Math.min(g.compare.length, Math.floor((a.clientHeight - top - portrait) / RH)));
@@ -3788,7 +3826,9 @@ function Duel({ s, set, ui, group, ids, from }) {
     };
     fit();
     const ro2 = new ResizeObserver(fit); ro2.observe(a);
-    return () => ro2.disconnect();
+    // fit again once the entrance has settled (fonts, safe-area insets and the grow-in can all land after the first frame)
+    const t2 = [setTimeout(fit, ms('slow') + 60), setTimeout(fit, 1200)];
+    return () => { ro2.disconnect(); t2.forEach(clearTimeout); };
   }, [E.done(sess)]);
 
   // Settle a hand-scrolled stat list on a whole row.
@@ -4216,7 +4256,7 @@ function App({ boot }) {
     ${!fullscreen && html`<nav class="tabbar" aria-label="Main">${TABS.map(([k, l, i]) => html`
       <a href=${'#' + k} class=${cx(tab === k && !live.length && 'on')} aria-current=${tab === k ? 'page' : null} onClick=${e => { e.preventDefault(); setTabTap(x => ({ ...x, [k]: (x[k] || 0) + 1 })); ui.tab(k); }}><${TabIcon} k=${k} i=${i} n=${tabTap[k] || 0} /><span>${l}</span></a>`)}</nav>`}
     ${tour && (tour.kind === 'tip' || tour.under) && html`<${Wizard} key=${tour.kind === 'tip' ? tour.k : 'under'} id=${tour.id || tour.under} s=${s} set=${set} toast=${ui.toast} leaving=${tour.kind === 'tip' && tour.leaving} instant=${tour.instant || !!tour.under} held=${tour.kind === 'onb'} onClose=${ui.closeTour} />`}
-    ${tour && tour.kind === 'onb' && html`<${Onboarding} key=${tour.k} s=${s} welcome=${tour.welcome} leaving=${tour.leaving} onDone=${how => { armTips(); ui.tab('rankings'); if (how === 'skip' || tour.welcome) return ui.onbToTip(); ui.account(how === 'login' ? 'login' : 'create'); setTimeout(() => setTour(x => x && x.kind === 'onb' ? null : x), ms('slow') + 80); }} />`}
+    ${tour && tour.kind === 'onb' && html`<${Onboarding} key=${tour.k} s=${s} welcome=${tour.welcome} leaving=${tour.leaving} onDone=${(how, from) => { if (from) { const n = applyStart(s, from); if (n !== s) set(n); } armTips(); ui.tab('rankings'); if (how === 'skip' || tour.welcome) return ui.onbToTip(); ui.account(how === 'login' ? 'login' : 'create'); setTimeout(() => setTour(x => x && x.kind === 'onb' ? null : x), ms('slow') + 80); }} />`}
 
     ${acct && html`<${AccountFlow} key=${acct.k} mode=${acct.mode} s=${s} set=${set} toast=${ui.toast} leaving=${acct.leaving} onClose=${ui.closeAcct} />`}
     <div class=${cx('sbar', (fullscreen || night || (tour && !tour.leaving) || (acct && !acct.leaving)) && 'light')} aria-hidden="true">

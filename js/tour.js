@@ -4,7 +4,7 @@
 // Kyle: replay onboarding from Profile; everything slides in and out with easing, nothing just vanishes.
 import { html, useState, useEffect, useRef } from './vendor/preact-htm.js';
 import { Icon, TinyLock, awardIcon } from './icons.js';
-import { BY_ID, PLAYERS, SPORTS, LIST_TEMPLATES, templateOpts } from './data.js';
+import { BY_ID, PLAYERS, SPORTS, LIST_TEMPLATES, templateOpts, SEED_ORDER } from './data.js';
 import * as S from './store.js';
 import { ms } from './motion.js';
 
@@ -147,13 +147,28 @@ const SLIDES = [
   ['Whose rankings do you align with most?', 'Pick where you start. You can move anyone from there.', 'align'],
 ];
 const WELCOME_LAST = ['Whose rankings do you align with most?', 'You’re one of the first to try it. Your rankings save on this phone. Tell us what you think in Profile › Send feedback.'];
-const SOURCES = [['Rank Kings', 'Our top 300', ['elly-de-la-cruz', 'pete-crow-armstrong', 'shohei-ohtani'], true],
-  ['Yahoo', 'Coming soon', ['shohei-ohtani', 'aaron-judge', 'bobby-witt-jr']], ['ESPN', 'Coming soon', ['aaron-judge', 'shohei-ohtani', 'juan-soto']],
-  ['An expert’s top 300', 'Coming soon', ['bobby-witt-jr', 'junior-caminero', 'corbin-carroll']]];
-function OnbPage({ k }) {
+// Kyle (Dec 22): the last step really picks. Rank Kings is the real list; Yahoo, ESPN and the writer are made-up
+// SAMPLE orders ("fake it for now"), marked Sample so nobody takes them for the real ones. Picking one starts the app on
+// it, but never over rankings someone has already changed (a replay from Profile keeps their work).
+const fnv = x => { let h = 2166136261; for (const ch of x) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
+const sampleOrder = (key, wild) => SEED_ORDER.map((id, i) => [id, i + ((fnv(id + ':' + key) % 1000) / 500 - 1) * wild * (1.5 + i * .22)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+const SOURCES = [['rk', 'Rank Kings', 'Our top 300', 0], ['yahoo', 'Yahoo', 'Draft room order', 2.6], ['espn', 'ESPN', 'Draft room order', 3.4], ['writer', 'Priya Castellano', 'Writer’s top 300', 4.2]];
+const ORD = {};
+export const startOrder = key => ORD[key] || (ORD[key] = key === 'rk' || !SOURCES.some(x => x[0] === key) ? SEED_ORDER.slice() : sampleOrder(key, SOURCES.find(x => x[0] === key)[3]));
+const sameOrder = (a, b) => a.length === b.length && a.every((id, i) => id === b[i]);
+export const rankingsTouched = s => !sameOrder((s.order[s.sport] || []).filter(id => BY_ID[id]), startOrder(s.startFrom || 'rk').filter(id => BY_ID[id]));
+export const applyStart = (s, key) => rankingsTouched(s) || (s.startFrom || 'rk') === key ? s : S.update(s, x => { x.order.baseball = startOrder(key); x.startFrom = key; });
+const faces = key => startOrder(key).filter(id => BY_ID[id] && BY_ID[id].img).slice(0, 3);
+function OnbPage({ k, s, pick, setPick }) {
   if (k === 'rank') return html`<div class="opg rank"><div class="oshot"><img src=${OIMG('rank')} alt="Rankings" draggable="false" /><i class="oblank"></i><i class="omv r2"></i><i class="omv r3"></i></div></div>`;
   if (k === 'photo') return html`<div class="opg photo"><img src=${OIMG('rank')} alt="" draggable="false" /><img class="oph" src=${OIMG('photo')} alt="Photo view" draggable="false" /><i class="oedge"></i><i class="otap"></i><span class="olbl">Filters › Leaders</span></div>`;
-  if (k === 'align') return html`<div class="opg align"><h4>Start from</h4>${SOURCES.map(([n, d, f, on]) => html`<div class=${cx('osrc', on ? 'on' : 'soon')}><div><b>${n}</b><small>${d}</small></div><span class="ofaces">${f.map(x => html`<img src=${`img/p/${x}.webp`} alt="" draggable="false" />`)}</span></div>`)}</div>`;
+  if (k === 'align') { const kept = rankingsTouched(s);
+    return html`<div class=${cx('opg', 'align', kept && 'kept')}><h4>Start from</h4>${SOURCES.map(([id, n, d, wild]) => html`<button class=${cx('osrc', pick === id && 'on')} aria-pressed=${pick === id} disabled=${kept} onClick=${() => setPick(id)}>
+      <span class="otick" aria-hidden="true"><${Icon} n="check" s=${16} /></span><span class="oname"><b>${n}${wild > 0 && html`<em class="osample">Sample</em>`}</b><small>${d}</small></span>
+      <span class="ofaces">${faces(id).map(x => html`<img src=${IMG(x)} alt="" draggable="false" />`)}</span></button>`)}
+      ${kept && html`<p class="okept">You’ve already moved players, so your rankings stay as they are.</p>`}</div>`; }
+  // Kyle (Dec 23): the real card, recorded from the app: three swipes with the real peek move (img/onb/card-swipe.webp, made by /tmp/acct/rec.cjs + mk.py)
+  if (k === 'card') return html`<div class="opg card"><img src=${OIMG('card-swipe')} alt="Player card: swiping from one player to the next" draggable="false" /></div>`;
   return html`<div class=${cx('opg', k)}><img src=${OIMG(k)} alt="" draggable="false" /></div>`;
 }
 export function Onboarding({ s, leaving, onDone, welcome }) {
@@ -162,24 +177,25 @@ export function Onboarding({ s, leaving, onDone, welcome }) {
   const last = idx === SLIDES.length - 1;
   const shown = useShown();
   const stage = useRef(null);
+  const [pick, setPick] = useState(() => s.startFrom || 'rk');
   const [pw, setPw] = useState(350);
   useEffect(() => { const el = stage.current; if (!el) return;
     const fit = () => { const cs = getComputedStyle(el); setPw(Math.round(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect(); }, []);
   return html`<div class=${cx('onb', 'onb3', `at${idx}`, shown && !leaving && 'in', leaving && 'leaving')} style=${`--pw:${pw}`} role="dialog" aria-label="Welcome to Fantasy Rank Kings">
-    <div class="otop"><${LogoF} /><button class="oskip" onClick=${() => onDone('skip')}>SKIP</button></div>
+    <div class="otop"><img class="ologo" src="img/app/logo-art.svg" width="48" height="48" alt="RNK Kings" draggable="false" /><button class="oskip" onClick=${() => onDone('skip')}>SKIP</button></div>
     <div class="obody" ...${pg.on}>
       <div class="ostage" ref=${stage}><div class="owin"><div class=${cx('orail3', pg.dragging && 'drag')} style=${`transform:translateX(${-idx * pw + pg.dx}px)`}>
-        ${SLIDES.map(([, , k]) => html`<${OnbPage} k=${k} />`)}
+        ${SLIDES.map(([, , k]) => html`<${OnbPage} k=${k} s=${s} pick=${pick} setPick=${setPick} />`)}
       </div></div></div>
       <div class="owords"><div class=${cx('owrail', pg.dragging && 'drag')} style=${`transform:translateX(calc(${-idx * 100}% + ${pg.dx}px))`}>
         ${SLIDES.map(([t, d], i) => { if (welcome && i === SLIDES.length - 1) [t, d] = WELCOME_LAST; return html`<section class=${cx('ow', i === idx && 'on')} aria-hidden=${i !== idx}><h2>${t}</h2><p>${d}</p></section>`; })}
       </div></div>
     </div>
     <div class="obot">
-      <button class="obtn" onClick=${() => last ? onDone('create') : setIdx(idx + 1)}>${last ? (welcome ? 'Start ranking' : 'Create Account') : 'Next'}</button>
+      <button class="obtn" onClick=${() => last ? onDone('create', pick) : setIdx(idx + 1)}>${last ? (welcome ? 'Start ranking' : 'Create Account') : 'Next'}</button>
+      ${!welcome && html`<button class="olink" onClick=${() => onDone('login', last ? pick : null)}>Log In</button>`}
       <${Dots} n=${SLIDES.length} idx=${idx} go=${setIdx} />
-      ${welcome ? html`<span class="olink ospace" aria-hidden="true"> </span>` : html`<button class="olink" onClick=${() => onDone('login')}>Log In</button>`}
     </div>
   </div>`;
 }
@@ -208,15 +224,16 @@ function VisQuickAdd({ s }) {
 }
 // Kyle (Dec 21): more players, a tier that fits them, and a rename. Uses the board's own tier that holds ranks ~4-8
 // (Stars by default): pulling its 3rd and 4th players apart opens the next level down, then the name is retyped.
-const NEXT_TIER = { 'Super Stars': 'Stars', 'Stars': 'Rising Stars', 'Rising Stars': 'Solid Contributors', 'Reliable Starters': 'Solid Contributors', 'Useful Pieces': 'Sleepers', 'Long Shots': 'Deep Cuts' };
+const NEXT_TIER = { 'The Unmatched': 'The Elite', 'The Elite': 'The Near Elite', 'The Near Elite': 'Every Day Starters', 'Every Day Starters': 'Solid Contributors', 'Solid Contributors': 'Upside Plays',
+  'Super Stars': 'Stars', 'Stars': 'Rising Stars', 'Rising Stars': 'Solid Contributors', 'Reliable Starters': 'Solid Contributors', 'Useful Pieces': 'Sleepers', 'Long Shots': 'Deep Cuts' };
 function VisTier({ s }) {
-  const all = topIds(s), tiers = (s.tiers?.[s.sport] || s.tiers?.baseball || {}).overall || [[0, 'Super Stars'], [3, 'Stars']];
+  const all = topIds(s), tiers = (s.tiers?.[s.sport] || s.tiers?.baseball || {}).overall || [[0, 'The Unmatched'], [3, 'The Elite']];
   const t = [...tiers].reverse().find(x => x[0] <= 3) || tiers[0], t0 = t[0], name = t[1];
   const ps = all.slice(t0, t0 + 5).map(id => BY_ID[id]);
   const row = (p, i) => html`<${DemoRow} s=${s} p=${p} rank=${t0 + i + 1} />`;
   return html`<div class="wvis"><div class="wband tierdemo t5">
     <div class="tup"><div class="thdr">${name}</div>${ps.slice(0, 3).map(row)}<i class="finger vt f1"></i></div>
-    <div class="tseam"><i class="tfg"></i><i class="tfb"><span class="trm">Remove</span><span class="tsw"><span class="tnm"><span class="n1">${NEXT_TIER[name] || 'New Tier'}</span><span class="n2">Almost Stars</span><i class="caret"></i></span><i class="tap"></i><i class="tap2"></i></span></i></div>
+    <div class="tseam"><i class="tfg"></i><i class="tfb"><span class="trm">Remove</span><span class="tsw"><span class="tnm"><span class="n1">${NEXT_TIER[name] || 'New Tier'}</span><span class="n2">Almost ${name.replace(/^The /, '')}</span><i class="caret"></i></span><i class="tap"></i><i class="tap2"></i></span></i></div>
     <div class="tdn">${ps.slice(3).map((p, i) => row(p, i + 3))}<i class="finger vt f2"></i></div>
   </div></div>`;
 }
@@ -252,7 +269,7 @@ function VisFind({ s }) {
   rows = avg.filter(p => rows.includes(p));                                                     // board order
   let k = 0;
   const pos = rows.map(p => both.includes(p) ? k++ : -1);
-  const chips = ['hits .300+', 'steals 20+', 'hits 30+ HR', 'scores 90+', 'drives in 90+', 'has an .850+ OPS'];
+  const chips = ['.300+ AVG', '20+ SB', '30+ HR', '90+ Runs', '90+ RBI', '.850+ OPS'];   // same words as the Find sheet's chips
   // Columns follow the real Find screen: the stat lines you picked first, then your Find columns (R, HR, RBI by default).
   const all = SPORTS.baseball.groups.hitters, mineF = (s.findCols?.hitters || []).filter(k => all.stats.some(x => x[1] === k));
   const fk = mineF.length ? mineF : all.compare.slice(1, 4);
@@ -277,7 +294,7 @@ const WIZ = {
   tier: [['Add a Tier', 'Pull two players apart to add a tier between them. Tap its name to rename it, or swipe it left to remove it.', VisTier]],
   lists: [['Create Custom Lists', 'Create your own lists of players. Here are some examples of types of lists you can make and even share to your friends…', VisLists]],
   compare: [['Swipe to Rank', 'Who would you rather have? Swipe a player up to rank them higher, or down to drop them. Every call updates all your boards.', VisCompare]],
-  find: [['Find Players', 'Find a specific kind of player. Find a player who hits .300+ and steals 20+: tap both to see everyone who fits.', VisFind]],
+  find: [['Find Players', 'Find a specific kind of player. Find a player with .300+ AVG and 20+ SB: tap both to see everyone who fits.', VisFind]],
 };
 
 // instant: already in place (no slide up). held: onboarding still covers it, so the demo waits (Kyle, Dec 22).

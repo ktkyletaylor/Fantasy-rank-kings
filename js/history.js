@@ -146,14 +146,19 @@ export function useStatRoll(ref, sig) {
   const was = useRef(null);
   useLayoutEffect(() => {
     const root = ref.current; if (!root) return;
-    const cells = [...root.querySelectorAll('.sgrid>div')], now = cells.map(c => ({ b: c.querySelector(':scope>b'), lead: !!c.querySelector(':scope>b.lead') }));
+    const cells = [...root.querySelectorAll('.sgrid>div')], now = cells.map(c => ({ b: c.querySelector(':scope>b'), lead: !!c.querySelector(':scope>b.lead'), sm: c.querySelector(':scope>small') }));
     const old = was.current;
-    was.current = { sig, c: now.map(x => ({ html: x.b && x.b.innerHTML, lead: x.lead })) };
+    was.current = { sig, c: now.map(x => ({ html: x.b && x.b.innerHTML, lead: x.lead, sm: x.sm ? x.sm.textContent : '' })) };
     if (!old || old.sig === sig || old.c.length !== cells.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const o = { duration: ms('base'), easing: getComputedStyle(root).getPropertyValue('--e-move').trim() || 'ease' };
     const flat = !!root.closest('.app.board');       // that theme marks leaders without a gold tile
     cells.forEach((cell, i) => {
-      const { b, lead } = now[i], a = old.c[i]; if (!b) return;
+      const { b, lead, sm } = now[i], a = old.c[i]; if (!b) return;
+      if (sm && a.sm !== sm.textContent) {            // a label gaining or losing its year, "RBI (’24)", rolls like the numbers
+        const t = document.createElement('small'); t.className = 'hghost'; t.setAttribute('aria-hidden', 'true'); t.textContent = a.sm; t.style.top = sm.offsetTop + 'px'; cell.appendChild(t);
+        t.animate([{ transform: 'translateY(0)', clipPath: 'inset(0 0 0 0)' }, { transform: 'translateY(-100%)', clipPath: 'inset(100% 0 0 0)' }], { ...o, fill: 'forwards' }).onfinish = () => t.remove();
+        sm.animate([{ transform: 'translateY(100%)', clipPath: 'inset(0 0 100% 0)' }, { transform: 'translateY(0)', clipPath: 'inset(0 0 0 0)' }], o);
+      }
       if (a.lead !== lead && !flat) {                 // the gold leader tile wipes out upward and back down the same way
         const t = document.createElement('i'); t.className = 'hgold'; if (lead) t.classList.add('in'); cell.appendChild(t);
         const f = [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }];

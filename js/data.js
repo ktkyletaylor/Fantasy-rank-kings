@@ -228,20 +228,22 @@ export const SOURCES = SNAP.sources;
 export const PLAYERS = normalise(SNAP);
 export const BY_ID = Object.fromEntries(PLAYERS.map(p => [p.id, p]));
 export const SEED_ORDER = PLAYERS.slice().sort((a, b) => a.rank - b.rank).map(p => p.id);
-// Kyle (Dec 20): six tiers by default, the Stars ladder on top (Game Changers retired).
-export const SEED_TIERS = { overall: [[0, 'Super Stars'], [3, 'Stars'], [8, 'Rising Stars'], [15, 'Reliable Starters'], [35, 'Useful Pieces'], [75, 'Long Shots']] };
+// Kyle (Dec 23): Classic is the default again ("not a fan of Rising Stars considering veterans"). Breaks follow
+// TIER_LADDER in app.js (how deep each level starts).
+export const SEED_TIERS = { overall: [[0, 'The Unmatched'], [3, 'The Elite'], [8, 'The Near Elite'], [16, 'Every Day Starters'], [30, 'Solid Contributors'], [50, 'Upside Plays'], [75, 'Late-Round Values'], [100, 'Bench Depth']] };
 // Kyle (Dec 19): tier systems to start from. Per sport, so football etc. can swap their own labels in.
 // Classic names follow how deep the tier starts (see TIER_LADDER in app.js); the others go by tier order.
 export const TIER_SYSTEMS = {
   baseball: [
-    // Kyle (Dec 20): Scouting Report is the default. With three tiers or fewer it uses the short set; the other names slot in between.
+    // Kyle (Dec 23): Classic is the default (first in this list). Scouting Report stays as a choice.
+    { id: 'classic', label: 'Classic', names: ['The Unmatched', 'The Elite', 'The Near Elite', 'Every Day Starters', 'Solid Contributors', 'Upside Plays', 'Late-Round Values', 'Bench Depth'] },
+    // Kyle (Dec 20): Scouting Report was the default until Dec 23. With three tiers or fewer it uses the short set; the other names slot in between.
     // Kyle (Dec 20, later): "Replace game changers. And add the stars levels. Keep them all by default": six levels.
     { id: 'scouting', label: 'Scouting Report', names: ['Super Stars', 'Stars', 'Rising Stars', 'Reliable Starters', 'Useful Pieces', 'Long Shots'], three: ['Super Stars', 'Reliable Starters', 'Long Shots'],
       fewer: { 4: ['Super Stars', 'Stars', 'Reliable Starters', 'Long Shots'], 5: ['Super Stars', 'Stars', 'Reliable Starters', 'Useful Pieces', 'Long Shots'] },
       old: ['Game Changers'],
       // Suggested name for a tier added just below each level (top = above Super Stars). Kyle may adjust; always editable.
       top: 'The Unmatched', under: { 'Reliable Starters': 'Solid Contributors', 'Useful Pieces': 'Sleepers', 'Long Shots': 'Deep Cuts' } },
-    { id: 'classic', label: 'Classic', names: ['The Unmatched', 'The Elite', 'The Near Elite', 'Every Day Starters', 'Solid Contributors', 'Upside Plays', 'Late-Round Values', 'Bench Depth'] },
     { id: 'numbered', label: 'Numbered', num: true },
     { id: 'clubhouse', label: 'Clubhouse', names: ['Hall of Famers', 'All-Stars', 'Everyday Starters', 'Role Players', 'Bench', 'Waiver Wire'] }
   ]

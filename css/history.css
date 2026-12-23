@@ -1,6 +1,8 @@
 /* Past seasons on the player card (js/history.js). Nothing here may change a cell's size. */
 .sgrid>div{position:relative;isolation:isolate}
-.sgrid small .yr{font-style:normal;font-weight:500;margin-left:3px}
+/* Kyle (Dec 23): Career bests read "RBI (’24)" under the number. */
+.sgrid small .yr{font-style:normal;white-space:pre}
+@media (max-width:359px){.app.app .sgrid small:has(>.yr){letter-spacing:-.03em}}   /* narrowest phones: "WHIP (’25)" still fits its column */
 .sgrid small{white-space:nowrap}
 .sdrop label b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sgrid .hghost{position:absolute;left:0;right:0;text-align:center;pointer-events:none}

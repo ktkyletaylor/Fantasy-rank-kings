@@ -11,7 +11,8 @@ export function initialState() {
     filters: { keepers: true, age: 'all', pos: 'all', grp: 'all', league: 'all', bats: 'all', throws: 'all', ranges: [] },
     cols: { hitters: ['age', 'avg'], pitchers: ['ip', 'era'] },
     recent: ['bobby-witt-jr', 'cal-raleigh', 'paul-skenes'],
-    compareGroup: 'hitters', highlight: true, seenTip: false, rankedCount: 0
+    compareGroup: 'hitters', highlight: true, seenTip: false, rankedCount: 0,
+    tierSys: { baseball: 'classic' }, tierNames2: 1, tierNames3: 1, tierNames4: 1, tierNames5: 1
   };
   return importLeague(s0);
 }
@@ -35,6 +36,13 @@ export function load() {
       if (!raw.themeAuto) { s.theme = 'auto'; s.themeAuto = 1; save(s); }
       // Check raw, not s: the fresh base already carries the flag.
       if ((raw.leagueImport || 0) < LEAGUE_IMPORT) { const m = importLeague(s); save(m); return m; }
+      // Kyle (Dec 23): Classic is the default again. Once, a board on Scouting Report (or no pick) switches to Classic:
+      // preset names are renamed by order; names typed by hand, tier breaks and player order stay as they are.
+      // This replaces the Dec 20 steps below for any save that hasn't had them (they would only rename to Scouting first).
+      if (!raw.tierNames5) { const cur = (s.tierSys || {}).baseball, t = (s.tiers.baseball || {}).overall;
+        if (!raw.tierNames4 && t && t.every(x => isPreset(s, x[1]))) s.tiers.baseball.overall = JSON.parse(JSON.stringify(SEED_TIERS.overall));
+        const m = !cur || cur === 'scouting' ? setTierSystem(s, 'classic') : s;
+        m.tierNames2 = m.tierNames3 = m.tierNames4 = m.tierNames5 = 1; save(m); return m; }
       // Kyle (Dec 20): Scouting Report replaced Classic as the default tier names. Once, rename preset-named tiers to it.
       // Kyle (Dec 20, "Update our tier names"): re-apply the Scouting Report ladder to every saved board once.
       if (!raw.tierNames3) { const m = setTierSystem(s, 'scouting'); m.tierNames2 = m.tierNames3 = 1; save(m); return m; }

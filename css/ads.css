@@ -16,7 +16,14 @@
 .adslotlbl{display:block;text-align:center;font-size:9px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--ink);line-height:28px}
 .adcre{position:relative;display:block;width:100%;aspect-ratio:377/120;border-radius:8px;overflow:hidden;padding:0;background:#03102E}
 .adcre.s{aspect-ratio:1}
-.adcre img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-select:none;user-select:none}
+.adcre img{position:absolute;left:0;top:0;display:block;width:100%;height:auto;pointer-events:none;-webkit-user-select:none;user-select:none}
+.adcre.c img{height:100%;object-fit:cover}
+/* Kyle (Dec 23): tap cycles creatives. The box eases to the new size (rows below slide with it); new creative slides in, old slides out */
+.adcre.sized{aspect-ratio:auto;transition:height var(--m-base) var(--e-move)}
+.adcre img.adin{animation:adcin var(--m-base) var(--e-move) both}
+.adcre img.adout{animation:adcout var(--m-base) var(--e-move) both;height:auto;object-fit:initial}
+@keyframes adcin{from{transform:translateX(100%)}}
+@keyframes adcout{to{transform:translateX(-100%)}}
 .adcre:active{filter:brightness(.92)}
 .adrowwrap.sq.m-in{animation-name:adopensq}
 .adrowwrap.sq.m-out{animation-name:adclosesq}
