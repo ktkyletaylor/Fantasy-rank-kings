@@ -111,7 +111,7 @@ function OnbLists({ s }) {
   const reg = mine.filter(l => l.kind !== 'prediction').map(l => row(l.name, l.icon, l.color, l.players.length));
   const pre = mine.filter(l => l.kind === 'prediction').map(l => row(l.name, 'trophy', l.color, l.players.length, l.predict || 1));
   for (const [n, i, c, k, p] of ONB_DEMO) if (!have.has(n.toLowerCase())) (p ? pre : reg).push(row(n, i, c, k, p));
-  const sys = reg.filter(l => /^(keepers|target|watchlist|avoid)$/i.test(l.name)), own = reg.filter(l => !sys.includes(l));
+  const sys = reg.filter(l => /^(keepers|target|watchlist|prospect watch|avoid)$/i.test(l.name)), own = reg.filter(l => !sys.includes(l));
   const items = [...sys.slice(0, 2), ...own.slice(0, 2), 'Predictions', ...pre.slice(0, 2)];
   return html`<div class="ocirc olists pop"><div class="occlip"><div class="olist">
     <div class="ohd">Lists</div>
@@ -171,6 +171,42 @@ function OnbPage({ k, s, pick, setPick }) {
   if (k === 'card') return html`<div class="opg card"><img src=${OIMG('card-swipe')} alt="Player card: swiping from one player to the next" draggable="false" /></div>`;
   return html`<div class=${cx('opg', k)}><img src=${OIMG(k)} alt="" draggable="false" /></div>`;
 }
+// Kyle (Dec 23): behind the splash logo, an even grid of tiny sports balls (baseball, football, basketball, puck), a
+// shade lighter than the blue, ripples out from the logo and fades toward the edges (like Claude's artifact opener).
+// When the splash ends, a second ring sweeps out from the middle and clears them, so nothing just vanishes.
+function ballSprites(px) {
+  const c = document.createElement('canvas'), n = 4; c.width = px * n; c.height = px; const g = c.getContext('2d');
+  g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = px / 9; g.lineCap = 'round';
+  const R = px * .36;
+  for (let i = 0; i < n; i++) { g.save(); g.translate(i * px + px / 2, px / 2);
+    if (i === 0) { g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke(); g.beginPath(); g.arc(-R * 1.25, 0, R * .8, -.75, .75); g.stroke(); g.beginPath(); g.arc(R * 1.25, 0, R * .8, Math.PI - .75, Math.PI + .75); g.stroke(); }
+    if (i === 1) { g.rotate(-.6); g.beginPath(); g.ellipse(0, 0, R * 1.15, R * .7, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = px / 12; g.beginPath(); g.moveTo(-R * .45, 0); g.lineTo(R * .45, 0); g.stroke(); }
+    if (i === 2) { g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = px / 14; g.beginPath(); g.moveTo(-R, 0); g.lineTo(R, 0); g.moveTo(0, -R); g.lineTo(0, R); g.stroke(); g.beginPath(); g.arc(-R * 1.5, 0, R, -.8, .8); g.stroke(); g.beginPath(); g.arc(R * 1.5, 0, R, Math.PI - .8, Math.PI + .8); g.stroke(); }
+    if (i === 3) { g.beginPath(); g.ellipse(0, R * .25, R, R * .45, 0, 0, Math.PI); g.lineTo(-R, -R * .2); g.ellipse(0, -R * .2, R, R * .45, 0, Math.PI, 0, true); g.closePath(); g.fill(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = px / 14; g.beginPath(); g.ellipse(0, -R * .2, R * .95, R * .4, 0, 0, Math.PI); g.stroke(); }
+    g.restore(); }
+  return c;
+}
+function SplashBalls({ on, start }) {
+  const cv = useRef(null), st = useRef({});
+  st.current.on = on;
+  useEffect(() => { if (!start) return; const c = cv.current; if (!c) return;
+    if (!(ms('base') > 0)) { c.style.display = 'none'; return; }
+    const d = Math.min(3, devicePixelRatio || 1), W = c.offsetWidth, H = c.offsetHeight; c.width = W * d; c.height = H * d;
+    const g = c.getContext('2d'), P = 18, S = 11, sp = ballSprites(S * d * 2), cx0 = W / 2, cy0 = H / 2, M = Math.hypot(cx0, cy0);
+    const cells = []; for (let y = cy0 % P - P; y < H + P; y += P) for (let x = cx0 % P - P; x < W + P; x += P) {
+      const dd = Math.hypot(x - cx0, y - cy0); if (dd < 30) continue; cells.push([x, y, dd, (((Math.imul(Math.round(x / P) * 73856093 ^ Math.round(y / P) * 19349663, 2654435761) >>> 0) >>> 13) % 4)]); }
+    let t0 = performance.now(), tEnd = 0, raf;
+    const frame = now => { const t = now - t0; if (!st.current.on && !tEnd) tEnd = t;
+      const r = t * .34, e = tEnd ? (t - tEnd) * .8 : -1; g.clearRect(0, 0, c.width, c.height);
+      for (const [x, y, dd, k] of cells) { if (dd < e) continue;
+        const edge = Math.max(0, 1 - dd / (M * .95)), band = Math.exp(-(((dd - r) / 46) ** 2)), a = edge * ((dd < r ? .11 : 0) + .26 * band) + (e > 0 ? .2 * Math.exp(-(((dd - e) / 22) ** 2)) * edge : 0);
+        if (a < .01) continue; const z = S * (.7 + .3 * band) * d; g.globalAlpha = a;
+        g.drawImage(sp, k * S * d * 2, 0, S * d * 2, S * d * 2, x * d - z / 2, y * d - z / 2, z, z); }
+      if (e > M) { g.clearRect(0, 0, c.width, c.height); return; }
+      raf = requestAnimationFrame(frame); };
+    raf = requestAnimationFrame(frame); return () => cancelAnimationFrame(raf); }, [start]);
+  return html`<canvas class="oballs" ref=${cv} aria-hidden="true"></canvas>`;
+}
 export function Onboarding({ s, leaving, onDone, welcome }) {
   const [idx, setIdx] = useState(0);
   const pg = usePager(SLIDES.length, idx, setIdx);
@@ -179,16 +215,31 @@ export function Onboarding({ s, leaving, onDone, welcome }) {
   const stage = useRef(null);
   const [pick, setPick] = useState(() => s.startFrom || 'rk');
   const [pw, setPw] = useState(350);
+  // Kyle (Dec 23): the logo opens as a splash in the middle of the blue, holds, then shrinks into its spot at the top
+  // while the window, words and button slide up into place. --spy = how far the logo sits above the middle.
+  const root = useRef(null), logo = useRef(null);
+  const [sp, setSp] = useState(true), [spy, setSpy] = useState(0);
+  // Kyle (Dec 23): words right under the window, button right under the words. The words box is as tall as the
+  // current slide's words, so a longer last step takes its room from the (empty) window, never from the button.
+  const words = useRef(null), [wh, setWh] = useState(0);
+  useEffect(() => { const el = words.current?.children[idx]; if (el) setWh(el.offsetHeight); }, [idx, pw]);
+  useEffect(() => { const o = root.current, l = logo.current; if (!o || !l) return; let t;
+    // measured once the styles are in (the first frame can be unstyled); the hold starts from then
+    const fit = () => { if (o.offsetHeight < 300 || l.offsetHeight > 80) return;
+      setSpy(Math.round(o.offsetHeight / 2 - (l.offsetTop + l.offsetHeight / 2)));
+      if (!t) t = setTimeout(() => setSp(false), (welcome ? 0 : ms('slow')) + 1500); };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(o); return () => { ro.disconnect(); clearTimeout(t); }; }, []);
   useEffect(() => { const el = stage.current; if (!el) return;
     const fit = () => { const cs = getComputedStyle(el); setPw(Math.round(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect(); }, []);
-  return html`<div class=${cx('onb', 'onb3', `at${idx}`, shown && !leaving && 'in', leaving && 'leaving')} style=${`--pw:${pw}`} role="dialog" aria-label="Welcome to Fantasy Rank Kings">
-    <div class="otop"><img class="ologo" src="img/app/logo-art.svg" width="48" height="48" alt="RNK Kings" draggable="false" /><button class="oskip" onClick=${() => onDone('skip')}>SKIP</button></div>
+  return html`<div ref=${root} class=${cx('onb', 'onb3', `at${idx}`, shown && !leaving && 'in', leaving && 'leaving', sp && 'osplash', sp && !spy && 'osplash0', welcome && 'boot')} style=${`--pw:${pw};--spy:${spy}px`} role="dialog" aria-label="Welcome to Fantasy Rank Kings">
+    <${SplashBalls} on=${sp} start=${!!spy} />
+    <div class="otop"><img ref=${logo} class="ologo" src="img/app/logo-art.svg" width="48" height="48" alt="RNK Kings" draggable="false" /><button class="oskip" onClick=${() => onDone('skip')}>SKIP</button></div>
     <div class="obody" ...${pg.on}>
       <div class="ostage" ref=${stage}><div class="owin"><div class=${cx('orail3', pg.dragging && 'drag')} style=${`transform:translateX(${-idx * pw + pg.dx}px)`}>
         ${SLIDES.map(([, , k]) => html`<${OnbPage} k=${k} s=${s} pick=${pick} setPick=${setPick} />`)}
       </div></div></div>
-      <div class="owords"><div class=${cx('owrail', pg.dragging && 'drag')} style=${`transform:translateX(calc(${-idx * 100}% + ${pg.dx}px))`}>
+      <div class="owords" style=${wh ? `height:${wh}px` : ''}><div ref=${words} class=${cx('owrail', pg.dragging && 'drag')} style=${`transform:translateX(calc(${-idx * 100}% + ${pg.dx}px))`}>
         ${SLIDES.map(([t, d], i) => { if (welcome && i === SLIDES.length - 1) [t, d] = WELCOME_LAST; return html`<section class=${cx('ow', i === idx && 'on')} aria-hidden=${i !== idx}><h2>${t}</h2><p>${d}</p></section>`; })}
       </div></div>
     </div>
@@ -217,7 +268,6 @@ function VisQuickAdd({ s }) {
     </div>
     <ul class="wlegend">
       <li><span class="lg green"><${Icon} n="target" s=${28} /></span><p><b>Target Players</b> you want to keep on your radar.</p></li>
-      <li><span class="lg red"><${Icon} n="avoid" s=${28} /></span><p><b>Avoid Players</b> you would rather not have on your team.</p></li>
       <li><span class="lg"><${Icon} n="pluso" s=${28} /></span><p>Add players to your Compare bucket or to a custom list.</p></li>
     </ul>
   </div>`;
@@ -233,7 +283,7 @@ function VisTier({ s }) {
   const row = (p, i) => html`<${DemoRow} s=${s} p=${p} rank=${t0 + i + 1} />`;
   return html`<div class="wvis"><div class="wband tierdemo t5">
     <div class="tup"><div class="thdr">${name}</div>${ps.slice(0, 3).map(row)}<i class="finger vt f1"></i></div>
-    <div class="tseam"><i class="tfg"></i><i class="tfb"><span class="trm">Remove</span><span class="tsw"><span class="tnm"><span class="n1">${NEXT_TIER[name] || 'New Tier'}</span><span class="n2">Almost ${name.replace(/^The /, '')}</span><i class="caret"></i></span><i class="tap"></i><i class="tap2"></i></span></i></div>
+    <div class="tseam"><i class="tfg"></i><i class="tfb"><span class="trm">Remove</span><span class="tsw"><span class="tnm"><span class="n1">${NEXT_TIER[name] || 'New Tier'}</span><span class="n2">My Guys</span><i class="caret"></i></span><i class="tap"></i><i class="tap2"></i></span></i></div>
     <div class="tdn">${ps.slice(3).map((p, i) => row(p, i + 3))}<i class="finger vt f2"></i></div>
   </div></div>`;
 }
@@ -290,7 +340,8 @@ function VisFind({ s }) {
 // id -> pages [title, copy, Visual]
 const WIZ = {
   // Kyle (Dec 22): the first Rankings visit teaches only the drawer; the tier tip waits for the first time they add a tier.
-  rankings: [['Quick Add a Player to a List', 'Add a player to a list by pulling the player’s name to the right.', VisQuickAdd]],
+  // Kyle (Dec 23): the tip only targets (no Avoid), and the words say what it really does.
+  rankings: [['Target a Player', 'Pull a player’s name to the right, then tap the target to keep him on your radar. Tap it again to let him go.', VisQuickAdd]],
   tier: [['Add a Tier', 'Pull two players apart to add a tier between them. Tap its name to rename it, or swipe it left to remove it.', VisTier]],
   lists: [['Create Custom Lists', 'Create your own lists of players. Here are some examples of types of lists you can make and even share to your friends…', VisLists]],
   compare: [['Swipe to Rank', 'Who would you rather have? Swipe a player up to rank them higher, or down to drop them. Every call updates all your boards.', VisCompare]],

@@ -3,13 +3,15 @@
    two builds. A new ship changes VERSION (the deploy scripts do it): the phone downloads that build in the background,
    and js/pwa.js switches to it. Photos live in their own cache that survives a ship: shown at once, refreshed behind.
    Every js, css, data and font file must be in SHELL (frk-tests/run.sh checks). */
-const VERSION = 'frk-202612230225';
+const VERSION = 'frk-202612240309';
 const MEDIA = 'frk-media';
-const SHELL = ['./', 'manifest.webmanifest', 'css/app.css', 'css/tour.css', 'css/account.css', 'css/ads.css', 'css/auction.css', 'css/share.css', 'css/backup.css', 'css/keepercards.css', 'css/history.css',
-  'js/app.js', 'js/data.js', 'js/engine.js', 'js/icons.js', 'js/motion.js', 'js/store.js', 'js/tour.js', 'js/account.js', 'js/ads.js', 'js/auction.js', 'js/sharecard.js', 'js/backup.js', 'js/keepercards.js', 'js/history.js',
-  'js/pwa.js', 'js/sources/adp.js', 'js/sources/news.js', 'js/sources/experts.js', 'js/vendor/preact-htm.js', 'data/mlb-2027-preseason.json', 'data/history.json',
+const SHELL = ['./', 'js/leagues.js', 'js/screens/leagues.js', 'css/leagues.css', 'js/tiernames.js', 'js/tiersets.js', 'js/screens/tierpick.js', 'js/screens/slidesel.js', 'js/screens/tabcascade.js', 'js/screens/boardswap.js', 'manifest.webmanifest', 'css/app.css', 'css/tour.css', 'css/account.css', 'css/ads.css', 'css/auction.css', 'css/share.css', 'css/backup.css', 'css/keepercards.css', 'css/history.css', 'css/cardback.css', 'css/moments.css',
+  'js/app.js', 
+  'js/screens/shared.js', 'js/screens/table.js', 'js/screens/gestures.js', 'js/screens/rankings.js', 'js/screens/filters.js', 'js/screens/card.js', 'js/screens/lists.js', 'js/screens/find.js', 'js/screens/compare.js', 'js/screens/keepers.js', 'js/screens/share.js', 'js/screens/profile.js', 'js/screens/motionlab.js',
+  'js/data.js', 'js/engine.js', 'js/icons.js', 'js/motion.js', 'js/store.js', 'js/tour.js', 'js/account.js', 'js/ads.js', 'js/auction.js', 'js/sharecard.js', 'js/backup.js', 'js/keepercards.js', 'js/history.js', 'js/screens/cardback.js', 'js/moments.js',
+  'js/pwa.js', 'js/sources/adp.js', 'js/sources/news.js', 'js/sources/experts.js', 'js/vendor/preact-htm.js', 'data/mlb-2027-preseason.json', 'data/history.json', 'data/minors-2026.json',
   'fonts/oswald-600.woff2'];
-const PICS = ['img/app/apple-touch-icon.png', 'img/app/icon-192.png', 'img/sil/sil1.webp', 'img/sil/sil2.webp', 'img/sil/sil3.webp',
+const PICS = ['img/sites/yahoo.png', 'img/sites/espn.png', 'img/sites/cbs.png', 'img/sites/fantrax.png', 'img/app/apple-touch-icon.png', 'img/app/icon-192.png', 'img/sil/sil1.webp', 'img/sil/sil2.webp', 'img/sil/sil3.webp',
   'img/onb/rank.webp', 'img/onb/photo.webp', 'img/onb/card-swipe.webp', 'img/onb/duel.webp', 'img/app/logo-art.svg',
   'img/ads/espn-c.webp', 'img/ads/athletic-c.webp', 'img/ads/dk-c.webp', 'img/ads/espn-s.webp', 'img/ads/athletic-s.webp', 'img/ads/dk-s.webp'];
 

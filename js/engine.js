@@ -68,7 +68,7 @@ function apply(s, cand, opp, candWins) {
 }
 
 // Choose the next question, keeping `keep` on screen if any useful question involves them.
-function pick(s, keep) {
+function pick(s, keep, avoid) {
   for (;;) {
     let cand = null, opp = null;
     const pool = [s.cand, ...s.queue].filter(Boolean);
@@ -76,12 +76,22 @@ function pick(s, keep) {
       const { lo, hi } = range(s, keep); cand = keep; opp = s.sorted[(lo + hi) >> 1];
     } else if (keep && s.sorted.includes(keep)) {
       const k = s.sorted.indexOf(keep);
-      // Only when they sit in the middle third of that player's range, so a top or bottom player
-      // doesn't turn every search lopsided (about a quarter more swipes overall, in exchange for the winner staying ~80% of the time).
-      cand = pool.find(id => { const { lo, hi } = range(s, id), m = Math.floor((hi - lo - 1) * .34); return k >= lo + m && k <= hi - 1 - m; }) || null;
+      // Any player they could still land beside, the one they split best first. So the winner only ever leaves when nothing
+      // about them is left to ask, which means their final spot is locked (Compare plays the finish on that).
+      let best = 9;
+      for (const id of pool) { const { lo, hi } = range(s, id); if (k < lo || k >= hi) continue; const off = Math.abs(k - (lo + hi - 1) / 2) / (hi - lo); if (off < best) { best = off; cand = id; } }
       if (cand) opp = keep;
     }
-    if (!cand && pool.length) { cand = pool[0]; const { lo, hi } = range(s, cand); opp = s.sorted[(lo + hi) >> 1]; }
+    if (!cand && pool.length) {
+      // Prefer a question without the player who just lost (avoid): he is the one who sinks off the screen.
+      for (const id of avoid ? pool : []) {
+        if (id === avoid) continue;
+        const { lo, hi } = range(s, id), m = (lo + hi) >> 1;
+        const k = s.sorted[m] !== avoid ? m : m + 1 < hi ? m + 1 : m - 1 >= lo ? m - 1 : -1;
+        if (k >= 0) { cand = id; opp = s.sorted[k]; break; }
+      }
+      if (!cand) { cand = pool[0]; const { lo, hi } = range(s, cand); opp = s.sorted[(lo + hi) >> 1]; }
+    }
     if (!cand) { s.cand = null; s.opp = null; return; }
     if (s.cand !== cand) { s.queue = [s.cand, ...s.queue].filter(x => x && x !== cand); s.cand = cand; }
     s.opp = opp;
@@ -101,7 +111,7 @@ export function choose(prev, winner) {
   s.asked++;
   const candWon = winner === cand;
   apply(s, cand, opp, candWon);
-  pick(s, winner);
+  pick(s, winner, loser);
   s.lastChoice = { winner, loser, candWon };
   return s;
 }
@@ -111,14 +121,36 @@ export function choose(prev, winner) {
 export function skip(prev) {
   const s = clone(prev);
   s.placed = [];
-  const id = s.cand;
+  const id = s.cand, opp = s.opp;
   if (!id) return s;
   s.skipped = [...(s.skipped || []), id];
   delete s.bounds[id];
   s.queue = s.queue.filter(x => x !== id);
   s.cand = null; s.opp = null;
   s.total--;
-  pick(s, null);
+  pick(s, opp);                                          // the other player stays if there is anything left to ask about them
   s.lastChoice = null;
   return s;
 }
+
+// Kyle (Dec 23): a set in progress is kept on this phone (one per group), so closing the app partway loses nothing.
+// Kept: { group, ids, from, sess, hist, candSide, order (as adjusted on the results screen), t, open }.
+// open = the duel was on screen; the app goes straight back into it when it is reopened soon after.
+export const SETS_KEY = 'frk:sets:v1';
+const FRESH = 30 * 60 * 1000;
+let sets = null;
+const readSets = () => { if (!sets) { try { sets = JSON.parse(localStorage.getItem(SETS_KEY) || '{}') || {}; } catch (e) { sets = {}; } } return sets; };
+const writeSets = () => { try { if (Object.keys(sets).length) localStorage.setItem(SETS_KEY, JSON.stringify(sets)); else localStorage.removeItem(SETS_KEY); return true; } catch (e) { return false; } };
+export function keepSet(group, rec) { readSets()[group] = { ...rec, group, t: Date.now() }; return writeSets(); }
+export function dropSet(group) { if (readSets()[group]) { delete sets[group]; writeSets(); } }
+export function dropAllSets() { sets = {}; writeSets(); }
+export function closeSet(group) { const r = readSets()[group]; if (r && r.open) { r.open = false; writeSets(); } }
+const usable = (r, known) => !!(r && r.sess && Array.isArray(r.ids) && Array.isArray(r.hist) && r.hist.length && r.ids.every(known));
+// The set waiting for this group. Every player in it (skipped ones aside) must still be in the Compare bucket.
+export function keptSet(group, bucket, known) {
+  const r = readSets()[group];
+  if (!usable(r, known)) return null;
+  const inSet = [...r.sess.sorted, r.sess.cand, ...r.sess.queue].filter(Boolean);
+  return inSet.every(id => bucket.includes(id)) ? r : null;
+}
+export function openSet(known) { return Object.values(readSets()).find(r => r.open && Date.now() - r.t < FRESH && usable(r, known)) || null; }

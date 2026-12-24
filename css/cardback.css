@@ -1,0 +1,21 @@
+/* The card back's season table (js/screens/cardback.js), under the stats in the player card's full view */
+.cback{padding:8px 12px 20px;color:var(--ink);background:var(--bg)}
+.app.night .pcard .cback{background:var(--drawer)}
+.cback table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.cback th,.cback td{padding:0;height:38px;text-align:center;font-size:14px;font-weight:600;white-space:nowrap;border-top:1px solid var(--line)}
+.cback thead th{height:28px;border-top:0;font-size:11px;color:var(--mid);position:sticky;top:50px;z-index:1;background:var(--bg)}   /* stays under the pinned name (.pcpin) on long careers */
+.app.night .pcard .cback thead th{background:var(--drawer)}
+.cback th:first-child{width:17%;text-align:left;padding-left:4px}
+.cback tbody th b,.cback tfoot th b{display:block;font-size:14px;line-height:17px;font-weight:600}
+.cback th small{display:block;font-size:10px;line-height:12px;font-weight:500;color:var(--mid)}
+.cback td em{font-style:normal;display:inline-block;min-width:28px;box-sizing:border-box;padding:2px 3px;border-radius:6px;background:var(--gold);color:#03102E}
+.cback tfoot th,.cback tfoot td{height:44px;border-top:2px solid var(--mid2);font-weight:700}
+.cback tfoot th b{font-weight:700}
+.cbkey{display:flex;align-items:center;gap:6px;margin:8px 4px 0;font-size:12px;color:var(--mid)}
+.cbkey i{width:12px;height:12px;border-radius:4px;background:var(--gold)}
+.cbnone{margin:0;padding:20px 4px;text-align:center;font-size:14px;color:var(--mid)}
+.app.night .cback :is(thead th,small,.cbkey,.cbnone),.app.night .cbkey{color:var(--mid2)}
+.app.board .cback :is(td,th b){font-family:var(--bfont);letter-spacing:.02em}
+.app.board .cback td em{background:var(--slot);color:#F2C230}
+.app.board .cbkey i{background:#F2C230}
+@media (max-width:359px){.cback{padding-left:8px;padding-right:8px}.cback td{font-size:12px}.cback td em{padding:2px 1px;min-width:24px}}

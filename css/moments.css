@@ -1,0 +1,47 @@
+/* Small moments (js/moments.js): rolling rank numbers, the crown on Profile */
+.rkn{position:relative}
+.pcrkt>.rkn{display:block}
+.ranksbar b[data-rr]{position:relative}
+.rolling{color:transparent!important}
+.rroll{position:absolute;inset:0 -14px;overflow:hidden;pointer-events:none;flex:none}
+.rroll>i{position:absolute;top:0;left:50%;transform:translateX(-50%);font-style:normal;white-space:nowrap}
+.rroll.r>i{left:auto;right:14px;transform:none}
+.crspot{position:relative;padding:0;border:0;-webkit-tap-highlight-color:transparent}
+.crspot>.crslot,.crspot>.crgold{grid-area:1/1;display:grid;place-items:center}
+.crspot>.crslot{color:#ffffff66}
+.crspot::before{content:"";position:absolute;inset:3px;border-radius:50%;border:1.5px dashed #ffffff59}
+.crspot.home::before{display:none}
+.crspot.home>.crslot{visibility:hidden}
+.crfly{position:absolute;z-index:30;display:grid;place-items:center;color:var(--gold);pointer-events:none;transform-origin:50% 88%}
+.crray{position:absolute;left:50%;top:50%;width:3px;height:10px;margin:-5px 0 0 -1.5px;border-radius:2px;background:var(--gold);transform:scaleY(0)}
+.rkarr{position:absolute;left:8px;right:0;margin:auto;width:11px;height:8px;pointer-events:none}
+.rkarr.up{bottom:calc(50% + 12px);background:#31A906;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.rkarr.dn{top:calc(50% + 12px);background:#D80101;clip-path:polygon(0 0,100% 0,50% 100%)}
+.rk:has(.rkp)>.rkarr.up{bottom:calc(50% + 17px)}
+.rk:has(.rkp)>.rkarr.dn{top:calc(50% + 17px)}
+.app.night .rkarr.up{background:#4FD321}
+.app.night .rkarr.dn{background:#FF5A5A}
+/* the tab on a dragged row: the tier it just entered (sits behind the row, sticking out of its top edge) */
+.ttab{position:absolute;left:44px;bottom:100%;height:26px;overflow:hidden;z-index:-1;background:var(--blue);color:#fff;border-radius:8px 8px 0 0;font-size:13px;line-height:26px;pointer-events:none}
+.ttab.below{bottom:auto;top:100%;border-radius:0 0 8px 8px}
+.ttab>b{display:block;padding:0 12px;font-weight:700;white-space:nowrap}
+.ttab>b.was{position:absolute;left:0;top:0}
+.rtable>.prow:has(>.ttab){overflow:visible;isolation:isolate;z-index:8;content-visibility:visible}
+
+/* Kyle (Dec 23): his nine picks */
+/* results header: star and X stay on the right after saving */
+.rfinal .hdr .hicons{justify-content:flex-end}
+/* a confirm with two choices */
+.cbtn.go{color:#fff;background:var(--blue)}
+.app.night .cbtn.go{color:#fff;background:var(--blue)}
+/* filter chips you can tap away */
+.chip.fchip{display:inline-flex;align-items:center;gap:2px;padding-right:5px;white-space:nowrap;overflow:hidden;position:relative}
+.chip.fchip::after{content:"";position:absolute;inset:-8px 0}
+.chip.fchip .ic{opacity:.7;flex:none}
+/* a Compare set waiting to be finished */
+.ckept{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#000613;color:#fff;font-size:13px;font-weight:700;line-height:18px;padding:5px 12px;border-radius:14px;white-space:nowrap;z-index:2;pointer-events:none}
+/* automatic backups */
+.abk .lrow{height:64px;padding-left:16px}
+.abkw{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid var(--line)}
+.abkw b,.card.light .abkw b{border:0;flex:none;align-self:auto;padding:0;display:block}
+.abkw small{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

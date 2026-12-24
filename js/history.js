@@ -14,6 +14,11 @@ const loadHistory = () => loading || (loading = fetch(new URL('../data/history.j
   .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(d => { DATA = d; })
   .catch(() => { loading = null; }));   // offline before it was ever saved: the card keeps showing this season, next card tries again
+// Kyle (Dec 24): 2026 minor league lines for prospects (data/minors-2026.json, from FanGraphs, private use only; how it was
+// made: /mnt/project-files/frk-history/minors-2026.json). Shown only under the right-hand menu's "Minors", labelled with the
+// level, so they never sit beside major league numbers unmarked.
+let MINORS = null;
+const loadMinors = () => MINORS ? Promise.resolve() : fetch(new URL('../data/minors-2026.json', import.meta.url)).then(r => r.ok ? r.json() : null).then(d => { MINORS = d; }).catch(() => { });
 
 const ROWS = {};
 /** A player's MLB seasons, oldest first: [{ y, team, g, ... }]. */
@@ -92,10 +97,11 @@ function bests(p, rows) {
 }
 
 // ---------------------------------------------------------------- the view (shared by every card while cards are open)
-export const KINDS = [['season', 'Season'], ['career', 'Career'], ['best3', 'Best 3 years'], ['bests', 'Career bests']];
+export const KINDS = [['season', 'Season'], ['career', 'Career'], ['best3', 'Best 3 years'], ['bests', 'Career bests'], ['minors', 'Minors']];
 const HELP = {
   best3: 'Top 3 straight years by points, averaged',
-  bests: 'Rates need 300 PA or 100 IP (40 in relief)'
+  bests: 'Rates need 300 PA or 100 IP (40 in relief)',
+  minors: '2026 minor league stats (FanGraphs)'
 };
 const START = { kind: 'season', y: NOW };
 let VIEW = START;
@@ -106,6 +112,7 @@ export function useSeasonView() {
   useEffect(() => {
     const f = () => bump(n => n + 1); subs.add(f);
     if (!DATA) loadHistory().then(tell);
+    if (!MINORS) loadMinors().then(tell);
     return () => { subs.delete(f); setTimeout(() => { if (!subs.size) VIEW = START; }); };
   }, []);
   return VIEW;
@@ -118,6 +125,21 @@ const span = rows => rows.length < 2 ? String(rows[0].y) : `${rows[0].y}–${row
 export function cardStats(p, view) {
   const rows = seasonsOf(p), list = rows.filter(r => r.y !== NOW).map(r => [r.y, r.team]).reverse();
   const out = { vals: {}, years: {}, list, now: view.y === NOW };
+  if (view.kind === 'minors') {
+    const all = MINORS && (p.group === 'pitchers' ? MINORS.pit : MINORS.bat)[p.id];
+    if (!all) { out.label = MINORS ? 'No 2026 minors' : '…'; return out; }
+    const lv = all.filter(r => r[0] !== 'MiLB'), r = all.find(x => x[0] === 'MiLB') || lv[0];
+    out.label = `2026 ${[...new Set(lv.map(x => x[0]))].join('/')}`;
+    if (p.group === 'pitchers') {
+      const [, g, gs, ip, w, l, sv, era, whip, k, bb] = r, inn = Math.floor(+ip) + Math.round((+ip % 1) * 10) / 3;
+      out.vals = { g: String(g), gs: String(gs), ip, w: String(w), l: String(l), sv: String(sv), era, whip: whip ?? D, k: String(k), bb: String(bb),
+        k9: (k * 9 / inn).toFixed(1), bb9: (bb * 9 / inn).toFixed(1), kbb: (k / Math.max(bb, 1)).toFixed(2) };
+    } else {
+      const [, g, pa, rr, hr, rbi, sb, avg, obp, slg] = r;
+      out.vals = { g: String(g), pa: String(pa), r: String(rr), hr: String(hr), rbi: String(rbi), sb: String(sb), avg, obp, slg, ops: (parseFloat(obp) + parseFloat(slg)).toFixed(3).replace(/^0/, '') };
+    }
+    return out;
+  }
   if (view.kind === 'season') {
     out.label = String(view.y);
     out.vals = lineOf(p, rows.filter(r => r.y === view.y));
@@ -131,6 +153,17 @@ export function cardStats(p, view) {
     if (run) out.vals = lineOf(p, run, 3);
   }
   return out;
+}
+
+/** The card back: every season with its line, the career line and the season of each best. rows is missing when there is nothing to show. */
+export function seasonTable(p) {
+  if (!DATA) return { state: loading ? 'loading' : 'failed' };
+  const rows = seasonsOf(p);
+  if (!rows.length) return { state: 'none' };
+  return {
+    rows: rows.map(r => ({ y: r.y, team: r.team, vals: { ...lineOf(p, [r]), ...(r.y === NOW ? p.s : {}) } })),   // this season is the app's own line, as on the boards
+    career: lineOf(p, rows), best: bests(p, rows).years, relief: p.group === 'pitchers' && sum(rows, 'gs') * 2 < sum(rows, 'g')
+  };
 }
 
 // Stats only the card shows (they fill its second page): [label, key].

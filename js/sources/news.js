@@ -7,29 +7,53 @@
 // server with a secret key. Never synthesise a factual headline: the sample adapter only shows
 // clearly labelled placeholders that make no claim about the player.
 
+import { BY_ID, TEAM_NAME } from '../data.js';
+
 const hash = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; };
 const H = 3600e3;
 
-// SAMPLE DATA: placeholders that show the layout of each kind of update. They say nothing real.
-const TEMPLATES = [
-  { category: 'injury', status: 'confirmed', priority: 1, headline: 'Sample injury update',
-    short_note: 'Placeholder. A real injury report would say what happened, the expected timeline and how it changes fantasy value.' },
-  { category: 'transaction', status: 'confirmed', priority: 2, headline: 'Sample transaction',
-    short_note: 'Placeholder. Trades, call-ups, demotions and signings would appear like this, with the date they became official.' },
-  { category: 'lineup', status: 'report', priority: 2, headline: 'Sample role report',
-    short_note: 'Placeholder. A reported change in batting order, rotation spot or bullpen role would show here, credited to its source.' },
-  { category: 'rumor', status: 'rumor', priority: 3, headline: 'Sample rumor',
-    short_note: 'Placeholder. Unconfirmed reports get their own label so they never read like official news.' },
-  { category: 'recap', status: 'confirmed', priority: 3, headline: 'Sample game recap',
-    short_note: 'Placeholder. Routine recaps stay low-key and never trigger a news dot.' }
+// DEMO ARTICLES (Kyle, Dec 23: "fake headlines that make this feel more real ... I just want to lock in the ui").
+// Made-up outlets, so nothing pretends to be a real publisher. The copy only restates the player's own 2026 line
+// from the app's data and claims nothing else about him (no injuries, trades or quotes). Tapping one says it's a demo.
+const OUTLETS = [{ name: 'Dugout Daily', mark: 'DD', color: '#2172D1' }, { name: 'Box Score Wire', mark: 'BW', color: '#E2532C' },
+  { name: 'The Bullpen Report', mark: 'BR', color: '#16A06B' }, { name: 'Diamond Notes', mark: 'DN', color: '#7A4FD6' }];
+const HIT = [
+  p => [`${p.last} looks to build on a ${p.s.hr}-homer season`,
+    `${p.first} ${p.last} finished 2026 with ${p.s.hr} home runs, ${p.s.rbi} RBI and a ${p.s.avg} average. The ${p.club} will lean on that bat again, and fantasy managers will watch where he hits in the order this spring.`],
+  p => [`Draft notes: where ${p.last} fits in 2027`,
+    `With ${p.s.r} runs and ${p.s.sb} steals last season, ${p.last} helps roto teams in more than one category. The question for drafters is how much of that ${p.s.ops} OPS carries into a new year.`],
+  p => [`${p.club} camp preview: five things to watch`,
+    `${p.first} ${p.last} is near the top of the list. After a ${p.s.avg}/${p.s.obp}/${p.s.slg} season, the focus is on keeping that approach steady through a long spring.`],
+  p => [`Category check: ${p.last}'s power and speed mix`,
+    `${p.s.hr} homers and ${p.s.sb} steals put ${p.last} in a useful spot for balanced builds. Here's how that line compares with other ${p.pos} options on the board.`]
+];
+const PIT = [
+  p => [`${p.last} aims to repeat a ${p.s.era} ERA season`,
+    `${p.first} ${p.last} threw ${p.s.ip} innings with ${p.s.k} strikeouts and a ${p.s.whip} WHIP in 2026. The ${p.club} will count on him again, and his workload is the number to watch this spring.`],
+  p => [`Draft notes: where ${p.last} fits in 2027`,
+    `A ${p.s.k9} K/9 against a ${p.s.bb9} BB/9 makes ${p.last} a steady source of strikeouts. Drafters weighing ${p.pos}s will want to know how that ratio holds up.`],
+  p => [`${p.club} pitching preview: what to expect`,
+    `${p.first} ${p.last} is one of the names in focus after ${p.s.w} wins and ${p.s.k} strikeouts last season. Here's how the staff lines up heading into camp.`],
+  p => [`Category check: ${p.last}'s ratios and volume`,
+    `${p.s.era} ERA, ${p.s.whip} WHIP, ${p.s.k} strikeouts. We look at what that line is worth in 5x5 leagues and where ${p.last} sits among ${p.pos}s.`]
+];
+const PROS = [
+  p => [`Prospect watch: ${p.first} ${p.last}`,
+    `${p.last} hasn't logged a big-league season yet, which makes him one of the bigger unknowns in the ${p.club}' plans. Here's what fantasy managers should keep an eye on.`],
+  p => [`Dynasty notes: is ${p.last} worth a stash?`,
+    `At ${p.age}, ${p.first} ${p.last} is a name dynasty players keep circling. We look at where he could fit if the call comes this season.`],
+  p => [`${p.club} camp preview: young players to watch`,
+    `${p.first} ${p.last} is on the list. Spring is the first chance for many fans to see him up close.`]
 ];
 function sampleFeed(pid, now) {
-  const h = hash(pid);
-  if (h % 5 === 0) return [];                             // some players have nothing, to show the empty state
-  const n = 1 + (h >> 3) % 3, ages = [2, 26, 74, 150];
+  const p0 = BY_ID[pid]; if (!p0) return [];
+  const p = { ...p0, club: TEAM_NAME[p0.team] || 'club', pos: (p0.pos || [])[0] || (p0.group === 'pitchers' ? 'pitcher' : 'hitter') };
+  const set = p0.prospect ? PROS : p0.group === 'pitchers' ? PIT : HIT;
+  const h = hash(pid), n = Math.min(set.length, 3 + (h % 2)), ages = [0.4, 6, 27, 76];   // 3 or 4 articles, newest first
   return Array.from({ length: n }, (_, i) => {
-    const t = TEMPLATES[(h + i * 2) % TEMPLATES.length];
-    return { ...t, event_id: `sample-${pid}-${i}`, provider: 'Sample data', published_at: new Date(now - (ages[i] + (h % 7)) * H).toISOString(), source_url: null, sample: true };
+    const [headline, short_note] = set[(h + i) % set.length](p), outlet = OUTLETS[(h + i) % OUTLETS.length];
+    return { event_id: `demo-${pid}-${i}`, provider: outlet.name, outlet, headline, short_note, category: 'recap', status: 'report', priority: 3,
+      published_at: new Date(now - (ages[i] + (h % 5) / 10) * H).toISOString(), source_url: null, sample: true, demo: true };
   });
 }
 // Links you save yourself on a player card (a small hand-picked feed; the publisher keeps the story).

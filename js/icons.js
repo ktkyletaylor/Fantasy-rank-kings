@@ -21,6 +21,11 @@ const F32 = {
   speed: "<path d=\"M14 7.5a1 1 0 0 1 1.55-.83l11.9 8.5a1 1 0 0 1 0 1.66l-11.9 8.5A1 1 0 0 1 14 24.5zM3.5 10h7a1.5 1.5 0 0 1 0 3h-7a1.5 1.5 0 0 1 0-3zM6 14.5h4.5a1.5 1.5 0 0 1 0 3H6a1.5 1.5 0 0 1 0-3zM3.5 19h7a1.5 1.5 0 0 1 0 3h-7a1.5 1.5 0 0 1 0-3z\" fill=\"currentColor\"/>",
   stopwatch: "<path d=\"M16 7a11 11 0 1 1 0 22a11 11 0 1 1 0-22zM16 10a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM14.5 12.5h3v6.5h-3zM12.5 2h7v3h-7zM23.6 6.5l2-2 2.4 2.4-2 2z\" fill-rule=\"evenodd\" clip-rule=\"evenodd\" fill=\"currentColor\"/>",
   sprout: "<path d=\"M14.5 15h3v13.5a1.5 1.5 0 0 1-3 0zM15.8 17.5C15.8 10.5 11.3 6 4 6c0 7.2 4.6 11.5 11.8 11.5zM16.2 14C16.2 7.8 20.2 4 28 4c0 6.4-4.2 10-11.8 10z\" fill=\"currentColor\"/>",
+  // Kyle (Dec 24): binoculars for Prospect Watch and the Prospects filter tile. Redrawn from Kyle's picture: one solid front-on
+  // shape, two big open lenses, joined body, two bumps on top (holes are reverse-wound circles, nonzero fill)
+  binoculars: "<path d=\"M1.0 20.5a7.5 7.5 0 1 1 15.0 0a7.5 7.5 0 1 1 -15.0 0z M16.0 20.5a7.5 7.5 0 1 1 15.0 0a7.5 7.5 0 1 1 -15.0 0z M7.0 9.5a3.5 3.5 0 1 1 7.0 0a3.5 3.5 0 1 1 -7.0 0z M18.0 9.5a3.5 3.5 0 1 1 7.0 0a3.5 3.5 0 1 1 -7.0 0z M7 10h18l1.5 5.5h-21z M12.8 14h6.4v9h-6.4z M4.3 20.5a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0z M19.3 20.5a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0z\" fill=\"currentColor\"/>",
+  // Kyle (Dec 24): 25 and Under. Blocky 25 over a chevron point: the outline of home plate.
+  u25: "<path d=\"M4 3h11v3.6h-11z M11.4 3h3.6v9.799999999999999h-3.6z M4 9.2h11v3.6h-11z M4 9.2h3.6v9.8h-3.6z M4 15.4h11v3.6h-11z M17 3h11v3.6h-11z M17 3h3.6v9.799999999999999h-3.6z M17 9.2h11v3.6h-11z M24.4 9.2h3.6v9.8h-3.6z M17 15.4h11v3.6h-11z M4 21h7l5 3.6 5-3.6h7L16 30z\" fill=\"currentColor\"/>",
   bandage: "<g transform=\"rotate(-45 16 16)\"><path d=\"M7 11h18a5 5 0 0 1 0 10H7a5 5 0 0 1 0-10zM13 14.5a1.25 1.25 0 1 0 0 .01zM19 14.5a1.25 1.25 0 1 0 0 .01zM13 17.5a1.25 1.25 0 1 0 0 .01zM19 17.5a1.25 1.25 0 1 0 0 .01z\" fill-rule=\"evenodd\" clip-rule=\"evenodd\" fill=\"currentColor\"/></g>",
   medcross: "<path d=\"M12 5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v7h7a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-7v7a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-7H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h7z\" fill=\"currentColor\"/>",
   hourglass: "<path d=\"M7 3.5A1.5 1.5 0 0 1 8.5 2h15a1.5 1.5 0 0 1 0 3H23v3c0 3.4-2.8 6-5 8 2.2 2 5 4.6 5 8v3h.5a1.5 1.5 0 0 1 0 3h-15a1.5 1.5 0 0 1 0-3H9v-3c0-3.4 2.8-6 5-8-2.2-2-5-4.6-5-8V5h-.5A1.5 1.5 0 0 1 7 3.5z\" fill=\"currentColor\"/>",
@@ -107,6 +112,7 @@ const S = {
   plus: 'M12 5v14M5 12h14',
   grip: 'M10 4v16M14 4v16',
   undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  refresh: 'M20 5v5h-5M19.5 10A8 8 0 1 0 20 13.5',
   crown: 'M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z',
   star: 'M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4 6.5 20.3l1-6.2L3 9.7l6.2-.9z',
   trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H4a3 3 0 0 0 4 4M16 6h4a3 3 0 0 1-4 4M12 13v4M8 21h8M9 17h6',

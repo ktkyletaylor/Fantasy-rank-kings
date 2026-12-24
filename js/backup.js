@@ -4,6 +4,8 @@
 // smaller per-device extras (own photos, motion values, tips seen, the mock account). No password is ever stored.
 // Older "Copy backup" text (the bare state) still restores.
 
+import { heal, PRE_LEAGUES } from './store.js';
+
 export const BACKUP_APP = 'fantasy-rank-kings';
 export const BACKUP_FORMAT = 1;
 const STATE_KEY = 'frk:v2';
@@ -64,12 +66,14 @@ export function parseBackup(text) {
     if (!validState(d.state)) throw new Error('This backup file is damaged.');
     const extras = {};
     for (const k of EXTRA_KEYS) if (typeof (d.extras || {})[k] === 'string') extras[k] = d.extras[k];
-    return { state: d.state, extras, exportedAt: d.exportedAt || null };
+    return { state: healed(d.state), extras, exportedAt: d.exportedAt || null };
   }
-  if (validState(d)) return { state: d, extras: {}, exportedAt: null };   // old "Copy backup" text
+  if (validState(d)) return { state: healed(d), extras: {}, exportedAt: null };   // old "Copy backup" text
   throw new Error('That does not look like a Rank Kings backup.');
 }
 
+// A backup can hold a damaged setting too; it gets the same repair as a save that is opened (store.js, heal).
+const healed = s => { heal(s); return s; };
 function validState(s) {
   return !!s && typeof s === 'object' && s.v === 2 && s.order && Array.isArray(s.order.baseball) && Array.isArray(s.lists || []);
 }
@@ -87,4 +91,32 @@ export function restoreExtras(extras) {
 // Kept so a restore can be undone: the state that was on the phone just before.
 export const PRE_RESTORE_KEY = 'frk:prerestore:v1';
 export function keepPreRestore() { const v = ls.get(STATE_KEY); if (v) ls.set(PRE_RESTORE_KEY, v); }
-export function preRestore() { try { return JSON.parse(ls.get(PRE_RESTORE_KEY) || 'null'); } catch (e) { return null; } }
+export function preRestore() { try { const s = JSON.parse(ls.get(PRE_RESTORE_KEY) || 'null'); return s && healed(s); } catch (e) { return null; } }
+
+// Kyle (Dec 23): automatic backups. The first time the app is used each day, the board as it was is set aside on this
+// phone (the last KEEP_DAYS days that changed), and once more right before a reset, an import or a restore.
+// They hold the main state only (rankings, tiers, lists, keepers, settings), newest first: [{ t, why, raw }].
+export const AUTO_KEY = 'frk:auto:v1';
+const KEEP_DAYS = 5, KEEP_EVENTS = 3;
+const dayOf = t => new Date(t).toDateString();
+export function autoBackups() { try { const a = JSON.parse(ls.get(AUTO_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function putAuto(list) {   // storage full: give up the oldest ones first
+  for (let a = list; a.length; a = a.slice(0, -1)) if (ls.set(AUTO_KEY, JSON.stringify(a))) return a;
+  return [];
+}
+export function autoBackup(why = 'day') {
+  const raw = ls.get(STATE_KEY); if (!raw) return false;
+  const list = autoBackups(), t = Date.now();
+  if (why === 'day' && list.some(x => x.why === 'day' && dayOf(x.t) === dayOf(t))) return false;
+  if (list[0] && list[0].raw === raw && why === 'day') return false;
+  let d = 0, e = 0;
+  return putAuto([{ t, why, raw }, ...list].filter(x => x.why === 'day' ? ++d <= KEEP_DAYS : ++e <= KEEP_EVENTS)).some(x => x.t === t);
+}
+export function readAuto(x) { try { const s = JSON.parse(x.raw); return validState(s) ? healed(s) : null; } catch (e) { return null; } }
+// The board itself matters more than its old copies: drop the oldest copy to make room. False when none are left.
+export function freeRoom() { const a = autoBackups(); if (!a.length) { if (!ls.get(PRE_LEAGUES)) return false; try { localStorage.removeItem(PRE_LEAGUES); } catch (e) { } return true; } try { localStorage.removeItem(AUTO_KEY); } catch (e) { } putAuto(a.slice(0, -1)); return true; }
+export function whenText(t, now = Date.now()) {
+  const time = new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const day = dayOf(t) === dayOf(now) ? 'Today' : dayOf(t) === dayOf(now - 864e5) ? 'Yesterday' : new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  return `${day}, ${time}`;
+}

@@ -160,7 +160,7 @@ export async function mountKeeperCards(root, { team, icons, done }) {
   function open() {
     const t = team, cs = t.players, regs = cs.filter(p => !p.na).length;
     $('dname').textContent = t.name; $('dname').classList.toggle('kc-long', t.name.length > 13);
-    $('dcount').textContent = `${regs}/${t.limit.reg} keepers${cs.length > regs ? ` · ${cs.length - regs}/${t.limit.na} NA` : ''}`;
+    $('dcount').textContent = t.limit.reg === Infinity ? `${cs.length} keepers` : `${regs}/${t.limit.reg} keepers${cs.length > regs ? ` · ${cs.length - regs}/${t.limit.na} NA` : ''}`;
     rail.innerHTML = cs.map((p, i) => slab(p, t, i)).join('');
     $('dots').innerHTML = cs.map(() => '<i></i>').join('');
     // Kyle: foil for the NA keepers, pearl for everyone else

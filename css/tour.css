@@ -710,3 +710,56 @@
 .otop .ologo{width:42px;height:42px}
 .onb3 .opg.align{justify-content:center;padding:0 0 24px}
 @media (max-height:700px){.onb3 .opg.align{padding:0 0 8px}}
+/* Kyle (Dec 23): "Plus is still showing over the checkmark". The d1/d3 class sits ON .pl, so the old rule above never
+   matched: the + now shrinks away while the demo check is up. */
+.wlists.demo .pl.d1>svg{animation:lpickout 4s var(--e-move) .8s infinite}
+.wlists.demo .pl.d3>svg{animation:lpickout 4s var(--e-move) 1.6s infinite}
+/* Kyle (Dec 23): the title and words sit right under the window (top of the words rail); the button stays at one
+   height under the rail and the dots stay at the very bottom. */
+.onb3 .ow{justify-content:flex-start;padding-top:14px}
+.onb3 .owin{-webkit-mask:linear-gradient(#000 calc(100% - 28px),#0000);mask:linear-gradient(#000 calc(100% - 28px),#0000)}
+.onb3.at0 .owin,.onb3.at4 .owin{-webkit-mask:none;mask:none}
+/* Kyle (Dec 23): logo splash. The logo starts big in the middle, then shrinks up into the centre of the top bar.
+   The window, words and button ride up from below; Skip drops in from above. On first launch (boot) onboarding is
+   already in place, so the splash is the first thing you see. */
+.onb3 .otop{position:relative;justify-content:center}
+.onb3 .oskip{position:absolute;right:26px;top:50%;margin-top:-17px}
+.onb3 .otop .ologo{transform-origin:50% 50%;transition:transform var(--m-slow) var(--e-move)}
+.onb3.osplash .otop .ologo{transform:translateY(var(--spy)) scale(3.4)}
+.onb3 .obody,.onb3 .obot,.onb3 .oskip{transition:transform var(--m-slow) var(--e-enter)}
+.onb3 .obot{transition-delay:60ms}
+.onb3.osplash .obody,.onb3.osplash .obot{transform:translateY(110vh)}
+.onb3.osplash .oskip{transform:translateY(-120px)}
+.onb.boot:not(.leaving){transform:none;transition:none}
+/* Kyle (Dec 23): no borders on the start choices; picked = white with the gold tick */
+.onb3 .osrc,.onb3 .osrc.on{border:0;padding:12px 16px}
+@media (max-height:700px){.onb3 .osrc,.onb3 .osrc.on{padding:8px 14px}}
+.onb3 .owrail{align-items:flex-start}
+.onb3 .owords{transition:height var(--m-slow) var(--e-move)}
+.onb3.osplash .otop .ologo{transition:none}
+.onb3.osplash0 .otop .ologo{visibility:hidden}
+/* Kyle (Dec 23): the Rankings tip only targets. Pull 1: tap Target, green; the green wash sweeps in as the drawer closes
+   and holds. Pull 2: tap Target again, it goes grey; the wash wipes out right to left as the drawer closes. Avoid never lights. */
+.qa3 .wdrawer>.qav{animation:qa3g1 9s var(--e-move) .5s infinite}
+.qa3 .wdrawer>.qtg{animation:qa3g2 9s var(--e-move) .5s infinite,qa3grn3 9s var(--e-move) .5s infinite}
+@keyframes qa3grn3{0%,19%{color:#D7DCDE}20.5%,60%{color:#31A906}61.5%,100%{color:#D7DCDE}}
+.qa3 .qtap{animation:qa3tap3 9s var(--e-move) .5s infinite}
+@keyframes qa3tap3{0%,15%{transform:translateX(52px) scale(0)}17%{transform:translateX(52px) scale(1)}19%{transform:translateX(52px) scale(.82)}21%{transform:translateX(52px) scale(1)}23%,56%{transform:translateX(52px) scale(0)}
+  58%{transform:translateX(52px) scale(1)}60%{transform:translateX(52px) scale(.82)}62%{transform:translateX(52px) scale(1)}64%,100%{transform:translateX(52px) scale(0)}}
+.qa3 .wrow.pull .wmain::before{animation:none;clip-path:inset(0 100% 0 0)}
+.qa3 .wrow.pull .wmain::after{animation:qa3wg3 9s var(--e-move) .5s infinite}
+@keyframes qa3wg3{0%,24%{clip-path:inset(0 100% 0 0)}36%,65%{clip-path:inset(0 0 0 0)}77%,100%{clip-path:inset(0 100% 0 0)}}
+/* splash: the sports ball ripple sits behind everything on the blue */
+.onb3 .oballs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.onb3>.otop,.onb3>.obody,.onb3>.obot{position:relative}
+/* Dec 23: the onboarding pictures are now taken at an iPhone's in-app size (402 wide, as Kyle's phone shows the app),
+   so positions on them are in 402px units. */
+.onb3 .opg{--k:calc(var(--pw) / 402)}
+.onb3 .oblank,.onb3 .omv{width:calc(var(--k) * 358px)}
+.onb3 .otap{left:calc(var(--k) * 326px - 22px);top:calc(var(--k) * 32px - 22px)}
+/* Kyle (Dec 24): no all caps except player details and stats. Labels in onboarding and the tips use normal case. */
+.onb3 .olbl{text-transform:none;letter-spacing:0;font-size:13px}
+.onb3 .opg.align h4{text-transform:none;letter-spacing:0;font-size:15px;font-weight:700}
+.onb3 .osample{text-transform:none;letter-spacing:0;font-size:11px}
+.fd4 .fmhead b{text-transform:none;letter-spacing:0;font-size:13px}
+.cor{text-transform:none}

@@ -1,39 +1,146 @@
-import { PLAYERS, BY_ID, SEED_ORDER, SEED_TIERS, SYSTEM_LISTS, SPORTS, LEAGUE, TIER_SYSTEMS, OLD_PRED_LISTS } from './data.js';
+import { PROSPECTS, PLAYERS, BY_ID, SEED_ORDER, SEED_TIERS, SYSTEM_LISTS, PROSPECTS_V1, UNDER_25, under25Players, OLD_PICKS, SPORTS, LEAGUE, TIER_SYSTEMS, OLD_PRED_LISTS } from './data.js';
+import { suggestName, nameBoard, isLibraryName, isStacked, unstack } from './tiernames.js';
+import { COLLECTIONS } from './tiersets.js';
+import { ensureLeague, moveLeague, healLeagues, keepLimit } from './leagues.js';
+export * from './leagues.js';   // My leagues: S.switchLeague, S.leagueViews, S.keepLimit...
 
 const KEY = 'frk:v2';
 
+// Kyle (Dec 23): "A brand new user starts with no teams, keepers, or targets." His own league (data.js LEAGUE) used to be
+// everyone's start. A phone or browser that opened the app before this, but never saved a change, still gets it: the
+// league only ever lived in the built-in data there. START_KEY marks a phone that began on the empty start.
+const START_KEY = 'frk:start:v1';
+const OPENED_BEFORE = (() => { try { return !localStorage.getItem(START_KEY) && Object.keys(localStorage).some(k => k.startsWith('frk:')); } catch (e) { return false; } })();
+
+const starter25 = order => { const { max, ...l } = UNDER_25; return { ...l, players: under25Players(order) }; };
 export function initialState() {
-  const s0 = {
+  return {
     v: 2, sport: 'baseball', board: 'overall', theme: 'auto', themeAuto: 1, format: 'Roto', name: 'Rank King',
     order: { baseball: SEED_ORDER.slice() },
     tiers: { baseball: JSON.parse(JSON.stringify(SEED_TIERS)) },
-    lists: JSON.parse(JSON.stringify(SYSTEM_LISTS)),
-    filters: { keepers: true, age: 'all', pos: 'all', grp: 'all', league: 'all', bats: 'all', throws: 'all', ranges: [] },
+    lists: [...JSON.parse(JSON.stringify(SYSTEM_LISTS)), starter25(SEED_ORDER)], starterLists: 1, prospectsSeen: [...PROSPECTS],
+    filters: { keepers: true, prospects: false, age: 'all', pos: 'all', grp: 'all', league: 'all', bats: 'all', throws: 'all', ranges: [] },
     cols: { hitters: ['age', 'avg'], pitchers: ['ip', 'era'] },
     recent: ['bobby-witt-jr', 'cal-raleigh', 'paul-skenes'],
     compareGroup: 'hitters', highlight: true, seenTip: false, rankedCount: 0,
-    tierSys: { baseball: 'classic' }, tierNames2: 1, tierNames3: 1, tierNames4: 1, tierNames5: 1
+    tierSys: { baseball: 'classic' }, tierNames2: 1, tierNames3: 1, tierNames4: 1, tierNames5: 1, tierNames6: 1, tierSet: {}, tierOwn: {},
+    keeperTeams: [], keeperOf: {}, leagueImport: LEAGUE_IMPORT, leagues: [], activeLeague: ''
   };
-  return importLeague(s0);
 }
 
-export function load() {
+// Damaged saves (testing plan, Dec 23): one setting of the wrong kind used to leave a blank screen. Every part the app
+// draws from is checked, and only the damaged part goes back to its default; rankings, tiers and lists around it stay.
+// Changes s in place and returns true if anything was repaired. Parts that are missing are left to initialState().
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const isStr = v => typeof v === 'string';
+const GROUPS = Object.keys(SPORTS.baseball.groups);
+const FILTER_OK = {
+  keepers: v => typeof v === 'boolean',
+  age: v => isStr(v) || (isObj(v) && isStr(v.m)),
+  pos: v => isStr(v) || (Array.isArray(v) && v.every(isStr)),
+  grp: isStr, league: isStr, bats: isStr, throws: isStr,
+  ranges: v => Array.isArray(v) && v.every(r => isObj(r) && GROUPS.includes(r.group) && isStr(r.key) && Number.isFinite(r.min) && Number.isFinite(r.max))
+};
+const statOK = g => k => SPORTS.baseball.groups[g].stats.some(x => x[1] === k);
+export function heal(s) {
+  const base = initialState();
+  let fixed = false;
+  const fix = (o, k, v) => { fixed = true; if (v === undefined) delete o[k]; else o[k] = v; };
+  const kind = v => Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v;
+  for (const k of Object.keys(base)) if (k in s && kind(s[k]) !== kind(base[k]) && !/^(tierNames|seenTip|highlight|themeAuto|leagueImport)/.test(k)) fix(s, k, base[k]);
+  if ('sport' in s && !(SPORTS[s.sport] && SPORTS[s.sport].live)) fix(s, 'sport', base.sport);
+  if ('board' in s && !boardMembers(s.board).length) fix(s, 'board', base.board);
+  if ('compareGroup' in s && !GROUPS.includes(s.compareGroup)) fix(s, 'compareGroup', base.compareGroup);
+  if (s.order && !Array.isArray(s.order.baseball)) fix(s.order, 'baseball', base.order.baseball);
+  if (s.filters) for (const [k, ok] of Object.entries(FILTER_OK)) if (!ok(s.filters[k]) && !(s.filters[k] === undefined && (k === 'grp' || k === 'ranges'))) fix(s.filters, k, base.filters[k]);
+  if (s.cols) for (const g of GROUPS) { const good = Array.isArray(s.cols[g]) ? s.cols[g].filter(statOK(g)) : [];
+    if (!good.length || good.length !== s.cols[g].length) fix(s.cols, g, good.length ? good : base.cols[g]); }
+  if (s.tiers) {
+    if (!isObj(s.tiers.baseball)) fix(s.tiers, 'baseball', base.tiers.baseball);
+    for (const [b, t] of Object.entries(s.tiers.baseball)) {
+      const good = Array.isArray(t) ? t.filter(x => Array.isArray(x) && Number.isFinite(x[0]) && isStr(x[1])) : null;
+      if (!good || good.length !== t.length) fix(s.tiers.baseball, b, good || base.tiers.baseball[b]);
+    }
+  }
+  if (s.lists) {
+    const good = s.lists.filter(l => isObj(l) && isStr(l.id) && isStr(l.name));
+    if (good.length !== s.lists.length) fix(s, 'lists', good);
+    for (const l of s.lists) {
+      const ps = Array.isArray(l.players) ? l.players.filter(id => BY_ID[id]) : [];
+      if (!Array.isArray(l.players) || ps.length !== l.players.length) fix(l, 'players', ps);
+      if ('tiers' in l && !(Array.isArray(l.tiers) && l.tiers.every(x => Array.isArray(x) && Number.isFinite(x[0]) && isStr(x[1])))) fix(l, 'tiers');
+    }
+    // The app counts on its own lists being there (Target and Avoid, Compare, Keepers). A lost one comes back empty.
+    // Kyle (Dec 24): Prospect Watch arrives on saved phones this way, filled with the prospects in that phone's ranking order,
+    // right after Watchlist. Nothing else in the lists changes.
+    for (const l of SYSTEM_LISTS) if (!s.lists.some(x => x.id === l.id)) {
+      const players = l.players.length ? (s.order?.baseball || SEED_ORDER).filter(id => l.players.includes(id)) : [];
+      const w = s.lists.findIndex(x => x.id === 'watchlist');
+      if (l.id === 'prospects' && w >= 0) s.lists.splice(w + 1, 0, { ...l, players }); else s.lists.push({ ...l, players });
+      fixed = true;
+    }
+    // The list's name and icon follow data.js, so a rename there reaches every phone.
+    for (const l of s.lists) if (l.id === 'prospects') { const d = SYSTEM_LISTS.find(x => x.id === 'prospects'); if (l.name !== d.name || l.icon !== d.icon) { l.name = d.name; l.icon = d.icon; fixed = true; } }
+  }
+  if (s.recent && !s.recent.every(id => BY_ID[id])) fix(s, 'recent', s.recent.filter(id => BY_ID[id]));
+  if (s.keeperTeams && !s.keeperTeams.every(t => isObj(t) && isStr(t.id) && isStr(t.name))) fix(s, 'keeperTeams', s.keeperTeams.filter(t => isObj(t) && isStr(t.id) && isStr(t.name)));
+  if (s.keeperOf) for (const [id, k] of Object.entries(s.keeperOf)) if (!isObj(k)) fix(s.keeperOf, id);
+  // Settings that only exist once they've been used: a damaged one is simply forgotten.
+  for (const k of ['teamColors', 'posPick', 'oneStat', 'findCols', 'statOrder', 'prices', 'newsLinks']) if (k in s && !isObj(s[k])) fix(s, k);
+  for (const k of ['findCols', 'statOrder']) if (s[k]) for (const [g, v] of Object.entries(s[k])) if (!Array.isArray(v)) fix(s[k], g);
+  if ('settled' in s && !Array.isArray(s.settled)) fix(s, 'settled');
+  if (healLeagues(s, statOK)) fixed = true;
+  return fixed;
+}
+
+// Kyle (Dec 24, My leagues): whatever was saved is opened as before; then, once, its teams and keepers get a league (leagues.js).
+export const load = opts => moveLeague(openSave(opts), save);
+// Any saved state that isn't being opened from the phone itself: an imported backup, an automatic one, an undone import.
+export const fromSave = st => ensureLeague({ ...initialState(), ...st });
+
+// saved: read what is saved on the phone first (used after a crash, when the hot-reload copy may be older).
+function openSave({ saved } = {}) {
   const base = initialState();
   let raw;
   try {
-    raw = window.claude?.hot?.data?.state || JSON.parse(localStorage.getItem(KEY) || 'null');
+    const hot = window.claude?.hot?.data?.state, disk = () => JSON.parse(localStorage.getItem(KEY) || 'null');
+    raw = saved ? disk() || hot : hot || disk();
     if (raw && raw.v === 2) {
       const s = { ...base, ...raw };
+      const before = JSON.stringify(raw);                  // heal works in place, on the parts s shares with raw
+      if (heal(s)) { try { localStorage.setItem('frk:prerepair:v1', before); } catch (e) { } save(s); }
       // Keep any player added to the data later.
       const known = new Set(s.order.baseball);
       for (const id of SEED_ORDER) if (!known.has(id)) s.order.baseball.push(id);
       s.order.baseball = s.order.baseball.filter(id => BY_ID[id]);
+      // Kyle (Dec 23): a player listed twice in the order shows up twice on a board (once far above his rank). Keep the
+      // later spot, the one his rank number already showed, and keep a copy of the state as it was.
+      { const o = s.order.baseball, seen = new Set(), keep = [];
+        for (let i = o.length - 1; i >= 0; i--) if (!seen.has(o[i])) { seen.add(o[i]); keep.push(o[i]); }
+        if (keep.length !== o.length) { try { localStorage.setItem('frk:prerepair:v1', JSON.stringify(raw)); } catch (e) { }
+          s.order = { ...s.order, baseball: keep.reverse() }; } }
       // Kyle (Dec 22): AL/NL MVP lists made from the old suggestions were plain lists; make them real predictions
       // (gold trophy, Predictions section, lock and share). Players stay, nothing gets locked.
       for (const l of s.lists) { const a = !l.kind && OLD_PRED_LISTS[l.name];
         if (a) Object.assign(l, { kind: 'prediction', predict: a, predictTitle: l.name }); }
+      // Kyle (Dec 24, rookie rule): players who become prospects are added to Prospect Watch once, each in his place by this
+      // phone's ranking order; players Kyle took out, and his order, stay as he left them. prospectsSeen = ids already offered.
+      { const seen = new Set(Array.isArray(raw.prospectsSeen) ? raw.prospectsSeen : PROSPECTS_V1), pw = s.lists.find(l => l.id === 'prospects');
+        const add = [...PROSPECTS].filter(id => !seen.has(id));
+        if (add.length) { if (pw) { const rk = new Map(s.order.baseball.map((id, i) => [id, i]));
+            for (const id of add.sort((a, b) => rk.get(a) - rk.get(b))) { if (pw.players.includes(id)) continue;
+              const at = pw.players.findIndex(x => (rk.get(x) ?? 1e9) > rk.get(id)); pw.players.splice(at < 0 ? pw.players.length : at, 0, id); } }
+          s.prospectsSeen = [...new Set([...seen, ...PROSPECTS])]; save(s); } }
+      // Kyle (Dec 24): once, a saved phone gets the 25 and Under starting list (in its own ranking order), unless it has one.
+      // Kyle (Dec 24): 25 and Under got its own home plate icon; a list still on the first icon moves to it.
+      { const u = s.lists.find(l => l.id === UNDER_25.id && l.icon === 'sprout'); if (u) { u.icon = UNDER_25.icon; save(s); } }
+      if (!raw.starterLists) { if (!s.lists.some(l => l.id === UNDER_25.id)) s.lists = [...s.lists, starter25(s.order.baseball)]; s.starterLists = 1; save(s); }
       // Kyle (Dec 21): Day/Night follows the phone's appearance by default; Day or Night in Profile overrides it. Once, move to Auto.
       if (!raw.themeAuto) { s.theme = 'auto'; s.themeAuto = 1; save(s); }
+      // Kyle (Dec 24, "Lower Lower Near Elite" "annoys me"): once, tiers the app named by stacking Lower or Fringe get real names.
+      if (!raw.tierNames6) { const sys = tierSystem(s);
+        for (const sp of Object.keys(s.tiers)) for (const b of Object.keys(s.tiers[sp] || {})) s.tiers[sp][b] = unstack(sys, s.tiers[sp][b]);
+        s.tierNames6 = 1; save(s); }
       // Check raw, not s: the fresh base already carries the flag.
       if ((raw.leagueImport || 0) < LEAGUE_IMPORT) { const m = importLeague(s); save(m); return m; }
       // Kyle (Dec 23): Classic is the default again. Once, a board on Scouting Report (or no pick) switches to Classic:
@@ -56,11 +163,14 @@ export function load() {
   } catch (e) { /* storage unavailable or unreadable: start fresh */ }
   // Saved rankings that can't be opened are set aside, not overwritten by the next save, so they can still be rescued.
   try { const t = localStorage.getItem(KEY); if (t && t !== 'null') localStorage.setItem('frk:rescue:v1', t); } catch (e) { /* ignore */ }
+  if (OPENED_BEFORE) { for (const l of base.lists) if (OLD_PICKS[l.id]) l.players = OLD_PICKS[l.id].slice();
+    const m = importLeague(base); save(m); return m; }   // saved right away, so it no longer depends on the built-in data
+  try { localStorage.setItem(START_KEY, '1'); } catch (e) { /* ignore */ }
   return base;
 }
 
 export function save(s) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
+  try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; }   // false = this phone's storage is full or blocked
 }
 
 // ---------- queries ----------
@@ -70,6 +180,8 @@ export function boardMembers(board, sport = 'baseball') {
   const all = PLAYERS.filter(p => p.sport === sport);
   if (board === 'overall') return all;
   if (board === 'hitters' || board === 'pitchers') return all.filter(p => p.group === board);
+  // Kyle (Dec 23): Utility = hitters eligible at more than one position. OF counts as one, DH doesn't count.
+  if (board === 'UTIL') return all.filter(p => p.group === 'hitters' && new Set(p.pos.filter(x => x !== 'DH')).size > 1);
   return all.filter(p => p.pos.includes(board));
 }
 
@@ -111,6 +223,7 @@ export function applyFilters(s, ids) {
   return ids.filter(id => {
     const p = BY_ID[id];
     if (!f.keepers && inList(s, 'keepers', id)) return false;
+    if (f.prospects && !PROSPECTS.has(id)) return false;
     // Kyle (Dec 19, Figma filter): age is All / Under N / Over N / Between A and B (inclusive). Old saves keep their presets.
     const ag = f.age;
     if (ag && typeof ag === 'object') {
@@ -143,6 +256,7 @@ export const teamColor = t => { const o = TEAM_COLORS[t], i = teamPicks[t] ?? (o
 export function activeFilterChips(f) {
   const c = [];
   if (!f.keepers) c.push(['keepers', 'Hide keepers']);
+  if (f.prospects) c.push(['prospects', 'Prospects']);
   const al = ageLabel(f.age); if (al) c.push(['age', al]);
   if (f.grp && f.grp !== 'all') c.push(['grp', f.grp === 'pitchers' ? 'Pitchers' : 'Hitters']);
   if (posList(f).length) c.push(['pos', posList(f).join(', ')]);
@@ -151,6 +265,13 @@ export function activeFilterChips(f) {
   if (f.throws !== 'all') c.push(['throws', 'Throws ' + f.throws]);
   for (const r of f.ranges || []) c.push(['range', `${rangeKeyLabel(r)} ${fmtStat(r.min, r.dec)}–${fmtStat(r.max, r.dec)}`]);
   return c;
+}
+// Take one chip's filter away and leave the rest. n = which stat range (they share the key 'range').
+export function dropFilter(s, key, n = 0) {
+  return update(s, x => {
+    if (key === 'range') x.filters.ranges = (x.filters.ranges || []).filter((_, i) => i !== n);
+    else x.filters[key] = initialState().filters[key];
+  });
 }
 // Age filter text: null when no age filter is set.
 export function ageLabel(ag) {
@@ -170,6 +291,7 @@ const copy = s => JSON.parse(JSON.stringify(s));
 
 // Put a board's new order back into the master order, re-using that board's slots.
 export function writeBoardOrder(s0, board, newIds) {
+  newIds = [...new Set(newIds)];   // a repeated id would copy that player into two spots and drop another
   const s = copy(s0);
   const master = s.order[s.sport];
   const set = new Set(newIds);
@@ -179,12 +301,30 @@ export function writeBoardOrder(s0, board, newIds) {
   return s;
 }
 
+// Kyle (Dec 24, "If I move Devers up, does Olson become 61? Or 45?" -> 45): moving ONE player on any board, position
+// boards and filtered lists included, puts him right in front of the player he passed (moving up) or right behind the one
+// he was dropped below (moving down) in the overall order. Everyone in between, at every position, slides one spot.
+// oldIds/newIds = the list as shown before and after the move (only id changed place).
+export function placeOrder(master, oldIds, newIds, id) {
+  const i = oldIds.indexOf(id), j = newIds.indexOf(id), m = master.slice(), from = m.indexOf(id);
+  if (i < 0 || j < 0 || i === j || from < 0) return master;
+  const a = j < i ? newIds[j + 1] : newIds[j - 1];
+  if (m.indexOf(a) < 0) return master;
+  m.splice(from, 1);
+  m.splice(m.indexOf(a) + (j < i ? 0 : 1), 0, id);
+  return m;
+}
+export function placeInBoard(s0, oldIds, newIds, id) {
+  const s = copy(s0);
+  s.order[s.sport] = placeOrder(s.order[s.sport], oldIds, newIds, id);
+  return s;
+}
 export function moveInBoard(s, board, id, delta) {
   const ids = boardIds(s, board);
   const i = ids.indexOf(id), j = Math.max(0, Math.min(ids.length - 1, i + delta));
   if (i < 0 || i === j) return s;
-  ids.splice(i, 1); ids.splice(j, 0, id);
-  return writeBoardOrder(s, board, ids);
+  const nids = ids.slice(); nids.splice(i, 1); nids.splice(j, 0, id);
+  return placeInBoard(s, ids, nids, id);
 }
 
 export function setTiers(s0, board, tiers) {
@@ -197,8 +337,10 @@ export function setTiers(s0, board, tiers) {
 // ---------- tier systems (Kyle, Dec 19) ----------
 // s.tierSys = { sport: systemId }. Tiers still carry their own names; a system only names new tiers and,
 // when picked, renames the tiers that still have a preset name. Names you typed yourself are never touched.
-export const tierSystems = s => TIER_SYSTEMS[s.sport] || TIER_SYSTEMS.baseball;
-export const tierSystem = s => { const all = tierSystems(s), id = (s.tierSys || {})[s.sport]; return all.find(x => x.id === id) || all[0]; };
+// s.tierSet = { board: setId } is the set picked for one board; a board without one follows s.tierSys.
+const SETS = [...TIER_SYSTEMS.baseball, ...COLLECTIONS];
+export const tierSystems = s => SETS;
+export const tierSystem = s => { const all = tierSystems(s), id = (s.tierSet || {})[s.board] || (s.tierSys || {})[s.sport]; return all.find(x => x.id === id) || all[0]; };
 // Kyle (Dec 20): named systems with in-between names (Scouting Report) fill a board of any size from one ladder:
 // 3 = the short set, 4 = drop the 4th level, 5 = the five levels, 6+ = in-between names slot in under their level
 // in the order Super Stars, Rising Stars, Solid Contributors, Sleepers, Deep Cuts; past that, Tier N.
@@ -210,14 +352,43 @@ export function tierLadder(sys, total) {
   return sys.names.flatMap(n => sys.under[n] && extra.includes(sys.under[n]) ? [n, sys.under[n]] : [n]);
 }
 export const presetName = (sys, i, total) => sys.num ? `Tier ${i + 1}` : (tierLadder(sys, total)[i] || `Tier ${i + 1}`);
-const isPreset = (s, name) => /^Tier \d+$/.test(name) || /^(Fringe|Lower) /.test(name) || tierSystems(s).some(x => (x.names && x.names.includes(name)) || (x.old && x.old.includes(name)) || x.top === name || (x.under && Object.values(x.under).includes(name)));
+// Names typed by hand are remembered (s.tierOwn), so a collection never replaces one, even if it matches a library name.
+export const isTyped = (s, name) => !!(s.tierOwn || {})[name] || !isPreset(s, name);
+export const setsFor = s => { const b = s.board; return SETS.filter(x => !x.only || x.only.includes(b)).sort((a, c) => !!c.only - !!a.only); };
+export function namesFrom(s, sys, tiers) {
+  const ats = tiers.map(t => t[0]);
+  const names = sys.num ? ats.map((_, i) => `Tier ${i + 1}`) : sys.theme || tierLadder(sys, ats.length).length < ats.length ? nameBoard(sys, sys.names, ats) : ats.map((_, i) => tierLadder(sys, ats.length)[i]);
+  return tiers.map((t, i) => isTyped(s, t[1]) ? t : [t[0], names[i]]);
+}
+export function applySet(s0, id) {
+  const s = copy(s0), b = s.board, sys = SETS.find(x => x.id === id);
+  s.tiers[s.sport][b] = namesFrom(s, sys, s.tiers[s.sport][b] || []);
+  s.tierSet = { ...(s.tierSet || {}), [b]: id };
+  return s;
+}
+// Name one tier (by its place on the board). A name another tier has is swapped with it.
+export function nameTier(s0, i, name, typed) {
+  const s = copy(s0), t = s.tiers[s.sport][s.board], j = t.findIndex((x, k) => k !== i && x[1] === name);
+  s.tierOwn = { ...(s.tierOwn || {}) }; const was = t[i][1];
+  if (typed) s.tierOwn[name] = 1; else if (j < 0) delete s.tierOwn[name];
+  if (j >= 0) t[j] = [t[j][0], was];
+  t[i] = [t[i][0], name];
+  return s;
+}
+const isPreset = (s, name) => /^Tier \d+$/.test(name) || isStacked(name) || isLibraryName(name) || tierSystems(s).some(x => (x.names && x.names.includes(name)) || (x.old && x.old.includes(name)) || x.top === name || (x.under && Object.values(x.under).includes(name)));
 // Numbered names go by order, so they re-flow when a tier is added, moved or removed. Named systems keep their
-// names; a tier slipped in between gets a name built from the one above it (see suggestTier in app.js).
+// names; a tier slipped in between gets a name of its own (see tiernames.js).
 export function reflowTiers(s, list, force) {
   const sys = tierSystem(s), sorted = list.slice().sort((a, b) => a[0] - b[0]);
   if (!sys.num && !force) return sorted;
-  return sorted.map((t, i) => isPreset(s, t[1]) ? [t[0], presetName(sys, i, sorted.length)] : t);
+  const base = sys.num ? [] : tierLadder(sys, sorted.length);
+  if (!sys.num && sorted.length > base.length) {           // more tiers than the set has names
+    const names = nameBoard(sys, base, sorted.map(t => t[0]));
+    return sorted.map((t, i) => isPreset(s, t[1]) ? [t[0], names[i]] : t);
+  }
+  return sorted.map((t, i) => !isTyped(s, t[1]) ? [t[0], presetName(sys, i, sorted.length)] : t);
 }
+export const suggestTier = (s, tiers, n) => suggestName(tierSystem(s), tiers, n);
 export function setTierSystem(s0, id) {
   const s = copy(s0);
   s.tierSys = { ...(s.tierSys || {}), [s.sport]: id };
@@ -249,8 +420,7 @@ export function toggleInList(s0, listId, ids, on) {
 // Each keeper belongs to one team in the league. A team keeps 8 at most: 6 regular and 2 NA.
 // s.keeperTeams = [{ id, name }], s.keeperOf = { playerId: { team, na } }. The Keepers list stays the
 // record of who is a keeper; keeperOf says where.
-export const KEEP_LIMIT = { reg: 6, na: 2 };
-// Kyle's league (data.js LEAGUE) replaces the starter keepers once. Targets he named join the Target list;
+// Kyle's league (data.js LEAGUE), for phones from before Dec 23 only (see START_KEY). It replaces the starter keepers once. Targets he named join the Target list;
 // the starter demo targets leave it, and anything he added himself stays.
 const LEAGUE_IMPORT = 1;
 const DEMO_TARGETS = ['konnor-griffin', 'kevin-mcgonigle', 'payton-tolle', 'nick-kurtz', 'chase-burns'];
@@ -278,7 +448,7 @@ export function teamCounts(s, tid, except = []) {
 }
 export const teamKeepers = (s, tid) => (listById(s, 'keepers')?.players || []).filter(pid => s.keeperOf?.[pid]?.team === tid);
 // Room for n more players in one kind of slot? Players already on that team don't count twice.
-export const teamRoom = (s, tid, na, ids = []) => KEEP_LIMIT[na ? 'na' : 'reg'] - teamCounts(s, tid, ids)[na ? 'na' : 'reg'];
+export const teamRoom = (s, tid, na, ids = []) => keepLimit(s)[na ? 'na' : 'reg'] - teamCounts(s, tid, ids)[na ? 'na' : 'reg'];
 
 export function assignKeepers(s0, ids, tid, na) {
   const s = toggleInList(s0, 'keepers', ids, true);
@@ -290,7 +460,7 @@ export function addKeeperTeam(s0, name) {
   const s = copy(s0);
   const id = 't' + Date.now().toString(36);
   s.keeperTeams = [...(s.keeperTeams || []), { id, name }];
-  return [s, id];
+  return [ensureLeague(s), id];
 }
 export const renameKeeperTeam = (s0, tid, name) => update(s0, s => { const t = s.keeperTeams.find(x => x.id === tid); if (t) t.name = name; });
 // Removing a team takes its players off the Keepers list.

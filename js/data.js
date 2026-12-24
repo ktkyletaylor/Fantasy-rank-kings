@@ -107,6 +107,32 @@ const TEAM_ABBR = {
   'Yankees': 'NYY', 'Athletics': 'ATH', 'Phillies': 'PHI', 'Pirates': 'PIT', 'Padres': 'SD', 'Giants': 'SF',
   'Mariners': 'SEA', 'Cardinals': 'STL', 'Rays': 'TB', 'Rangers': 'TEX', 'Blue Jays': 'TOR', 'Nationals': 'WSH'
 };
+// Kyle (Dec 24, "Yes rookie rule. That's how our league rules"): a prospect is anyone still a rookie by MLB's rule: no more
+// than 130 career MLB at-bats and no more than 50 innings (days on the roster aren't in our data). Career = data/history.json,
+// 2026 included; two-way players count both sides. Players with no MLB line count as zero. Made by
+// /mnt/project-files/frk-history/rookies.py; run it again when the player pool or history changes.
+// Teruaki Sato counts: he played in Japan, and MLB's rule makes him a rookie (Kyle was told).
+export const PROSPECTS = new Set(['kade-anderson', 'teruaki-sato', 'joshua-baez', 'josue-de-paula', 'walker-jenkins', 'kaelen-culpepper',
+  'river-ryan', 'charlie-condon', 'quinn-mathews', 'seth-hernandez', 'jesus-made', 'leo-de-vries', 'sebastian-walcott',
+  'franklin-arias', 'mike-sirota', 'ricky-tiedemann', 'kevin-alcantara']);
+// The seven in the first Prospect Watch (Dec 24, before the rookie rule). store.js uses it to add the rest once.
+export const PROSPECTS_V1 = ['charlie-condon', 'seth-hernandez', 'jesus-made', 'leo-de-vries', 'sebastian-walcott', 'franklin-arias', 'mike-sirota'];
+// Kyle (Dec 24): NA tag. His league's rule for keepers at the start of a year: a player still a rookie (the rule above) can be
+// kept as NA even if he got the call-up. So NA = PROSPECTS for now. In season NA means "in the minors", which needs roster data
+// (not built). Other leagues may differ: see league setup.
+// Kyle (Dec 24): "Sato would be a rookie, but not NA": a rookie who came from a top foreign league isn't a minor leaguer.
+export const NOT_NA = new Set(['teruaki-sato']);
+export const NA_IDS = new Set([...PROSPECTS].filter(id => !NOT_NA.has(id)));
+// Kyle (Dec 24): MLB Pipeline prospect ranks, [rank in his team's system, Top 100 rank or null]. Private use only: we'd need
+// MLB's permission before a public launch. Team ranks: the clubs' MLB Pipeline Top 30 pages, read Dec 2-15, 2026. Top 100: the
+// Oct 2, 2026 update (mlb.com showed the same top 3 on Dec 23). Sirota (No. 16 in Aug) and Condon (No. 58 in Aug) are left
+// blank in the Top 100 because no official current number was found. Leave a rank out rather than guess.
+export const PIPELINE = { src: 'MLB Pipeline', asOf: 'Dec ’26', ranks: {
+  'jesus-made': [1, 1], 'franklin-arias': [1, 2], 'leo-de-vries': [1, 3], 'sebastian-walcott': [1, 8], 'seth-hernandez': [1, 9],
+  'charlie-condon': [3, null], 'mike-sirota': [3, null],
+  // rookies added with the rookie rule (same sources; Alcantara and Sato are not on their clubs' lists)
+  'kade-anderson': [1, 5], 'josue-de-paula': [1, 4], 'walker-jenkins': [1, 13], 'kaelen-culpepper': [3, null], 'joshua-baez': [3, null],
+  'quinn-mathews': [8, null], 'ricky-tiedemann': [10, null], 'river-ryan': [3, null] } };
 // Cutouts carried over from the earlier prototype (rights not yet cleared; private use only).
 const CUTOUTS = new Set(['blake-snell', 'brent-rooker', 'bryan-reynolds', 'bryan-woo', 'cade-cavalli', 'cody-bellinger',
   'drew-rasmussen', 'eury-perez', 'george-kirby', 'joe-ryan', 'ketel-marte', 'kyle-tucker', 'logan-henderson',
@@ -225,14 +251,17 @@ async function loadSnapshot() {
 }
 const SNAP = await loadSnapshot();
 export const SOURCES = SNAP.sources;
+// "No. 1 prospect" (in his team, which the row already shows) for list rows, "No. 1 Brewers prospect" (+ Top 100) for the card. null when he has no Pipeline rank.
+export const prospectTag = id => { const r = PIPELINE.ranks[id]; return r ? `No. ${r[0]} prospect` : null; };
+export const teamNick = abbr => Object.keys(TEAM_ABBR).find(k => TEAM_ABBR[k] === abbr) || abbr;   // 'BOS' -> 'Red Sox'
 export const PLAYERS = normalise(SNAP);
 export const BY_ID = Object.fromEntries(PLAYERS.map(p => [p.id, p]));
 export const SEED_ORDER = PLAYERS.slice().sort((a, b) => a.rank - b.rank).map(p => p.id);
 // Kyle (Dec 23): Classic is the default again ("not a fan of Rising Stars considering veterans"). Breaks follow
-// TIER_LADDER in app.js (how deep each level starts).
+// STARTS in tiernames.js (how deep each level starts).
 export const SEED_TIERS = { overall: [[0, 'The Unmatched'], [3, 'The Elite'], [8, 'The Near Elite'], [16, 'Every Day Starters'], [30, 'Solid Contributors'], [50, 'Upside Plays'], [75, 'Late-Round Values'], [100, 'Bench Depth']] };
 // Kyle (Dec 19): tier systems to start from. Per sport, so football etc. can swap their own labels in.
-// Classic names follow how deep the tier starts (see TIER_LADDER in app.js); the others go by tier order.
+// Classic names follow how deep the tier starts (see STARTS in tiernames.js); the others go by tier order.
 export const TIER_SYSTEMS = {
   baseball: [
     // Kyle (Dec 23): Classic is the default (first in this list). Scouting Report stays as a choice.
@@ -244,8 +273,8 @@ export const TIER_SYSTEMS = {
       old: ['Game Changers'],
       // Suggested name for a tier added just below each level (top = above Super Stars). Kyle may adjust; always editable.
       top: 'The Unmatched', under: { 'Reliable Starters': 'Solid Contributors', 'Useful Pieces': 'Sleepers', 'Long Shots': 'Deep Cuts' } },
-    { id: 'numbered', label: 'Numbered', num: true },
-    { id: 'clubhouse', label: 'Clubhouse', names: ['Hall of Famers', 'All-Stars', 'Everyday Starters', 'Role Players', 'Bench', 'Waiver Wire'] }
+    { id: 'numbered', label: 'Numbered', num: true }
+    // Clubhouse and the other collections: js/tiersets.js
   ]
 };
 // Kyle (Dec 20): how a list's round dividers are named. Draft Board suits draft lists; past five it falls back to Round N.
@@ -258,7 +287,9 @@ export const TRENDING = ['konnor-griffin', 'kevin-mcgonigle', 'cam-schlittler', 
 export const LIST_ICONS = ['crown', 'flame', 'zzz', 'swap', 'trophy', 'star', 'bolt', 'gem', 'rocket', 'shield', 'heart', 'flag'];
 export const LIST_COLORS = ['#2172D1', '#E2532C', '#7A4FD6', '#16A06B', '#D9A400', '#D6336C', '#0B1A33', '#00809E'];
 export const LIST_TEMPLATES = [
-  ['Breakouts', 'flame', '#E2532C'], ['Sleepers', 'zzz', '#7A4FD6'], ['Players to Trade For', 'swap', '#00809E']
+  ['Breakouts', 'flame', '#E2532C'], ['Sleepers', 'zzz', '#7A4FD6'], ['Players to Trade For', 'swap', '#00809E'],
+  // Kyle (Dec 24): three more suggestions. Opinions, so they start empty like the others.
+  ['Bounce Backs', 'rocket', '#2172D1'], ['Late Round Steals', 'gem', '#D9A400'], ['Injury Stash', 'bandage', '#D6336C']
 ];   // Kyle (Dec 22): MVP picks moved to the Prediction side of the create sheet
 // Old plain lists made from the retired MVP suggestions; store.js turns them into real predictions.
 export const OLD_PRED_LISTS = { 'AL MVP Predictions': 'al-mvp', 'NL MVP Predictions': 'nl-mvp' };
@@ -267,16 +298,26 @@ export const templateOpts = ([name, icon, color, predict]) => predict
   ? { name, icon, color, kind: 'prediction', predict, predictTitle: name } : { name, icon, color };
 
 export const SYSTEM_LISTS = [
-  { id: 'keepers', name: 'Keepers', icon: 'lock', color: '#6B767A', system: true, players: ['pete-crow-armstrong', 'james-wood', 'cam-schlittler'] },
-  { id: 'target', name: 'Target', icon: 'target', color: '#31A906', system: true, players: ['konnor-griffin', 'kevin-mcgonigle', 'payton-tolle', 'nick-kurtz', 'chase-burns'] },
-  { id: 'watchlist', name: 'Watchlist', icon: 'bolt', color: '#FABD1B', system: true, players: ['kade-anderson', 'roman-anthony', 'henry-bolte'] },
-  { id: 'avoid', name: 'Avoid', icon: 'avoid', color: '#D80101', system: true, players: ['jarren-duran', 'edwin-diaz', 'garrett-crochet'] },
-  {
-    id: 'compare', name: 'Compare', icon: 'clist', color: '#111B30', system: true,
-    players: ['kyle-tucker', 'riley-greene', 'oneil-cruz', 'bryan-reynolds', 'wyatt-langford', 'trea-turner', 'brent-rooker', 'cody-bellinger', 'ketel-marte',
-      'cade-cavalli', 'joe-ryan', 'eury-perez', 'logan-henderson', 'drew-rasmussen', 'bryan-woo', 'george-kirby', 'blake-snell', 'reid-detmers']
-  }
+  { id: 'keepers', name: 'Keepers', icon: 'lock', color: '#6B767A', system: true, players: [] },
+  { id: 'target', name: 'Target', icon: 'target', color: '#31A906', system: true, players: [] },
+  { id: 'watchlist', name: 'Watchlist', icon: 'bolt', color: '#FABD1B', system: true, players: [] },
+  // Kyle (Dec 24): a built-in list that starts with the prospects (PROSPECTS above), in ranking order. Rename it here:
+  // store.js load() copies this name and icon onto saved phones.
+  { id: 'prospects', name: 'Prospect Watch', icon: 'binoculars', color: '#16A06B', system: true, players: SEED_ORDER.filter(id => PROSPECTS.has(id)) },
+  { id: 'avoid', name: 'Avoid', icon: 'avoid', color: '#D80101', system: true, players: [] },
+  { id: 'compare', name: 'Compare', icon: 'clist', color: '#111B30', system: true, players: [] }
 ];
+// Kyle (Dec 24): a starting list filled from the ages in the app, in ranking order. Capped at the top 50 (97 players are 25 or
+// under). An ordinary list: it can be renamed, edited or deleted. store.js adds it once to phones saved before Dec 24.
+export const UNDER_25 = { id: 'under25', name: '25 and Under', icon: 'u25', color: '#00809E', max: 50 };
+export const under25Players = order => order.filter(id => BY_ID[id] && BY_ID[id].age <= 25).slice(0, UNDER_25.max);
+// The sample picks these lists had until Dec 23. Only a phone that opened the app before then gets them (store.js load()).
+export const OLD_PICKS = {
+  watchlist: ['kade-anderson', 'roman-anthony', 'henry-bolte'],
+  avoid: ['jarren-duran', 'edwin-diaz', 'garrett-crochet'],
+  compare: ['kyle-tucker', 'riley-greene', 'oneil-cruz', 'bryan-reynolds', 'wyatt-langford', 'trea-turner', 'brent-rooker', 'cody-bellinger', 'ketel-marte',
+      'cade-cavalli', 'joe-ryan', 'eury-perez', 'logan-henderson', 'drew-rasmussen', 'bryan-woo', 'george-kirby', 'blake-snell', 'reid-detmers']
+};
 
 // Blue Ribbon All Stars (Yahoo, 5x5 roto): projected 2027 keepers from Kyle's Sept 28, 2026 draft simulation,
 // not submitted declarations. [fantasy team, six regular, NA]. Kyle's team is Brody Jays.
