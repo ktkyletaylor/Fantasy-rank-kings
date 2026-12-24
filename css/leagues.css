@@ -91,6 +91,8 @@
 .lg-tabs button span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lg-tabs button.on{background:var(--blue);color:#fff}
 .colscore{margin-left:auto;margin-right:12px;font-style:normal;font-size:12px;font-weight:600;color:var(--mid)}
-@media(max-width:500px){html:has(.lgset.in),html:has(.lgset.in) body{background:var(--sport-dark)!important}}
+/* The iPhone colours the strip behind the clock from the page itself. It missed a change made mid-slide (Kyle, Dec 24: dark strip
+   above the blue), so the colour is set as soon as setup opens, like onboarding, and the screen is pinned to the phone's own top. */
+@media(max-width:500px){html:has(.lgset),html:has(.lgset) body{background:var(--sport-dark)!important}.lgset{position:fixed}}
 .app.night .lg-two small,.app.night .lrow.lg-l>.cnt{color:#A9B7CE}.app.night.board .lg-two small,.app.night.board .lrow.lg-l>.cnt{color:#B5CDBF}.app.board .lg-plus{color:var(--gold)}
 .lrow.lg-l>.cnt{font-size:13px;color:var(--mid);padding:0 4px 0 8px}

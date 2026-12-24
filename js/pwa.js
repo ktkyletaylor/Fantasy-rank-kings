@@ -6,7 +6,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top
   const sw = navigator.serviceWorker, hadOne = !!sw.controller;
   let touched = false, ready = false;
   for (const ev of ['pointerdown', 'keydown', 'wheel']) addEventListener(ev, () => { touched = true; }, { capture: true, passive: true, once: true });
-  const busy = () => !!document.querySelector('.pushed,.layer,.onb,.wiz,.acct,.srchup,.editing');
+  const busy = () => !!document.querySelector('.pushed,.layer,.onb,.wiz,.acct,.lgset,.srchup,.editing');
   sw.addEventListener('controllerchange', () => {
     if (!hadOne || ready) return;                          // the very first install: this page is already the latest
     ready = true;

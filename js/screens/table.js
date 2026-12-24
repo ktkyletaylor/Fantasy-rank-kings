@@ -53,10 +53,15 @@ const measureNames = () => {
 // Kyle (Dec 21): the condense swipe shortens "Jacob Misiorowski" to "J. Misiorowski" smoothly: the rest of the first name
 // closes up and the dot opens, both following the swipe (--tp, 0..1), instead of swapping the text in one frame.
 const FW = {};
-let fwCtx = null;                                        // one canvas, font read once: this used to run per name
+// Kyle (Dec 24, iPhone): "Jacok", "Yoshinobı" — a canvas measured Avenir Next narrower than Safari draws it, so the last letter
+// was clipped. Measure with a real (hidden) span in the page's own font instead, and keep a little slack for kerning.
+let fwEl = null;                                         // one hidden span, reused: this used to run per name
 const firstW = s => { if (FW[s] == null) {
-  if (!fwCtx) { fwCtx = document.createElement('canvas').getContext('2d'); fwCtx.font = `600 16px ${getComputedStyle(document.querySelector('.who b') || document.body).fontFamily}`; }
-  FW[s] = Math.ceil(fwCtx.measureText(s).width) + 1; } return FW[s]; };
+  if (!fwEl) { fwEl = document.createElement('span');
+    fwEl.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;font-size:16px;font-weight:600;line-height:20px';
+    fwEl.style.fontFamily = getComputedStyle(document.querySelector('.who b') || document.querySelector('.app') || document.body).fontFamily;
+    document.body.appendChild(fwEl); }
+  fwEl.textContent = s; FW[s] = Math.ceil(fwEl.getBoundingClientRect().width) + 2; } return FW[s]; };
 const MorphName = ({ p }) => html`<span class="fi">${p.first[0]}</span><span class="fr" style=${`--fw:${firstW(p.first.slice(1))}px`}>${p.first.slice(1)}</span><span class="fd" aria-hidden="true">.</span> ${p.last}`;
 // Kyle (Dec 23): every list starts with 2 stat columns, even when names are short enough for 3 or 4 (more stats are a sideways scroll away).
 const fitCols = () => 2;
@@ -69,7 +74,7 @@ document.fonts && document.fonts.ready.then(remeasure);
 // Figtree (devices without Avenir Next) arrives after the first screen: measure the names again in it, then redraw once.
 let FONT_REV = 0, onFont = null; export const whenFont = f => { onFont = f; };
 document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => {
-  for (const k in FW) delete FW[k]; fwCtx = null; nameMax = 0; resyncStatW(); FONT_REV++; onFont && onFont(FONT_REV); });
+  for (const k in FW) delete FW[k]; if (fwEl) { fwEl.remove(); fwEl = null; } nameMax = 0; resyncStatW(); FONT_REV++; onFont && onFont(FONT_REV); });
 { const f = document.getElementById('figtree'); if (f) f.media = 'all'; }
 // Smooth scrolling: reading clientWidth after the last frame's style writes forces a full layout, every frame.
 // The room only changes with the table's width, so measure it once and reuse it (refreshed on resize).

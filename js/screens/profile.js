@@ -1,5 +1,5 @@
 // The Profile tab: settings, backups, feedback, previews, team colours.
-import { html, useState, useRef, useMemo } from '../vendor/preact-htm.js';
+import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
 import { Icon } from '../icons.js';
 import { TEAM_NAME, TEAM_COLORS, SPORTS, PLAYERS, BY_ID, SOURCES, LEAGUE } from '../data.js';
 import { TIPS } from '../tour.js';
@@ -13,6 +13,7 @@ import { MyLeagues } from './leagues.js';
 import * as S from '../store.js';
 import * as E from '../engine.js';
 import * as B from '../backup.js';
+import * as Copy from '../claudecopy.js';
 
 // ---------------------------------------------------------------- Find
 
@@ -20,16 +21,18 @@ import * as B from '../backup.js';
 // the data it replaces is kept so "Undo restore" in Profile can bring it back.
 // Kyle (Dec 23): the copies the app keeps by itself (backup.js, autoBackup). Tap one to go back to it; the board you
 // have now is set aside first, so going back can be undone the same way.
-const AUTO_WHY = { day: 'Start of the day', reset: 'Before a reset', league: 'Before loading a league', leagues: 'Before My leagues', rmleague: 'Before removing a league', import: 'Before an import', restore: 'Before going back' };
+const AUTO_WHY = { day: 'Start of the day', reset: 'Before a reset', league: 'Before loading a league', leagues: 'Before My leagues', rmleague: 'Before removing a league', import: 'Before an import', restore: 'Before going back', claude: 'In your Claude account' };
 export function AutoBackups({ s, set, ui, onClose }) {
-  const list = B.autoBackups().map(x => ({ ...x, s: B.readAuto(x) })).filter(x => x.s);
+  const [far, setFar] = useState([]), acct = Copy.useCopy();
+  useEffect(() => { let on = true; Copy.older().then(a => on && setFar(a), () => { }); return () => { on = false; }; }, [acct.on]);
+  const list = useMemo(() => [...B.autoBackups(), ...far].sort((a, b) => b.t - a.t).map(x => ({ ...x, s: B.readAuto(x) })).filter(x => x.s), [far]);
   return html`<${Sheet} title="Automatic backups" onClose=${onClose}>${close => html`
     <div class="shead light"><span></span><b>Automatic backups</b><button class="tbtn" onClick=${close}>Done</button></div>
     <p class="hint left">Your rankings, tiers and lists are set aside on this phone once a day, and before a reset or an import. Tap one to go back to it.</p>
-    <div class="card flush abk">${list.map(x => html`<button class="lrow" key=${x.t} onClick=${() => ui.confirm({ text: `Go back to ${B.whenText(x.t).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}? What you have now is kept in this list.`, action: 'Go back to this one', onYes: () => {
+    <div class="card flush abk">${list.map(x => html`<button class="lrow" key=${x.why + x.t} onClick=${() => ui.confirm({ text: `Go back to ${B.whenText(x.t).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}? What you have now is kept in this list.`, action: 'Go back to this one', onYes: () => {
       B.autoBackup('restore'); set(S.fromSave(x.s)); close(); ui.toast('Your rankings are back', 'green'); } })}>
       <span class="abkw"><b>${B.whenText(x.t)}</b><small>${AUTO_WHY[x.why] || ''} · ${x.s.order.baseball.filter(id => BY_ID[id]).slice(0, 3).map(id => BY_ID[id].last).join(', ')}</small></span><${Icon} n="chevr" s=${24} cls="mute" /></button>`)}</div>
-    <p class="hint left">These live only on this phone. Export a backup file to keep one somewhere else.</p>`}
+    <p class="hint left">${acct.on ? 'The ones marked “In your Claude account” come back even if this phone loses the rest. Only you can see them.' : 'These live only on this phone. Export a backup file to keep one somewhere else.'}</p>`}
   </${Sheet}>`;
 }
 export function RestoreSheet({ s, set, ui, onClose }) {
@@ -125,12 +128,12 @@ export function TeamColors({ s, set, ui }) {
   const teams = Object.keys(TEAM_COLORS).sort((a, b) => TEAM_NAME[a].localeCompare(TEAM_NAME[b]));
   const faceOf = useMemo(() => { const m = {}; for (const p of PLAYERS) if (p.img && !m[p.team]) m[p.team] = p; for (const p of PLAYERS) if (!m[p.team]) m[p.team] = p; return m; }, []);   // each club's first player with a headshot
   return html`<div class="screen">
-    <div class="pcnav"><button class="iback" aria-label="Back" onClick=${ui.pop}><${Icon} n="chevl" s=${32} /></button><b>Team colours</b><span style="width:32px"></span></div>
+    <div class="pcnav"><button class="iback" aria-label="Back" onClick=${ui.pop}><${Icon} n="chevl" s=${32} /></button><b>Team colors</b><span style="width:32px"></span></div>
     <div class="scroll body">
-      <p class="hint left">Each club's colour sits behind its players in Compare, on the player card and behind photos. Each example shows one of the club's players. Tap the one you like. The gold dot marks the one I would choose.</p>
+      <p class="hint left">Each club's color sits behind its players in Compare, on the player card and behind photos. Each example shows one of the club's players. Tap the one you like. The gold dot marks the one I would choose.</p>
       <div class="btnrow"><button class="ghost" onClick=${() => { all(Object.fromEntries(teams.map(t => [t, TEAM_COLORS[t][3]]))); ui.toast('Using my picks for every team', 'green'); }}>Use my picks</button>
-        <button class="ghost" onClick=${() => { all({}); ui.toast('Back to your default team colours'); }}><${Icon} n="undo" s=${17} />Reset</button></div>
-      <button class="ghost wide tccopy" onClick=${async () => { const txt = 'Team colours: ' + teams.map(t => `${t} ${TEAM_COLORS[t][picks[t] ?? TEAM_COLORS[t][4]][0]}`).join(', ');
+        <button class="ghost" onClick=${() => { all({}); ui.toast('Back to your default team colors'); }}><${Icon} n="undo" s=${17} />Reset</button></div>
+      <button class="ghost wide tccopy" onClick=${async () => { const txt = 'Team colors: ' + teams.map(t => `${t} ${TEAM_COLORS[t][picks[t] ?? TEAM_COLORS[t][4]][0]}`).join(', ');
         try { await navigator.clipboard.writeText(txt); ui.toast('Copied. Paste it to Claude to make these the defaults.', 'green'); } catch (e) { ui.toast('Copy was blocked on this device.'); } }}><${Icon} n="copy" s=${17} />Copy my picks</button>
       <div class="tclist">${teams.map(t => { const o = TEAM_COLORS[t], cur = picks[t] ?? o[4], face = faceOf[t];
         return html`<div class="tcteam" key=${t}>
@@ -175,9 +178,10 @@ function withLeague(s0) {
 }
 function LoadLeague({ s, set, ui }) {
   if (!IN_CLAUDE) return null;
-  const go = () => { B.autoBackup('league'); set(withLeague(s)); ui.toast('Your league is loaded', 'green'); };
-  return html`<div class="card flush tcentry"><button id="loadLeague" class="lrow" onClick=${() => hisLeague(s) ? ui.confirm({ text: `Start ${LEAGUE.name} over? Its keeper teams and keepers go back to how they were loaded. Your rankings and other lists stay.`, action: 'Load my league', onYes: go }) : go()}>
-    <span class="lbadge" style="--lc:var(--sport-dark);--sz:28px"><${Icon} n="crown" s=${17} /></span><b>Load my league</b><span class="cnt">${LEAGUE.teams.length} teams</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>`;
+  const go = () => { B.autoBackup('league'); set(withLeague(s)); ui.toast('Teams, keepers and targets loaded', 'green'); };
+  return html`<div class="card flush tcentry"><button id="loadLeague" class="lrow" onClick=${() => hisLeague(s) ? ui.confirm({ text: `Start ${LEAGUE.name} over? Its keeper teams and keepers go back to how they were loaded. Your rankings aren’t part of this, so they stay as they are now, like your other lists.`, action: 'Load my league', onYes: go }) : go()}>
+    <span class="lbadge" style="--lc:var(--sport-dark);--sz:28px"><${Icon} n="crown" s=${17} /></span><b>Load my league</b><span class="cnt">${LEAGUE.teams.length} teams</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
+    <p id="loadLeagueHint" class="hint left">Loads teams, keepers and targets, not your rankings. For those, use Automatic backups or Import under Backup.</p>`;
 }
 
 // Dec 24: a league vanished and nobody could tell whether the phone had erased the save or never kept one. Profile › Backup
@@ -189,7 +193,7 @@ const sinceText = () => SINCE ? `Saving on this phone since ${new Date(SINCE).to
 
 export function Profile({ s, set, ui }) {
   const sNow = useRef(s); sNow.current = s;
-  const autos = B.autoBackups();
+  const autos = B.autoBackups(), acct = Copy.useCopy();
   const sp = s.sport;
   return html`<div class="screen">
     <${Header} title="Profile" />
@@ -211,9 +215,9 @@ export function Profile({ s, set, ui }) {
       <h3 class="sect">Appearance</h3>
       <div class="seg">${[['auto', 'Auto', 'auto'], ['day', 'Day', 'sun'], ['night', 'Night', 'moon'], ['board', 'Board', 'ball']].map(([k, l, i]) => html`<button class=${cx(s.theme === k && 'on')} onClick=${() => set(S.update(s, x => { x.theme = k; }))}><${Icon} n=${i} s=${16} />${l}</button>`)}</div>
       <h3 class="sect">Player cards</h3>
-      <div class="seg">${[['team', 'Team colour'], ['white', 'White']].map(([k, l]) => html`<button class=${cx((s.cardStyle || 'team') === k && 'on')} onClick=${() => set(S.update(s, x => { x.cardStyle = k; }))}>${l}</button>`)}</div>
+      <div class="seg">${[['team', 'Team color'], ['white', 'White']].map(([k, l]) => html`<button class=${cx((s.cardStyle || 'team') === k && 'on')} onClick=${() => set(S.update(s, x => { x.cardStyle = k; }))}>${l}</button>`)}</div>
       <div class="card flush tcentry"><button class="lrow" onClick=${() => ui.push({ type: 'teamcolors', k: 'teamcolors' })}>
-        <span class="lbadge" style="--lc:#A71930;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Team colours</b><span class="cnt">${Object.keys(s.teamColors || {}).length ? 'Your picks' : 'Club colours'}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
+        <span class="lbadge" style="--lc:#A71930;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Team colors</b><span class="cnt">${Object.keys(s.teamColors || {}).length ? 'Your picks' : 'Club colors'}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
       <h3 class="sect">Feedback</h3>
       <div class="card flush"><button class="lrow" onClick=${() => ui.sheet({ type: 'feedback' })}>
         <span class="lbadge" style="--lc:#31A906;--sz:28px"><${Icon} n="sparkle" s=${17} /></span><b>Send feedback</b><span class="cnt">Ideas, bugs, likes</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
@@ -223,7 +227,7 @@ export function Profile({ s, set, ui }) {
       <h3 class="sect">Data sources</h3>
       <p class="hint left">Player news and ADP each come through their own source, so a licensed feed can replace the samples without changing anything else.</p>
       <div class="dsrc"><b>Player news</b><div class="seg">${NEWS_CHOICES.map(([k, l]) => html`<button class=${cx((s.newsSource || 'sample') === k && 'on')} onClick=${() => set(S.update(s, x => { x.newsSource = k; }))}>${l}</button>`)}</div>
-        <small>${{ sample: 'Labelled sample updates plus links you save on player cards.', links: 'Only links you save on player cards.', off: 'The News tab is turned off.' }[s.newsSource || 'sample']}</small></div>
+        <small>${{ sample: 'Labeled sample updates plus links you save on player cards.', links: 'Only links you save on player cards.', off: 'The News tab is turned off.' }[s.newsSource || 'sample']}</small></div>
       <div class="dsrc"><b>Expert ranks</b><div class="seg">${EXPERT_CHOICES.map(([k, l]) => html`<button class=${cx((s.expertSource || 'sample') === k && 'on')} onClick=${() => set(S.update(s, x => { x.expertSource = k; }))}>${l}</button>`)}</div>
         <small>${(s.expertSource || 'sample') === 'off' ? 'Only the published Pouliot board shows.' : 'A made-up panel of sample analysts, plus the real Pouliot board.'}</small></div>
       <div class="dsrc"><b>ADP</b><div class="seg">${ADP_CHOICES.map(([k, l]) => html`<button class=${cx((s.adpSource || 'sample') === k && 'on')} onClick=${() => set(S.update(s, x => { x.adpSource = k; }))}>${l}</button>`)}</div>
@@ -231,14 +235,15 @@ export function Profile({ s, set, ui }) {
       <h3 class="sect">Data</h3>
       <div class="card note"><p><b>2026 stats</b> from ${SOURCES.stats}. <b>Past seasons</b> through 2025 from the <a href="https://sabr.org/lahman-database/" target="_blank" rel="noopener">SABR Lahman Baseball Database</a>, shared under <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>, combined with ESPN for quality starts, holds and 2026. Best 3 years is the three seasons in a row with the most fantasy points (ESPN standard scoring), shown as a yearly average. Career bests in rate stats need 300 plate appearances, 100 innings, or 40 in relief, and less in the short 2020 season. <b>Starting order</b> from ${SOURCES.ranks}. Player photos are placeholders until licensed headshots are in place; a live data feed comes next.</p></div>
       <h3 class="sect">Backup</h3>
-      <p class="hint left">Rankings, lists and predictions live only on this phone. Export a backup file now and then (Save to Files), and import it to move to a new phone or after clearing Safari.</p>
+      <p id="claudeCopy" class="hint left">${acct.on ? `A private copy of your rankings, lists and leagues is kept in your Claude account. Only you can see it. ${acct.err ? 'The latest change isn’t in it yet.' : `Last saved ${B.whenText(acct.t).replace(/^(Today|Yesterday)/, m => m.toLowerCase())}.`} Your own player photos are only in a backup file.`
+        : 'Rankings, lists and predictions live only on this phone. Export a backup file now and then (Save to Files), and import it to move to a new phone or after clearing Safari.'}</p>
       <p id="savingSince" class=${cx('hint left', !SINCE && 'bkerr')}>${sinceText()}</p>
       <div class="btnrow"><button id="exportBackup" class="ghost" onClick=${async () => { try { const r = await B.exportBackup(s); if (r !== 'cancelled') ui.toast(r === 'shared' ? 'Backup ready' : 'Backup saved to Downloads', 'green'); } catch (e) { try { await navigator.clipboard.writeText(JSON.stringify(B.buildBackup(s))); ui.toast('Backup copied. Paste it into Notes to keep it.', 'green'); } catch (x) { ui.toast('Export was blocked on this device.', 'red'); } } }}><${Icon} n="share" s=${17} />Export backup</button>
         <button id="importBackup" class="ghost" onClick=${() => ui.sheet({ type: 'restore' })}><${Icon} n="undo" s=${17} />Import</button></div>
-      ${autos.length > 0 && html`<div class="card flush"><button id="autoBackups" class="lrow" onClick=${() => ui.sheet({ type: 'autobk' })}>
-        <span class="lbadge" style="--lc:#31A906;--sz:28px"><${Icon} n="undo" s=${17} /></span><b>Automatic backups</b><span class="cnt">${B.whenText(autos[0].t)}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>`}
+      ${(autos.length > 0 || acct.on) && html`<div class="card flush"><button id="autoBackups" class="lrow" onClick=${() => ui.sheet({ type: 'autobk' })}>
+        <span class="lbadge" style="--lc:#31A906;--sz:28px"><${Icon} n="undo" s=${17} /></span><b>Automatic backups</b><span class="cnt">${B.whenText(Math.max(acct.on ? acct.t : 0, autos.length ? autos[0].t : 0))}</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>`}
       ${B.preRestore() && html`<button class="ghost wide" onClick=${() => ui.confirm({ text: 'Go back to the data you had before the last import?', action: 'Undo import', onYes: () => { const p = B.preRestore(); if (p) { set(S.fromSave(p)); localStorage.removeItem(B.PRE_RESTORE_KEY); ui.toast('Import undone', 'green'); } } })}>Undo last import</button>`}
-      <button class="ghost wide danger" onClick=${() => ui.confirm({ text: 'Reset every ranking, list and tier back to the starting board? Your leagues, keepers and targets are cleared too.', action: 'Reset app', danger: true, onYes: () => { B.autoBackup('reset'); E.dropAllSets(); set(S.initialState()); ui.toast('Back to the starting board. Your old one is in Automatic backups.'); } })}>Reset app data</button>
+      <button class="ghost wide danger" onClick=${() => ui.confirm({ text: 'Reset every ranking, list and tier back to the starting board? Your leagues, keepers and targets are cleared too.', action: 'Reset app', danger: true, onYes: () => { B.autoBackup('reset'); E.dropAllSets(); set({ ...S.initialState(), resetAt: Date.now() }); ui.toast('Back to the starting board. Your old one is in Automatic backups.'); } })}>Reset app data</button>
       <p class="foot">Fantasy Rank Kings · So long spreadsheets.</p>
     </div>
   </div>`;

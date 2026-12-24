@@ -8,7 +8,7 @@
 .cback th:first-child{width:17%;text-align:left;padding-left:4px}
 .cback tbody th b,.cback tfoot th b{display:block;font-size:14px;line-height:17px;font-weight:600}
 .cback th small{display:block;font-size:10px;line-height:12px;font-weight:500;color:var(--mid)}
-.cback td em{font-style:normal;display:inline-block;min-width:28px;box-sizing:border-box;padding:2px 3px;border-radius:6px;background:var(--gold);color:#03102E}
+.cback td em{font-style:normal;display:inline-block;min-width:28px;box-sizing:border-box;padding:2px 2px;border-radius:6px;background:var(--gold);color:#03102E}
 .cback tfoot th,.cback tfoot td{height:44px;border-top:2px solid var(--mid2);font-weight:700}
 .cback tfoot th b{font-weight:700}
 .cbkey{display:flex;align-items:center;gap:6px;margin:8px 4px 0;font-size:12px;color:var(--mid)}
@@ -19,3 +19,20 @@
 .app.board .cback td em{background:var(--slot);color:#F2C230}
 .app.board .cbkey i{background:#F2C230}
 @media (max-width:359px){.cback{padding-left:8px;padding-right:8px}.cback td{font-size:12px}.cback td em{padding:2px 1px;min-width:24px}}
+/* Kyle (Dec 24): two pages of season columns, swiped like the stat pages. overflow-x:clip (not a scroller) keeps the header
+   row pinned under the name while the card scrolls. Page 2 is blurred behind "Unlock with Premium" for free users. */
+.cbpages{overflow-x:clip;touch-action:pan-y}
+.cbtrack{display:flex;width:100%}
+.cbpage{flex:0 0 100%;min-width:0;position:relative}
+.cblock>table{pointer-events:none;user-select:none}
+.cblock :is(td,thead th:not(:first-child)){filter:blur(6px);opacity:.55}   /* the years stay readable */
+.cblock .sunlock{position:absolute;left:50%;top:min(50%,140px);transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;padding:10px 20px;border:0;border-radius:24px;background:#03102Ee6;color:#fff;white-space:nowrap}
+.cblock .sunlock b{font-size:16px;font-weight:700}
+.cblock .sunlock svg{color:var(--gold)}
+.cbfoot{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.cbfoot .cbkey{margin:0 4px}
+.cbdots{display:flex}
+.cbdots button{width:20px;height:20px;display:grid;place-items:center;padding:0;background:none;border:0}
+.cbdots i{width:7px;height:7px;border-radius:50%;background:var(--line,#D7DCDE);transition:background-color var(--m-fast,.15s) ease,transform var(--m-fast,.15s) ease}
+.cbdots .on i{background:var(--sport,var(--blue));transform:scale(1.15)}
+.app.night .cbdots .on i{background:var(--sport-light,var(--blue))}

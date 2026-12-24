@@ -64,7 +64,10 @@ export function Thumb({ p, size = 60, round }) {
   </span>`;
 }
 // tag: a short extra after the positions, e.g. a prospect rank "MIL No. 1" on Prospect Watch rows (Kyle, Dec 24).
-export const Meta = ({ p, sep = 'dot', tag }) => html`<small class="meta">${p.team}${sep === 'dot' ? html`<i class="sp"></i>` : ' - '}${posLabel(p)}${tag && html`<i class="sp"></i><span class="ptag">${tag}</span>`}</small>`;
+// Kyle (Dec 24): NA = can sit in a Yahoo NA slot (data.js NA_IDS). Kyle ("slide this down... after the team name and positions"):
+// it sits after team and position, not after the name.
+export const NaTag = ({ id }) => NA_IDS.has(id) ? html`<span class="natag" title="NA: in the minors, not on a 40-man roster" aria-label="NA">NA</span>` : null;
+export const Meta = ({ p, sep = 'dot', tag }) => html`<small class="meta">${p.team}${sep === 'dot' ? html`<i class="sp"></i>` : ' - '}${posLabel(p)}<${NaTag} id=${p.id} />${tag && html`<i class="sp"></i><span class="ptag">${tag}</span>`}</small>`;
 
 export function Portrait({ p }) {
   const [err, setErr] = useState(false);
@@ -112,8 +115,8 @@ export function Marks({ s, id, nokeep, gone, card }) {
   // (Kyle, Dec 22: marking a player must never re-wrap the name and push the card's lines down)
   const t = !card && S.inList(s, 'target', id), a = !card && S.inList(s, 'avoid', id), w = S.inList(s, 'watchlist', id), k = !nokeep && S.inList(s, 'keepers', id);
   // gone: a mark just taken off keeps its tag for the wipe-out, shrinking away (Kyle, Dec 22)
-  // Kyle (Dec 24): NA = can sit in a Yahoo NA slot (data.js NA_IDS: only players we're sure of).
-  return html`${k && html`<${KeeperLock} s=${s} id=${id} />`}${NA_IDS.has(id) && html`<span class="natag" title="NA: in the minors, not on a 40-man roster" aria-label="NA">NA</span>`}${w && html`<${TinyNote} />`}${t && html`<${TinyTarget} />`}${a && html`<${TinyAvoid} />`}${gone === 't' && !t && html`<span class="tagout"><${TinyTarget} /></span>`}${gone === 'a' && !a && html`<span class="tagout"><${TinyAvoid} /></span>`}`;
+  // NA: rows show it after team and position (Meta); the card keeps it after the name, where its sizes are measured with it.
+  return html`${k && html`<${KeeperLock} s=${s} id=${id} />`}${card && html`<${NaTag} id=${id} />`}${w && html`<${TinyNote} />`}${t && html`<${TinyTarget} />`}${a && html`<${TinyAvoid} />`}${gone === 't' && !t && html`<span class="tagout"><${TinyTarget} /></span>`}${gone === 'a' && !a && html`<span class="tagout"><${TinyAvoid} /></span>`}`;
 }
 
 export function Sheet({ onClose, dark, blue, title, children, full, cls, expand }) {

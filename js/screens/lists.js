@@ -8,7 +8,7 @@ import { PREDICTIONS, PREDICT_SEASON } from '../sharecard.js';
 import { useRankRoll, FilterChips } from '../moments.js';
 import { nm, posLabel, cx, useAdp, Thumb, Meta, Portrait, AV_ICONS, PLAIN, ListBadge, Marks, Sheet, Header, IconBtn, TextBtn, lockStamp } from './shared.js';
 import { colsFor, cmpCols, CmpRank, LeadBtn, ColHead, leadersOf, useRowWindow, rkCell, posPick, posCycler, PlayerRow, rowActions } from './table.js';
-import { useReorder, useTierSpread, holdLift, TierSeam } from './gestures.js';
+import { useReorder, useTierSpread, holdLift, TierSeam, usePullDown, SEAM0 } from './gestures.js';
 import { BUILTIN_LISTS } from './filters.js';
 import { useSlideSelect } from './slidesel.js';
 import { KcIcon } from './keepers.js';
@@ -156,11 +156,18 @@ export function ListDetail({ s, set, ui, id }) {
   const RM = [['list', 'List rank'], ['overall', 'Overall rank'], ['pos', 'Position rank']];
   const rm = RM.find(r => r[0] === s.listRankMode) || RM[0];
   const nextRm = () => set(S.update(s, x => { x.listRankMode = RM[(RM.indexOf(rm) + 1) % RM.length][0]; }));
+  // Kyle (Dec 24): pulling a list down opens the same blue positions sheet as Rankings (pull does one thing everywhere).
+  // Picking a position narrows only this list (s.listPos[list id]); Overall brings everyone back. Rankings' board is untouched.
+  const lp = (s.listPos || {})[l.id] || 'overall';
+  usePullDown(tblRef, () => ui.sheet({ type: 'boards', from: 'pull', list: l.id, ids: l.players }), !edit);
   // Kyle (Dec 22, "If I filter 2B, should I only see second basemen?"): yes. Filters narrow every list too (the
   // "Hide keepers" switch is ignored inside a list). Filtered rows are hidden, not removed, so order and rounds stay intact.
   const lf = { ...s.filters, keepers: true };
-  const lchips = edit ? [] : S.activeFilterChips(lf);
-  const fset = lchips.length ? new Set(S.applyFilters({ ...s, filters: lf }, l.players)) : null;
+  const fchips = edit ? [] : S.activeFilterChips(lf);
+  const lpOn = !edit && lp !== 'overall';
+  const lchips = lpOn ? [['lpos', S.boardLabel(lp)], ...fchips] : fchips;
+  const lpSet = lpOn ? new Set(S.boardMembers(lp, s.sport).map(p => p.id)) : null;
+  const fset = lchips.length ? new Set((fchips.length ? S.applyFilters({ ...s, filters: lf }, l.players) : l.players).filter(pid => !lpSet || lpSet.has(pid))) : null;
   const fok = pid => !fset || fset.has(pid);
   // Kyle (Dec 19): the Keepers list splits into one titled section per league team, like tiers. List rank counts within the team. Edit shows the plain list.
   const teamSecs = id === 'keepers' && !edit && l.players.length ? (() => {
@@ -194,11 +201,12 @@ export function ListDetail({ s, set, ui, id }) {
         ${!locked && html`<${TextBtn} onClick=${() => setEdit(!edit)}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`}`}
       sub=${html`<div class="lhead"><${ListBadge} l=${l} /><b onClick=${titleTap}>${l.name}</b>${grpSecs && !edit ? html`<${CmpRank} groups=${groups} go=${(g) => ui.goCompare(g, groups[g], l.name)} />` : html`<span class="cnt">${l.players.length}</span>`}</div>`} />
     <${Presence} show=${lchips.length > 0} render=${m => html`<div class=${cx('chipbar', m)}>
-      <button class="chipx" aria-label="Clear filters" onClick=${() => set(S.update(s, x => { x.filters = { ...S.initialState().filters, keepers: s.filters.keepers }; }))}><${Icon} n="x" s=${20} /></button>
-      <${FilterChips} chips=${lchips} onDrop=${(k, n) => set(S.dropFilter(sRef.current, k, n))} /><span class="chip fcount">${fset ? fset.size : 0} of ${l.players.length}</span>
+      <button class="chipx" aria-label="Clear filters" onClick=${() => set(S.update(s, x => { x.filters = { ...S.initialState().filters, keepers: s.filters.keepers }; x.listPos = { ...(x.listPos || {}), [l.id]: 'overall' }; }))}><${Icon} n="x" s=${20} /></button>
+      <${FilterChips} chips=${lchips} onDrop=${(k, n) => set(k === 'lpos' ? S.update(sRef.current, x => { x.listPos = { ...(x.listPos || {}), [l.id]: 'overall' }; }) : S.dropFilter(sRef.current, k, n))} /><span class="chip fcount">${fset ? fset.size : 0} of ${l.players.length}</span>
     </div>`} />
+    ${/* Kyle (Dec 24): the same pinball pull as Rankings */ ''}${!edit && html`<div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="17" height="17"><mask id="pbseaml"><rect width="24" height="24" fill="#fff" /><path class="pbsm" d=${SEAM0[0]} fill="none" stroke="#000" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" /><path class="pbtk" d=${SEAM0[1]} fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round" /></mask><circle cx="12" cy="12" r="11" fill="#fff" mask="url(#pbseaml)" /></svg></i></i></div>`}
     <div class=${cx('scroll body', grpSecs ? 'cmpsplit' : 'rtable', edit && 'editing', locked && 'predlocked')} ref=${tblRef}>
-      ${!grpSecs && html`<${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: 'hitters' })}
+      ${!grpSecs && html`<${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: 'hitters', rank: 'list' })}
         label=${edit ? 'Player' : html`<button class="rmode" onClick=${nextRm} aria-label=${`Showing ${rm[1]}. Tap to switch.`}>${rm[1]}</button>`} />`}
       ${edit && rounds.length > 0 && html`<div class="rstyle"><span>Round names</span><div class="seg" role="group" aria-label="Round names">${ROUND_STYLES.map(x => html`<button class=${cx(rstyle.id === x.id && 'on')} aria-pressed=${rstyle.id === x.id} onClick=${() => setRoundStyle(x.id)}>${x.label}</button>`)}</div></div>`}
       ${l.kind === 'prediction' && !edit && html`<div class=${cx('predbar', locked && 'locked', lockAsk && 'ask')}>
@@ -213,7 +221,7 @@ export function ListDetail({ s, set, ui, id }) {
       ${!l.players.length && html`<div class="empty"><${ListBadge} l=${l} size=${54} /><p>No players yet. Add a few, then rank them here or in Compare.</p></div>`}
       ${grpSecs ? grpSecs.map(([g, all]) => [g, all.filter(fok)]).filter(x => x[1].length).map(([g, ids]) => { const cg = colsG(g); return html`<div class="rtable sub" key=${'cg-' + g} data-grp=${g}>
         <div class="tier cmpsec"><span>${g === 'hitters' ? 'Hitters' : 'Pitchers'}</span></div>
-        <${ColHead} s=${s} c=${cg} onCols=${() => ui.sheet({ type: 'cols', group: g })}
+        <${ColHead} s=${s} c=${cg} onCols=${() => ui.sheet({ type: 'cols', group: g, rank: 'list' })}
           label=${html`<button class="rmode" onClick=${nextRm} aria-label=${`Showing ${rm[1]}. Tap to switch.`}>${rm[1]}</button>`} />
         ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && posCycler(s, set, pid))} c=${cg}
           rowRef=${el => { if (el) { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = e => liftG(e, g); } }}
@@ -282,7 +290,7 @@ export function NewListSheet({ s, set, ui, onClose, then }) {
         <input id=${p ? 'newPredName' : 'newListName'} value=${on ? name : ''} onInput=${e => setName(e.target.value)} placeholder=${p ? 'Name your prediction' : 'Name your list'} aria-label=${p ? 'Prediction name' : 'List name'} /></div>
       <h3 class="sect">Select an avatar</h3>
       <div class="avatars">${AV_ICONS.map(i => html`<button type="button" class=${cx(icon === i && 'on')} aria-label=${i} onClick=${() => setIcon(i)}><${Icon} n=${p && i === 'trophy' ? 'trophygold' : i} s=${30} /></button>`)}</div>
-      <div class="swatches">${LIST_COLORS.map(c => html`<button type="button" class=${cx(color === c && 'on')} style=${`--c:${c}`} aria-label="Colour" onClick=${() => setColor(c)}></button>`)}</div>
+      <div class="swatches">${LIST_COLORS.map(c => html`<button type="button" class=${cx(color === c && 'on')} style=${`--c:${c}`} aria-label="Color" onClick=${() => setColor(c)}></button>`)}</div>
       <button class="primary wide" disabled=${!on || !name.trim()}>${p ? 'Create Prediction' : 'Create List'}</button>
     </div>`; };
   return html`<${Sheet} title="Create new list" onClose=${onClose}>${close => html`
@@ -401,8 +409,8 @@ export function AddToSheet({ s, set, ui, ids, onClose }) {
           ${many && html`<div class="atdots">${ids.map((id, i) => html`<i class=${cx(i === cur && 'on')} key=${id}></i>`)}</div>`}
         </div>
         <div class="atlists">${s.lists.filter(l => !l.lockedAt && ids.some(i => fitsList(l, i))).map(l => { const fit = ids.filter(i => fitsList(l, i)), k = fit.filter(id => l.players.includes(id)).length, all = k === fit.length, plain = PLAIN.has(l.icon === 'compare' ? 'clist' : l.icon);
-          return html`<button class=${cx('atrow', !plain && 'custom')} onClick=${() => l.id === 'keepers' && !all ? (close(), setTimeout(() => ui.keep(ids.filter(i => !l.players.includes(i))), ms('base') + 20)) : set(S.toggleInList(s, l.id, fit, !all))}>
-            ${plain && html`<${ListBadge} l=${l} />`}<b>${l.name}</b><span class="cnt">${l.players.length}</span>
+          return html`<button class=${cx('atrow', !plain && !l.system && 'custom')} onClick=${() => l.id === 'keepers' && !all ? (close(), setTimeout(() => ui.keep(ids.filter(i => !l.players.includes(i))), ms('base') + 20)) : set(S.toggleInList(s, l.id, fit, !all))}>
+            <${ListBadge} l=${l} /><b>${l.name}</b><span class="cnt">${l.players.length}</span>
             <${Icon} n=${all ? 'checkc' : k ? 'plusc' : 'pluso'} s=${32} cls=${all ? 'atok' : k ? 'atsome' : 'mute'} /></button>`; })}</div>
         <div class="atfoot"><button class="atnew" onClick=${() => { close(); setTimeout(() => ui.sheet({ type: 'newlist', then: (ns, id) => { set(S.toggleInList(ns, id, ids, true)); ui.toast(`Added to your new list`, 'green'); } }), ms('base') + 20); }}>Create New List</button></div>
       </div>

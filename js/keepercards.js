@@ -68,7 +68,7 @@ function slab(p, t, k) {
 }
 
 const css = () => sheet || (sheet = new Promise((ok, no) => {
-  const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'css/keepercards.css', onload: ok, onerror: () => { sheet = null; l.remove(); no(new Error('keepercards.css')); } });
+  const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('../css/keepercards.css', import.meta.url).href, onload: ok, onerror: () => { sheet = null; l.remove(); no(new Error('keepercards.css')); } });
   document.head.append(l);
 }));
 

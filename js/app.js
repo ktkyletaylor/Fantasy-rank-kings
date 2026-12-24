@@ -30,6 +30,7 @@ import { edgeBack, morphRef } from './screens/gestures.js';
 import * as S from './store.js';
 import * as E from './engine.js';
 import * as B from './backup.js';
+import * as Copy from './claudecopy.js';
 
 // Kyle (Dec 21): league-mates opening the shared link for the first time get a short welcome. Anyone who already
 // has saved rankings (Kyle) never sees it by surprise. Checked before the app saves anything.
@@ -67,6 +68,14 @@ function TabIcon({ k, i, n }) {
 
 const TABS = [['rankings', 'Rankings', 'rankings'], ['lists', 'Lists', 'list'], ['compare', 'Compare', 'compare'], ['find', 'Find', 'find'], ['profile', 'Profile', 'profile']];
 
+// Kyle (Dec 24, "tapping issues"): any error is kept on the phone (frk:errs:v1, last 20) and shown as a red toast with
+// its message, so a screenshot says exactly what broke when a tap seems to do nothing.
+const errLog = (msg, where) => { msg = String(msg || 'Unknown error'); if (/ResizeObserver|Script error\.?$/.test(msg)) return;
+  try { const k = 'frk:errs:v1', a = JSON.parse(localStorage.getItem(k) || '[]'); a.push({ t: Date.now(), msg: msg.slice(0, 300), where: String(where || '').slice(0, 200) }); localStorage.setItem(k, JSON.stringify(a.slice(-20))); } catch (e) { }
+  try { window.__frkErrToast && window.__frkErrToast(msg); } catch (e) { } };
+window.addEventListener('error', e => errLog(e.message, (e.filename || '').split('/').pop() + ':' + e.lineno));
+window.addEventListener('unhandledrejection', e => errLog(e.reason && (e.reason.message || e.reason), e.reason && e.reason.stack && e.reason.stack.split('\n')[1]));
+
 function App({ boot }) {
   const [tabTap, setTabTap] = useState({});
   const [s, setS] = useState(boot);
@@ -103,6 +112,13 @@ function App({ boot }) {
   // Kyle (Dec 23): once a day, before anything changes, the board is set aside on the phone (backup.js, autoBackup).
   useEffect(() => { const f = () => { if (document.visibilityState === 'visible') B.autoBackup(); }; f(); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
   useEffect(() => { window.claude?.hot?.snapshot?.(() => ({ state: sRef.current })); }, []);
+  // Kyle (Dec 24, "Lost my rankings again"): in Claude, a private copy also goes to the person's account (claudecopy.js).
+  // An empty page gets its rankings back from there; a board with work in it is never replaced without asking.
+  useEffect(() => { const when = t => B.whenText(t).replace(/^(Today|Yesterday)/, m => m.toLowerCase());
+    Copy.connect({ get: () => sRef.current, read: raw => B.readAuto({ raw }),
+      back: (x, t) => { ui.closeTour(); set(S.fromSave(x)); ui.toast(`Your rankings from ${when(t)} are back`, 'green'); },
+      found: (x, t) => ui.toast(`Found your rankings from ${when(t)}`, '', { label: 'Bring back', run: () => { B.autoBackup('restore'); set(S.fromSave(x)); } }) }); }, []);
+  useEffect(() => Copy.note(s), [s]);
   useEffect(() => {
     const h = () => { const t = location.hash.slice(1); if (TABS.some(x => x[0] === t)) { goTab(t); setStack([]); } };
     addEventListener('hashchange', h); return () => removeEventListener('hashchange', h);
@@ -147,6 +163,7 @@ function App({ boot }) {
     const b = st.querySelector(':scope>.screen.tabin .scroll.body') || (st.querySelectorAll(':scope>.screen').length === 1 && st.querySelector(':scope>.screen .scroll.body')); if (b) b.scrollTop = y;
   }, [tab]);
   const tt = useRef(), tt2 = useRef();
+  useEffect(() => { window.__frkErrToast = m => ui.toast(`Something went wrong: ${m}`, 'red'); return () => { window.__frkErrToast = null; }; });
   const ui = {
     push: v => setStack(st => [...st, v]),
     pop: () => {   // the screen slides back out before it is removed
@@ -242,10 +259,10 @@ function App({ boot }) {
     <i class=${cx('homeind', cardup && !night && 'dark')} aria-hidden="true"></i>
     ${toast && html`<div class=${cx('toast', toast.tone, fullscreen && 'hi', toast.out && 'out')} key=${toast.k} role="status">${toast.act ? html`<span>${toast.text}</span><button class="tact" onClick=${() => { const a = toast.act; clearTimeout(tt.current); setToast(x => x && { ...x, act: null, out: true }); tt2.current = setTimeout(() => setToast(null), ms('base')); a.run(); }}>${toast.act.label}</button>` : toast.text}</div>`}
     ${sheet && html`<div class="layer">
-      ${sheet.type === 'boards' && html`<${BoardsSheet} ...${props} rolled=${sheet.from === 'pull'} onClose=${shutSheet} />`}
+      ${sheet.type === 'boards' && html`<${BoardsSheet} ...${props} rolled=${sheet.from === 'pull'} list=${sheet.list} ids=${sheet.ids} onClose=${shutSheet} />`}
       ${sheet.type === 'filter' && html`<${FilterSheet} ...${props} find=${sheet.from === 'find'} onClose=${shutSheet} />`}
       ${sheet.type === 'findcols' && html`<${FindColsSheet} ...${props} group=${sheet.group} onClose=${shutSheet} />`}
-      ${sheet.type === 'cols' && html`<${ColsSheet} ...${props} group=${sheet.group} onClose=${shutSheet} />`}
+      ${sheet.type === 'cols' && html`<${ColsSheet} ...${props} group=${sheet.group} rank=${sheet.rank} onClose=${shutSheet} />`}
       ${(sheet.type === 'tiersys' || sheet.type === 'tiername') && html`<${TierPick} ...${props} i=${sheet.i} onClose=${shutSheet} />`}
       ${sheet.type === 'onestat' && html`<${OneStatSheet} ...${props} groups=${sheet.groups} onClose=${shutSheet} />`}
       ${sheet.type === 'addto' && html`<${AddToSheet} ...${props} ids=${sheet.ids} onClose=${shutSheet} />`}

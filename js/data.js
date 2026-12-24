@@ -114,7 +114,21 @@ const TEAM_ABBR = {
 // Teruaki Sato counts: he played in Japan, and MLB's rule makes him a rookie (Kyle was told).
 export const PROSPECTS = new Set(['kade-anderson', 'teruaki-sato', 'joshua-baez', 'josue-de-paula', 'walker-jenkins', 'kaelen-culpepper',
   'river-ryan', 'charlie-condon', 'quinn-mathews', 'seth-hernandez', 'jesus-made', 'leo-de-vries', 'sebastian-walcott',
-  'franklin-arias', 'mike-sirota', 'ricky-tiedemann', 'kevin-alcantara']);
+  'franklin-arias', 'mike-sirota', 'ricky-tiedemann', 'kevin-alcantara',
+  // Kyle (Dec 24, "Can we get the top 20 added?"): MLB Pipeline's top 20 prospects the app lacked. None has played in MLB.
+  'eli-willits', 'josuar-gonzalez', 'rainiel-rodriguez', 'ryan-sloan', 'grady-emerson', 'roch-cholowsky', 'eduardo-quintero',
+  'theo-gillen', 'vahn-lackey', 'luis-pena', 'alfredo-duno',
+  // Kyle (Dec 24, "I would love to have the top 100"): the rest of MLB Pipeline's Top 100, all minor leaguers or rookies.
+  'ethan-salas', 'emil-morales', 'ethan-holliday', 'jojo-parker', 'luis-hernandez', 'zyhir-hope', 'caleb-bonemer', 'jackson-flora',
+  'ralphy-velazquez', 'gage-wood', 'edward-florentino', 'christian-zazueta', 'arjun-nimmala', 'josiah-hartshorn', 'eric-booth-jr', 'drew-burress',
+  'eric-hartman', 'cam-caminiti', 'liam-doyle', 'michael-arroyo', 'tyler-bremner', 'jhonny-level', 'bryce-rainer', 'anthony-eyanson',
+  'caden-bodine', 'thomas-white', 'travis-sykora', 'robby-snelling', 'kendry-chourio', 'seaver-king', 'roldy-brito', 'lazaro-montes',
+  'marek-houston', 'jamie-arnold', 'tate-southisene', 'aidan-miller', 'felnin-celesten', 'aiva-arquette', 'tyler-bell', 'nathan-flewelling',
+  'jacob-lombard', 'jarlin-susana', 'braylon-doughty', 'jefferson-rojas', 'joseph-dzierwa', 'caden-scarborough', 'justin-gonzales', 'kevin-alvarez',
+  'francisco-renteria', 'juneiker-caceres', 'cooper-flemming', 'angeibel-gomez', 'cam-cannarella', 'dax-kilby', 'charles-davalan', 'leo-bernal',
+  'billy-carlson', 'josh-hammond', 'jonny-farmelo', 'demetrio-crisantes', 'josh-adamczewski', 'josue-briceno', 'derek-curiel', 'owen-ayers',
+  'murf-gray', 'nolan-perry', 'gio-rojas', 'caden-hunter', 'brady-ebel', 'ramon-marquez', 'ike-irish', 'bryan-rincon',
+  'taitn-gray', 'hayden-alvarez', 'enddy-azocar', 'xavier-neyens']);
 // The seven in the first Prospect Watch (Dec 24, before the rookie rule). store.js uses it to add the rest once.
 export const PROSPECTS_V1 = ['charlie-condon', 'seth-hernandez', 'jesus-made', 'leo-de-vries', 'sebastian-walcott', 'franklin-arias', 'mike-sirota'];
 // Kyle (Dec 24): NA tag. His league's rule for keepers at the start of a year: a player still a rookie (the rule above) can be
@@ -125,14 +139,40 @@ export const NOT_NA = new Set(['teruaki-sato']);
 export const NA_IDS = new Set([...PROSPECTS].filter(id => !NOT_NA.has(id)));
 // Kyle (Dec 24): MLB Pipeline prospect ranks, [rank in his team's system, Top 100 rank or null]. Private use only: we'd need
 // MLB's permission before a public launch. Team ranks: the clubs' MLB Pipeline Top 30 pages, read Dec 2-15, 2026. Top 100: the
-// Oct 2, 2026 update (mlb.com showed the same top 3 on Dec 23). Sirota (No. 16 in Aug) and Condon (No. 58 in Aug) are left
-// blank in the Top 100 because no official current number was found. Leave a rank out rather than guess.
+// Oct 2, 2026 update (mlb.com showed the same top 3 on Dec 23); the full list was read on Dec 24 (below). Leave a rank
+// out rather than guess. Sirota: No. 17 (see below).
 export const PIPELINE = { src: 'MLB Pipeline', asOf: 'Dec ’26', ranks: {
   'jesus-made': [1, 1], 'franklin-arias': [1, 2], 'leo-de-vries': [1, 3], 'sebastian-walcott': [1, 8], 'seth-hernandez': [1, 9],
-  'charlie-condon': [3, null], 'mike-sirota': [3, null],
+  'charlie-condon': [3, 56], 'mike-sirota': [3, 17],
   // rookies added with the rookie rule (same sources; Alcantara and Sato are not on their clubs' lists)
-  'kade-anderson': [1, 5], 'josue-de-paula': [1, 4], 'walker-jenkins': [1, 13], 'kaelen-culpepper': [3, null], 'joshua-baez': [3, null],
-  'quinn-mathews': [8, null], 'ricky-tiedemann': [10, null], 'river-ryan': [3, null] } };
+  'kade-anderson': [1, 5], 'josue-de-paula': [1, 4], 'walker-jenkins': [1, 13], 'kaelen-culpepper': [3, 31], 'joshua-baez': [3, 57],
+  'quinn-mathews': [8, null], 'ricky-tiedemann': [10, null], 'river-ryan': [3, 64],
+  // Kyle (Dec 24): the rest of Pipeline's top 20. Top 100 Nos. 1-15 from the Oct 2 update on mlb.com; 16-20 (Gillen, Sirota,
+  // Lackey, Pena, Duno) from a Dec 21 copy of the same list. Team ranks follow the Top 100 order within each club, and match
+  // the club pages already used above (De Paula, Quintero, Sirota = Dodgers 1-2-3; Jenkins, Lackey, Culpepper = Twins 1-2-3).
+  'eli-willits': [1, 6], 'josuar-gonzalez': [1, 7], 'rainiel-rodriguez': [1, 10], 'ryan-sloan': [2, 11], 'grady-emerson': [1, 12],
+  'roch-cholowsky': [1, 14], 'eduardo-quintero': [2, 15], 'theo-gillen': [2, 16], 'vahn-lackey': [2, 18], 'luis-pena': [2, 19],
+  'alfredo-duno': [1, 20],
+  // Kyle (Dec 24, "I would love to have the top 100"): the whole Top 100, read from mlb.com/milb/prospects/2026/top100 (Show Full
+  // List) on Dec 24, which also confirmed Nos. 1-20 above and gave Condon 56, Culpepper 31, Baez 57, River Ryan 64. Team ranks
+  // for these follow the Top 100 order within each club (the same rule matched every club page checked: Condon 3rd behind
+  // Holliday and Brito, Baez 3rd, Ryan 3rd), so a club prospect outside the Top 100 never sits above them.
+  'ethan-salas': [1, 21], 'emil-morales': [4, 22], 'ethan-holliday': [1, 23], 'jojo-parker': [1, 24], 'luis-hernandez': [2, 25],
+  'zyhir-hope': [1, 26], 'caleb-bonemer': [2, 27], 'jackson-flora': [3, 28], 'ralphy-velazquez': [1, 29], 'gage-wood': [1, 30],
+  'edward-florentino': [2, 32], 'christian-zazueta': [5, 33], 'arjun-nimmala': [1, 34], 'josiah-hartshorn': [1, 35], 'eric-booth-jr': [1, 36],
+  'drew-burress': [2, 37], 'eric-hartman': [1, 38], 'cam-caminiti': [2, 39], 'liam-doyle': [2, 40], 'michael-arroyo': [3, 41],
+  'tyler-bremner': [2, 42], 'jhonny-level': [4, 43], 'bryce-rainer': [2, 44], 'anthony-eyanson': [2, 45], 'caden-bodine': [3, 46],
+  'thomas-white': [1, 47], 'travis-sykora': [2, 48], 'robby-snelling': [2, 49], 'kendry-chourio': [1, 50], 'seaver-king': [3, 51],
+  'roldy-brito': [2, 52], 'lazaro-montes': [4, 53], 'marek-houston': [4, 54], 'jamie-arnold': [3, 55], 'tate-southisene': [3, 58],
+  'aidan-miller': [2, 59], 'felnin-celesten': [5, 60], 'aiva-arquette': [3, 61], 'tyler-bell': [4, 62], 'nathan-flewelling': [4, 63],
+  'jacob-lombard': [4, 65], 'jarlin-susana': [4, 66], 'braylon-doughty': [2, 67], 'jefferson-rojas': [1, 68], 'joseph-dzierwa': [3, 69],
+  'caden-scarborough': [2, 70], 'justin-gonzales': [2, 71], 'kevin-alvarez': [1, 72], 'francisco-renteria': [3, 73], 'juneiker-caceres': [3, 74],
+  'cooper-flemming': [5, 75], 'angeibel-gomez': [2, 76], 'cam-cannarella': [5, 77], 'dax-kilby': [1, 78], 'charles-davalan': [6, 79],
+  'leo-bernal': [4, 80], 'billy-carlson': [3, 81], 'josh-hammond': [3, 82], 'jonny-farmelo': [6, 83], 'demetrio-crisantes': [1, 84],
+  'josh-adamczewski': [3, 85], 'josue-briceno': [4, 86], 'derek-curiel': [3, 87], 'owen-ayers': [2, 88], 'murf-gray': [4, 89],
+  'nolan-perry': [2, 90], 'gio-rojas': [3, 91], 'caden-hunter': [4, 92], 'brady-ebel': [4, 93], 'ramon-marquez': [5, 94],
+  'ike-irish': [5, 95], 'bryan-rincon': [4, 96], 'taitn-gray': [6, 97], 'hayden-alvarez': [3, 98], 'enddy-azocar': [6, 99],
+  'xavier-neyens': [2, 100] } };
 // Cutouts carried over from the earlier prototype (rights not yet cleared; private use only).
 const CUTOUTS = new Set(['blake-snell', 'brent-rooker', 'bryan-reynolds', 'bryan-woo', 'cade-cavalli', 'cody-bellinger',
   'drew-rasmussen', 'eury-perez', 'george-kirby', 'joe-ryan', 'ketel-marte', 'kyle-tucker', 'logan-henderson',
@@ -256,7 +296,18 @@ export const prospectTag = id => { const r = PIPELINE.ranks[id]; return r ? `No.
 export const teamNick = abbr => Object.keys(TEAM_ABBR).find(k => TEAM_ABBR[k] === abbr) || abbr;   // 'BOS' -> 'Red Sox'
 export const PLAYERS = normalise(SNAP);
 export const BY_ID = Object.fromEntries(PLAYERS.map(p => [p.id, p]));
-export const SEED_ORDER = PLAYERS.slice().sort((a, b) => a.rank - b.rank).map(p => p.id);
+// MLB Pipeline's Top 100 order for the prospects in an order (unranked ones after, in their old order), dealt into the
+// prospects' own spots; nobody else moves. Used for the Prospects board's starting order and to undo a Dec 24 swap.
+export const pipelineOrder = order => {
+  const top = id => (PIPELINE.ranks[id] && PIPELINE.ranks[id][1]) || 999, ps = order.filter(id => PROSPECTS.has(id));
+  const want = ps.map((id, i) => [id, i]).sort((a, b) => top(a[0]) - top(b[0]) || a[1] - b[1]).map(x => x[0]);
+  let k = 0; return order.map(id => PROSPECTS.has(id) ? want[k++] : id);
+};
+// Players by Pouliot's rank (p.rank stays his number). Overall keeps it (Kyle, Dec 24: "the prospects could have their own order").
+export const RANK_ORDER = PLAYERS.slice().sort((a, b) => a.rank - b.rank).map(p => p.id);
+export const SEED_ORDER = RANK_ORDER;
+// The Prospects board's starting order (Kyle, Dec 24: "The MiLB top 100 order"): MLB Pipeline's Top 100, then the unranked.
+export const PROS_SEED = pipelineOrder(RANK_ORDER).filter(id => PROSPECTS.has(id));
 // Kyle (Dec 23): Classic is the default again ("not a fan of Rising Stars considering veterans"). Breaks follow
 // STARTS in tiernames.js (how deep each level starts).
 export const SEED_TIERS = { overall: [[0, 'The Unmatched'], [3, 'The Elite'], [8, 'The Near Elite'], [16, 'Every Day Starters'], [30, 'Solid Contributors'], [50, 'Upside Plays'], [75, 'Late-Round Values'], [100, 'Bench Depth']] };
@@ -289,14 +340,20 @@ export const LIST_COLORS = ['#2172D1', '#E2532C', '#7A4FD6', '#16A06B', '#D9A400
 export const LIST_TEMPLATES = [
   ['Breakouts', 'flame', '#E2532C'], ['Sleepers', 'zzz', '#7A4FD6'], ['Players to Trade For', 'swap', '#00809E'],
   // Kyle (Dec 24): three more suggestions. Opinions, so they start empty like the others.
-  ['Bounce Backs', 'rocket', '#2172D1'], ['Late Round Steals', 'gem', '#D9A400'], ['Injury Stash', 'bandage', '#D6336C']
+  ['Bounce Backs', 'rocket', '#2172D1'], ['Late Round Steals', 'gem', '#D9A400'], ['Injury Stash', 'bandage', '#D6336C'],
+  // Kyle (Dec 24, "pre baked as a suggested one"): 25 and Under is a suggestion that starts filled (5th entry = how to fill it).
+  ['25 and Under', 'u25', '#00809E', null, 'under25']
 ];   // Kyle (Dec 22): MVP picks moved to the Prediction side of the create sheet
 // Old plain lists made from the retired MVP suggestions; store.js turns them into real predictions.
 export const OLD_PRED_LISTS = { 'AL MVP Predictions': 'al-mvp', 'NL MVP Predictions': 'nl-mvp' };
 // Kyle (Dec 22): a template with a 4th entry (an award id from PREDICTIONS) is created as a real prediction list.
-export const templateOpts = ([name, icon, color, predict]) => predict
-  ? { name, icon, color, kind: 'prediction', predict, predictTitle: name } : { name, icon, color };
+export const templateOpts = ([name, icon, color, predict, fill]) => predict
+  ? { name, icon, color, kind: 'prediction', predict, predictTitle: name } : { name, icon, color, ...(fill && { fill }) };
 
+// Kyle (Dec 24): 25 and Under, filled from the ages in the app in ranking order, capped at the top 50 (97 players are 25 or
+// under). A suggestion in the create sheet (LIST_TEMPLATES): picking it makes an ordinary list already filled this way.
+export const UNDER_25 = { id: 'under25', name: '25 and Under', icon: 'u25', color: '#00809E', max: 50 };
+export const under25Players = order => order.filter(id => BY_ID[id] && BY_ID[id].age <= 25).slice(0, UNDER_25.max);
 export const SYSTEM_LISTS = [
   { id: 'keepers', name: 'Keepers', icon: 'lock', color: '#6B767A', system: true, players: [] },
   { id: 'target', name: 'Target', icon: 'target', color: '#31A906', system: true, players: [] },
@@ -307,10 +364,6 @@ export const SYSTEM_LISTS = [
   { id: 'avoid', name: 'Avoid', icon: 'avoid', color: '#D80101', system: true, players: [] },
   { id: 'compare', name: 'Compare', icon: 'clist', color: '#111B30', system: true, players: [] }
 ];
-// Kyle (Dec 24): a starting list filled from the ages in the app, in ranking order. Capped at the top 50 (97 players are 25 or
-// under). An ordinary list: it can be renamed, edited or deleted. store.js adds it once to phones saved before Dec 24.
-export const UNDER_25 = { id: 'under25', name: '25 and Under', icon: 'u25', color: '#00809E', max: 50 };
-export const under25Players = order => order.filter(id => BY_ID[id] && BY_ID[id].age <= 25).slice(0, UNDER_25.max);
 // The sample picks these lists had until Dec 23. Only a phone that opened the app before then gets them (store.js load()).
 export const OLD_PICKS = {
   watchlist: ['kade-anderson', 'roman-anthony', 'henry-bolte'],

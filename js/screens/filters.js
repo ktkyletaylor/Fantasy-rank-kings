@@ -161,7 +161,6 @@ export function FilterSheet({ s, set, ui, onClose, find }) {
          Kyle (Dec 23): "I miss having a toggle, it's more of a show and hide": each tile shows a small switch, not On/Off. */ ''}
       <div class="ftiles">${[
         ['Keepers', 'lock', !!f.keepers, () => put('keepers', !f.keepers), 'Show keepers'],
-        ['Prospects', 'binoculars', !!f.prospects, () => put('prospects', !f.prospects), 'Show only prospects'],
         ['ADP', 'list', !!s.adpCol, () => { set(S.update(s, x => { x.adpCol = !s.adpCol; })); if (!s.adpCol && adpMeta(s.adpSource).sample) ui.toast('ADP column on. Sample numbers for now, not real drafts.'); }, 'Show ADP column'],
         ['Leaders', 'trophy', !!photoV, () => set(S.update(s, x => { x.rowView = photoV ? 'stats' : 'photo'; })), 'Leader stat view: photo rows with one stat']
       ].map(([l, ic, on, fn, al]) => html`<button type="button" role="switch" aria-checked=${on} aria-label=${al} class=${cx('ftile', on && 'on')} onClick=${fn}>
@@ -188,7 +187,15 @@ export function FilterSheet({ s, set, ui, onClose, find }) {
   </${Sheet}>`;
 }
 
-export function ColsSheet({ s, set, group: g0, onClose }) {
+export function ColsSheet({ s, set, group: g0, rank, onClose }) {
+  // Kyle (Dec 24, "an option in the category icon"): which rank number the list shows. Same setting the column header
+  // tap cycles, so the two always agree. Lists: List / Overall / Position. Rankings: the choices its header has.
+  const pros = s.board === 'prospects';
+  const rankOpts = rank === 'list' ? [['list', 'List'], ['overall', 'Overall'], ['pos', 'Position']]
+    : rank === 'board' ? (pros ? [['pos', 'Prospect'], ['overall', 'Overall']] : [['overall', 'Overall'], ['pos', 'Position']]) : null;
+  const rankNow = rank === 'list' ? (['list', 'overall', 'pos'].includes(s.listRankMode) ? s.listRankMode : 'list')
+    : pros ? (s.prospRank === 'overall' ? 'overall' : 'pos') : s.boardRankMode === 'pos' ? 'pos' : 'overall';
+  const setRank = v => set(S.update(s, x => { if (rank === 'list') x.listRankMode = v; else if (pros) x.prospRank = v; else x.boardRankMode = v; }));
   const [g, setG] = useState(g0);
   const chosen = s.cols[g];
   const toggle = key => set(S.update(s, x => {
@@ -206,6 +213,8 @@ export function ColsSheet({ s, set, group: g0, onClose }) {
   })));
   return html`<${Sheet} dark expand cls="colsheet" title="Columns" onClose=${onClose}>${close => html`
     <div class="shead"><span></span><b>Categories</b><button class="tbtn" onClick=${close}>Done</button></div>
+    ${rankOpts && html`<h3 class="colhd">Rank shown</h3>
+    <div class="seg dark colrank">${rankOpts.map(([v, l]) => html`<button class=${cx(rankNow === v && 'on')} aria-pressed=${rankNow === v} onClick=${() => setRank(v)}>${l}</button>`)}</div>`}
     ${/* Kyle (Dec 24): "if anything it would go here". League format sits with the categories, since both are how the league scores. */ ''}
     ${/* My leagues (Dec 24): how it scores and how it drafts are two settings, saved to the league being viewed. */ ''}
     <h3 class="colhd">Scoring</h3>

@@ -218,22 +218,44 @@ export function Onboarding({ s, leaving, onDone, welcome }) {
   // Kyle (Dec 23): the logo opens as a splash in the middle of the blue, holds, then shrinks into its spot at the top
   // while the window, words and button slide up into place. --spy = how far the logo sits above the middle.
   const root = useRef(null), logo = useRef(null);
-  const [sp, setSp] = useState(true), [spy, setSpy] = useState(0);
+  const [sp, setSp] = useState(() => ms('base') > 1), [spy, setSpy] = useState(0);
   // Kyle (Dec 23): words right under the window, button right under the words. The words box is as tall as the
   // current slide's words, so a longer last step takes its room from the (empty) window, never from the button.
   const words = useRef(null), [wh, setWh] = useState(0);
   useEffect(() => { const el = words.current?.children[idx]; if (el) setWh(el.offsetHeight); }, [idx, pw]);
-  useEffect(() => { const o = root.current, l = logo.current; if (!o || !l) return; let t;
+  // Kyle (Dec 24): hold on the splash logo for a beat, then zoom all the way into the baseball in the crown. The
+  // baseball is a hole, so the zoom shows the first slide's circle through it; once the hole is the circle, the gold
+  // clears outward from it, the words and button ride up, and the small logo drops in from the top.
+  const zoom = useRef(null), zlogo = useRef(null), [zm, setZm] = useState(false), [ov, setOv] = useState(() => ms('base') > 1);
+  useEffect(() => { const o = root.current, l = logo.current; if (!o || !l) return; let t, raf, gone = false;
+    const run = () => { const z = zoom.current, zl = zlogo.current, w = stage.current?.querySelector('.owin');
+      if (!z || !zl || !w || gone) { setSp(false); setOv(false); return; }
+      const R = o.getBoundingClientRect(), C = w.getBoundingClientRect();
+      const W = R.width, H = R.height, cx = C.left - R.left + C.width / 2, cy = C.top - R.top + C.height / 2, rc = C.width / 2;
+      const BX = 59.6757 / 159, BY = 33.5743 / 159, BR = 6.09 / 159, L0 = l.offsetWidth * 3.4, x0 = W / 2 + L0 * (BX - .5), y0 = H / 2 + L0 * (BY - .5), r0 = L0 * BR;
+      const io = k => k < .5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2, inn = k => k * k * k;
+      const Z = ms('slow') * 2.6, X = ms('slow') * 1.3, D = Math.hypot(W, H), t0 = performance.now();
+      setZm(true);
+      const put = (hx, hy, hr, mr) => { const L = hr / BR; Object.assign(zl.style, { width: L + 'px', height: L + 'px', left: hx - L * BX + 'px', top: hy - L * BY + 'px' });
+        const m = `radial-gradient(circle at ${hx}px ${hy}px, #0000 ${mr}px, #000 ${mr + .6}px)`; z.style.webkitMaskImage = z.style.maskImage = m; };
+      const frame = now => { if (gone) return; const t = now - t0;
+        if (t < Z) { const k = io(t / Z), hr = r0 * (rc / r0) ** k; put(x0 + (cx - x0) * k, y0 + (cy - y0) * k, hr, hr - .4); }
+        else { if (!frame.done) { frame.done = true; setSp(false); } const k = Math.min(1, (t - Z) / X); put(cx, cy, rc, rc - .4 + (D - rc) * inn(k)); if (k >= 1) { setOv(false); return; } }
+        raf = requestAnimationFrame(frame); };
+      raf = requestAnimationFrame(frame); };
     // measured once the styles are in (the first frame can be unstyled); the hold starts from then
     const fit = () => { if (o.offsetHeight < 300 || l.offsetHeight > 80) return;
       setSpy(Math.round(o.offsetHeight / 2 - (l.offsetTop + l.offsetHeight / 2)));
-      if (!t) t = setTimeout(() => setSp(false), (welcome ? 0 : ms('slow')) + 1500); };
-    fit(); const ro = new ResizeObserver(fit); ro.observe(o); return () => { ro.disconnect(); clearTimeout(t); }; }, []);
+      const z = zoom.current, zl = zlogo.current;
+      if (z && zl && !t) { const L = l.offsetWidth * 3.4, hx = o.offsetWidth / 2 + L * (59.6757 / 159 - .5), hy = o.offsetHeight / 2 + L * (33.5743 / 159 - .5), mr = L * 6.09 / 159 - .4;
+        Object.assign(zl.style, { width: L + 'px', height: L + 'px', left: o.offsetWidth / 2 - L / 2 + 'px', top: o.offsetHeight / 2 - L / 2 + 'px' });
+        z.style.webkitMaskImage = z.style.maskImage = `radial-gradient(circle at ${hx}px ${hy}px, #0000 ${mr}px, #000 ${mr + .6}px)`; }
+      if (!t) t = setTimeout(() => ms('base') > 1 ? run() : setSp(false), (welcome ? 0 : ms('slow')) + 2300); };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(o); return () => { gone = true; ro.disconnect(); clearTimeout(t); cancelAnimationFrame(raf); }; }, []);
   useEffect(() => { const el = stage.current; if (!el) return;
     const fit = () => { const cs = getComputedStyle(el); setPw(Math.round(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect(); }, []);
-  return html`<div ref=${root} class=${cx('onb', 'onb3', `at${idx}`, shown && !leaving && 'in', leaving && 'leaving', sp && 'osplash', sp && !spy && 'osplash0', welcome && 'boot')} style=${`--pw:${pw};--spy:${spy}px`} role="dialog" aria-label="Welcome to Fantasy Rank Kings">
-    <${SplashBalls} on=${sp} start=${!!spy} />
+  return html`<div ref=${root} class=${cx('onb', 'onb3', `at${idx}`, shown && !leaving && 'in', leaving && 'leaving', sp && 'osplash', sp && !spy && 'osplash0', zm && 'ozooming', welcome && 'boot')} style=${`--pw:${pw};--spy:${spy}px`} role="dialog" aria-label="Welcome to Fantasy Rank Kings">
     <div class="otop"><img ref=${logo} class="ologo" src="img/app/logo-art.svg" width="48" height="48" alt="RNK Kings" draggable="false" /><button class="oskip" onClick=${() => onDone('skip')}>SKIP</button></div>
     <div class="obody" ...${pg.on}>
       <div class="ostage" ref=${stage}><div class="owin"><div class=${cx('orail3', pg.dragging && 'drag')} style=${`transform:translateX(${-idx * pw + pg.dx}px)`}>
@@ -248,6 +270,7 @@ export function Onboarding({ s, leaving, onDone, welcome }) {
       ${!welcome && html`<button class="olink" onClick=${() => onDone('login', last ? pick : null)}>Log In</button>`}
       <${Dots} n=${SLIDES.length} idx=${idx} go=${setIdx} />
     </div>
+    ${ov && html`<div class=${cx('ozoom', !spy && 'osplash0')} ref=${zoom} aria-hidden="true"><${SplashBalls} on=${sp && !zm} start=${!!spy} /><img ref=${zlogo} class="ozl" src="img/app/logo-art.svg" alt="" draggable="false" /></div>`}
   </div>`;
 }
 
@@ -291,8 +314,12 @@ function VisTier({ s }) {
 const TIP_LISTS = () => [...LIST_TEMPLATES, ['AL MVP', 'trophy', '#FABD1B', 'al-mvp'], ['NL MVP', 'trophy', '#FABD1B', 'nl-mvp']];
 function VisLists({ s, picked, setPicked }) {
   const have = new Set(s.lists.map(l => l.name.toLowerCase()));
+  // Kyle (Dec 24): nothing may cover the X. The list stops above it and scrolls for the rest.
+  const box = useRef(null), [room, setRoom] = useState(0);
+  useEffect(() => { const m = box.current, w = m?.closest('.wiz'), x = w?.querySelector('.wclose'); if (!m || !x) return;
+    const r = x.offsetTop - 16 - (m.getBoundingClientRect().top - w.getBoundingClientRect().top); if (r < m.scrollHeight) setRoom(Math.max(120, Math.round(r))); }, []);
   // Until you tap one yourself, a finger taps two of them on a loop (Figma 5.0 -> 5.0.1).
-  return html`<div class="wvis"><div class=${cx('wband wlists nodrag', !picked.length && 'demo')}>${TIP_LISTS().map(([name, icon, color, predict], i) => {
+  return html`<div class="wvis"><div ref=${box} class=${cx('wband wlists nodrag', !picked.length && 'demo', room && 'fit')} style=${room ? `max-height:${room}px` : ''}>${TIP_LISTS().map(([name, icon, color, predict], i) => {
     const got = have.has(name.toLowerCase()), on = picked.includes(name);
     return html`<button class=${cx('wl', on && 'on', got && 'got')} style=${`--i:${i}`} disabled=${got} onClick=${() => setPicked(on ? picked.filter(x => x !== name) : [...picked, name])}>
       <span class="li" style=${`color:${color}`}><${Icon} n=${predict ? awardIcon(predict) : icon} s=${26} /></span><b>${name}</b>
@@ -314,9 +341,14 @@ const fmt3 = v => v == null ? '–' : typeof v === 'number' ? v.toFixed(3).repla
 function VisFind({ s }) {
   const hs = hitters(s).map(id => BY_ID[id]), n = v => +v || 0;
   const avg = hs.filter(p => n(p.s.avg) >= .3), both = avg.filter(p => n(p.s.sb) >= 20).slice(0, 2);
-  let rows = avg.slice(0, 5);
-  for (const p of both) if (!rows.includes(p)) rows[rows.length - 1 - both.indexOf(p)] = p;   // keep both matches on screen
-  rows = avg.filter(p => rows.includes(p));                                                     // board order
+  // Kyle (Dec 24): the list must never reach the X. It shows only as many whole rows as fit above it (measured), plays
+  // once and rests on the two matches.
+  const box = useRef(null), [nmax, setNmax] = useState(5);
+  useEffect(() => { const m = box.current, w = m?.closest('.wiz'), x = w?.querySelector('.wclose'); if (!m || !x) return;
+    const room = x.offsetTop - 16 - (m.getBoundingClientRect().top - w.getBoundingClientRect().top);
+    setNmax(Math.max(both.length || 1, Math.min(5, Math.floor((room - 36) / 60)))); }, []);
+  const keep = [...avg.filter(p => !both.includes(p)).slice(0, Math.max(0, nmax - both.length)), ...both];   // both matches always shown
+  const rows = avg.filter(p => keep.includes(p));                                                                // board order
   let k = 0;
   const pos = rows.map(p => both.includes(p) ? k++ : -1);
   const chips = ['.300+ AVG', '20+ SB', '30+ HR', '90+ Runs', '90+ RBI', '.850+ OPS'];   // same words as the Find sheet's chips
@@ -329,7 +361,7 @@ function VisFind({ s }) {
   const cell = (a, b, cls) => a === b ? html`<span class=${cls}>${a}</span>` : html`<span class=${cx(cls, 'swap')}><i>${a}</i><i>${b}</i></span>`;
   return html`<div class="wvis"><div class="wband fdemo2 fd3 fd4">
     <div class="fchips">${chips.map((c, i) => html`<span class=${cx('fch', i < 2 && 'c' + i)} style=${`--i:${i}`}>${c}${i === 1 && html`<i class="tap"></i>`}</span>`)}</div>
-    <div class="fmatch" style=${`--h0:${36 + rows.length * 60}px;--h1:${36 + Math.max(1, both.length) * 60}px`}>
+    <div class="fmatch" ref=${box} key=${nmax} style=${`--h0:${36 + rows.length * 60}px;--h1:${36 + Math.max(1, both.length) * 60}px`}>
       <div class="fmhead"><b>Matches</b>${k1.map((k, j) => cell(lab(k), lab(k2[j]), ''))}</div>
       ${rows.map((p, i) => html`<div class=${cx('fmr', pos[i] < 0 ? 'drop' : 'keep')} style=${`top:${36 + i * 60}px;--i:${i};--dy:${(pos[i] - i) * 60}px`}><b class="frk">${S.overallRank(s, p.id) || '–'}</b><div class="twho"><span>${p.first} ${p.last}</span><small>${meta(p)}</small></div>
         ${k1.map((k, j) => cell(val(p, k), val(p, k2[j]), 'fv'))}</div>`)}

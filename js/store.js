@@ -1,4 +1,4 @@
-import { PROSPECTS, PLAYERS, BY_ID, SEED_ORDER, SEED_TIERS, SYSTEM_LISTS, PROSPECTS_V1, UNDER_25, under25Players, OLD_PICKS, SPORTS, LEAGUE, TIER_SYSTEMS, OLD_PRED_LISTS } from './data.js';
+import { PROSPECTS, PLAYERS, BY_ID, SEED_ORDER, RANK_ORDER, PROS_SEED, pipelineOrder, SEED_TIERS, SYSTEM_LISTS, PROSPECTS_V1, UNDER_25, under25Players, OLD_PICKS, SPORTS, LEAGUE, TIER_SYSTEMS, OLD_PRED_LISTS } from './data.js';
 import { suggestName, nameBoard, isLibraryName, isStacked, unstack } from './tiernames.js';
 import { COLLECTIONS } from './tiersets.js';
 import { ensureLeague, moveLeague, healLeagues, keepLimit } from './leagues.js';
@@ -12,14 +12,13 @@ const KEY = 'frk:v2';
 const START_KEY = 'frk:start:v1';
 const OPENED_BEFORE = (() => { try { return !localStorage.getItem(START_KEY) && Object.keys(localStorage).some(k => k.startsWith('frk:')); } catch (e) { return false; } })();
 
-const starter25 = order => { const { max, ...l } = UNDER_25; return { ...l, players: under25Players(order) }; };
 export function initialState() {
   return {
     v: 2, sport: 'baseball', board: 'overall', theme: 'auto', themeAuto: 1, format: 'Roto', name: 'Rank King',
     order: { baseball: SEED_ORDER.slice() },
     tiers: { baseball: JSON.parse(JSON.stringify(SEED_TIERS)) },
-    lists: [...JSON.parse(JSON.stringify(SYSTEM_LISTS)), starter25(SEED_ORDER)], starterLists: 1, prospectsSeen: [...PROSPECTS],
-    filters: { keepers: true, prospects: false, age: 'all', pos: 'all', grp: 'all', league: 'all', bats: 'all', throws: 'all', ranges: [] },
+    lists: JSON.parse(JSON.stringify(SYSTEM_LISTS)), starterLists: 1, under25Sugg: 1, prospOwn: 1, prospectsSeen: [...PROSPECTS],
+    filters: { keepers: true, age: 'all', pos: 'all', grp: 'all', league: 'all', bats: 'all', throws: 'all', ranges: [] },
     cols: { hitters: ['age', 'avg'], pitchers: ['ip', 'era'] },
     recent: ['bobby-witt-jr', 'cal-raleigh', 'paul-skenes'],
     compareGroup: 'hitters', highlight: true, seenTip: false, rankedCount: 0,
@@ -52,6 +51,7 @@ export function heal(s) {
   if ('board' in s && !boardMembers(s.board).length) fix(s, 'board', base.board);
   if ('compareGroup' in s && !GROUPS.includes(s.compareGroup)) fix(s, 'compareGroup', base.compareGroup);
   if (s.order && !Array.isArray(s.order.baseball)) fix(s.order, 'baseball', base.order.baseball);
+  if ('prospOrder' in s && !(Array.isArray(s.prospOrder) && s.prospOrder.every(isStr))) fix(s, 'prospOrder', undefined);
   if (s.filters) for (const [k, ok] of Object.entries(FILTER_OK)) if (!ok(s.filters[k]) && !(s.filters[k] === undefined && (k === 'grp' || k === 'ranges'))) fix(s.filters, k, base.filters[k]);
   if (s.cols) for (const g of GROUPS) { const good = Array.isArray(s.cols[g]) ? s.cols[g].filter(statOK(g)) : [];
     if (!good.length || good.length !== s.cols[g].length) fix(s.cols, g, good.length ? good : base.cols[g]); }
@@ -96,7 +96,18 @@ export function heal(s) {
 // Kyle (Dec 24, My leagues): whatever was saved is opened as before; then, once, its teams and keepers get a league (leagues.js).
 export const load = opts => moveLeague(openSave(opts), save);
 // Any saved state that isn't being opened from the phone itself: an imported backup, an automatic one, an undone import.
-export const fromSave = st => ensureLeague({ ...initialState(), ...st });
+// A save brought back (backup, import, the copy in his Claude account) may be from before players were added to the data:
+// add them at the end, as opening the app does, or they show rank 0 (Kyle's Dec 24 screenshot: Bonemer "0 OVR").
+export const fromSave = st => { const s = { ...initialState(), ...st }; dropProspectsFilter(s);
+  if (s.order && Array.isArray(s.order.baseball)) { const known = new Set(s.order.baseball);
+    s.order = { ...s.order, baseball: [...s.order.baseball, ...SEED_ORDER.filter(id => !known.has(id))].filter(id => BY_ID[id]) }; }
+  return ensureLeague(s); };
+// Kyle (Dec 24): Prospects became its own board, so the old "only prospects" filter switch is gone. A save with it on
+// would otherwise stay filtered with no switch to turn it off. Only the filter changes: order, lists and Prospect Watch stay.
+function dropProspectsFilter(s) {
+  if (s && isObj(s.filters) && 'prospects' in s.filters) { const { prospects, ...f } = s.filters; s.filters = f; return true; }
+  return false;
+}
 
 // saved: read what is saved on the phone first (used after a crash, when the hot-reload copy may be older).
 function openSave({ saved } = {}) {
@@ -107,8 +118,9 @@ function openSave({ saved } = {}) {
     raw = saved ? disk() || hot : hot || disk();
     if (raw && raw.v === 2) {
       const s = { ...base, ...raw };
+      const dropped = dropProspectsFilter(s);
       const before = JSON.stringify(raw);                  // heal works in place, on the parts s shares with raw
-      if (heal(s)) { try { localStorage.setItem('frk:prerepair:v1', before); } catch (e) { } save(s); }
+      if (heal(s)) { try { localStorage.setItem('frk:prerepair:v1', before); } catch (e) { } save(s); } else if (dropped) save(s);
       // Keep any player added to the data later.
       const known = new Set(s.order.baseball);
       for (const id of SEED_ORDER) if (!known.has(id)) s.order.baseball.push(id);
@@ -134,7 +146,20 @@ function openSave({ saved } = {}) {
       // Kyle (Dec 24): once, a saved phone gets the 25 and Under starting list (in its own ranking order), unless it has one.
       // Kyle (Dec 24): 25 and Under got its own home plate icon; a list still on the first icon moves to it.
       { const u = s.lists.find(l => l.id === UNDER_25.id && l.icon === 'sprout'); if (u) { u.icon = UNDER_25.icon; save(s); } }
-      if (!raw.starterLists) { if (!s.lists.some(l => l.id === UNDER_25.id)) s.lists = [...s.lists, starter25(s.order.baseball)]; s.starterLists = 1; save(s); }
+      // Kyle (Dec 24, later: "I meant pre baked as a suggested one. Not one that is already made"): 25 and Under moved to the
+      // create sheet's suggestions. Once, the list the app made on its own goes away if he never changed it; an edited one stays,
+      // as an ordinary list he can rename or delete.
+      // Kyle (Dec 24, "the prospects could have their own order"): the Prospects board keeps its own order (s.prospOrder), so
+      // Overall goes back to Pouliot's. Once: a save that got the short-lived Pipeline swap (flag pipeOrder) and never moved a
+      // prospect after it gets the prospects' overall spots back in their old order. Any move he made stays.
+      if (!raw.prospOwn) { if (raw.pipeOrder) { const mine = s.order.baseball.filter(id => PROSPECTS.has(id)), piped = pipelineOrder(RANK_ORDER).filter(id => PROSPECTS.has(id));
+          if (mine.join() === piped.join()) { const back = RANK_ORDER.filter(id => PROSPECTS.has(id)); let k = 0;
+            s.order = { ...s.order, baseball: s.order.baseball.map(id => PROSPECTS.has(id) ? back[k++] : id) }; } }
+        delete s.pipeOrder; s.prospOwn = 1; save(s); }
+      if (!raw.under25Sugg) { const i = s.lists.findIndex(l => l.id === UNDER_25.id);
+        if (i >= 0) { const l = s.lists[i], auto = [under25Players(s.order.baseball), under25Players(SEED_ORDER)].some(a => a.join() === l.players.join());
+          s.lists = auto ? s.lists.filter((_, k) => k !== i) : s.lists.map((x, k) => k === i ? { ...x, system: false } : x); }
+        s.under25Sugg = 1; save(s); }
       // Kyle (Dec 21): Day/Night follows the phone's appearance by default; Day or Night in Profile overrides it. Once, move to Auto.
       if (!raw.themeAuto) { s.theme = 'auto'; s.themeAuto = 1; save(s); }
       // Kyle (Dec 24, "Lower Lower Near Elite" "annoys me"): once, tiers the app named by stacking Lower or Fringe get real names.
@@ -179,14 +204,25 @@ export const sportOf = s => SPORTS[s.sport];
 export function boardMembers(board, sport = 'baseball') {
   const all = PLAYERS.filter(p => p.sport === sport);
   if (board === 'overall') return all;
+  if (board === 'prospects') return all.filter(p => PROSPECTS.has(p.id));   // Kyle (Dec 24): Prospects is its own board
   if (board === 'hitters' || board === 'pitchers') return all.filter(p => p.group === board);
   // Kyle (Dec 23): Utility = hitters eligible at more than one position. OF counts as one, DH doesn't count.
   if (board === 'UTIL') return all.filter(p => p.group === 'hitters' && new Set(p.pos.filter(x => x !== 'DH')).size > 1);
   return all.filter(p => p.pos.includes(board));
 }
 
-// Board view = master order filtered to the board's players.
+// The Prospects board's own order (Kyle, Dec 24): s.prospOrder once he moves one, else Pipeline's (PROS_SEED). Prospects
+// it doesn't know yet go at the end. Same array back for the same saved order, so ranks are numbered once.
+const PO = new WeakMap();
+export function prospOrder(s) {
+  const saved = Array.isArray(s.prospOrder) ? s.prospOrder : null; if (!saved) return PROS_SEED;
+  let o = PO.get(saved); if (o) return o;
+  const kept = [...new Set(saved)].filter(id => PROSPECTS.has(id)), have = new Set(kept);
+  PO.set(saved, o = [...kept, ...PROS_SEED.filter(id => !have.has(id))]); return o;
+}
+// Board view = master order filtered to the board's players (Prospects: its own order, above).
 export function boardIds(s, board = s.board) {
+  if (board === 'prospects' && (s.sport || 'baseball') === 'baseball') return prospOrder(s);
   const members = new Set(boardMembers(board, s.sport).map(p => p.id));
   return s.order[s.sport].filter(id => members.has(id));
 }
@@ -195,7 +231,7 @@ export function boardIds(s, board = s.board) {
 // order array (see copy() below), which starts a fresh set; never edit an order array in place after reading ranks from it.
 const RANKS = new WeakMap();
 function ranksOf(s, board) {
-  const order = s.order[s.sport];
+  const order = board === 'prospects' ? prospOrder(s) : s.order[s.sport];
   let all = RANKS.get(order); if (!all) RANKS.set(order, all = {});
   return all[board] || (all[board] = new Map((board === 'overall' ? order : boardIds(s, board)).map((id, i) => [id, i + 1])));
 }
@@ -206,11 +242,12 @@ export function boardLabel(board) {
   if (board === 'overall') return 'Overall';
   if (board === 'hitters') return 'Hitters';
   if (board === 'pitchers') return 'Pitchers';
+  if (board === 'prospects') return 'Prospects';
   return board;
 }
 
 export const groupOfBoard = board =>
-  board === 'pitchers' || board === 'SP' || board === 'RP' ? 'pitchers' : board === 'overall' ? null : 'hitters';
+  board === 'pitchers' || board === 'SP' || board === 'RP' ? 'pitchers' : board === 'overall' || board === 'prospects' ? null : 'hitters';
 
 export const listById = (s, id) => s.lists.find(l => l.id === id);
 export const inList = (s, listId, pid) => !!listById(s, listId)?.players.includes(pid);
@@ -223,7 +260,6 @@ export function applyFilters(s, ids) {
   return ids.filter(id => {
     const p = BY_ID[id];
     if (!f.keepers && inList(s, 'keepers', id)) return false;
-    if (f.prospects && !PROSPECTS.has(id)) return false;
     // Kyle (Dec 19, Figma filter): age is All / Under N / Over N / Between A and B (inclusive). Old saves keep their presets.
     const ag = f.age;
     if (ag && typeof ag === 'object') {
@@ -256,7 +292,6 @@ export const teamColor = t => { const o = TEAM_COLORS[t], i = teamPicks[t] ?? (o
 export function activeFilterChips(f) {
   const c = [];
   if (!f.keepers) c.push(['keepers', 'Hide keepers']);
-  if (f.prospects) c.push(['prospects', 'Prospects']);
   const al = ageLabel(f.age); if (al) c.push(['age', al]);
   if (f.grp && f.grp !== 'all') c.push(['grp', f.grp === 'pitchers' ? 'Pitchers' : 'Hitters']);
   if (posList(f).length) c.push(['pos', posList(f).join(', ')]);
@@ -293,6 +328,7 @@ const copy = s => JSON.parse(JSON.stringify(s));
 export function writeBoardOrder(s0, board, newIds) {
   newIds = [...new Set(newIds)];   // a repeated id would copy that player into two spots and drop another
   const s = copy(s0);
+  if (board === 'prospects') { s.prospOrder = newIds; return s; }   // its own order; Overall doesn't move
   const master = s.order[s.sport];
   const set = new Set(newIds);
   const slots = [];
@@ -314,7 +350,8 @@ export function placeOrder(master, oldIds, newIds, id) {
   m.splice(m.indexOf(a) + (j < i ? 0 : 1), 0, id);
   return m;
 }
-export function placeInBoard(s0, oldIds, newIds, id) {
+export function placeInBoard(s0, oldIds, newIds, id, board) {
+  if (board === 'prospects') return writeBoardOrder(s0, board, newIds);   // Prospects keeps its own order
   const s = copy(s0);
   s.order[s.sport] = placeOrder(s.order[s.sport], oldIds, newIds, id);
   return s;
@@ -324,7 +361,7 @@ export function moveInBoard(s, board, id, delta) {
   const i = ids.indexOf(id), j = Math.max(0, Math.min(ids.length - 1, i + delta));
   if (i < 0 || i === j) return s;
   const nids = ids.slice(); nids.splice(i, 1); nids.splice(j, 0, id);
-  return placeInBoard(s, ids, nids, id);
+  return placeInBoard(s, ids, nids, id, board);
 }
 
 export function setTiers(s0, board, tiers) {
@@ -474,7 +511,8 @@ export function removeKeeperTeam(s0, tid) {
 export function createList(s0, { name, icon, color, plain, ...extra }) {   // extra: kind 'prediction', predict, predictTitle (Dec 21)
   const s = copy(s0);
   const id = 'l' + Date.now().toString(36);
-  s.lists.push({ id, name, icon, color, ...(plain != null && { plain }), ...extra, system: false, players: [] });
+  const { fill, ...rest } = extra;   // fill 'under25': the suggestion starts with the top 50 aged 25 or under, in this phone's order
+  s.lists.push({ id, name, icon, color, ...(plain != null && { plain }), ...rest, system: false, players: fill === 'under25' ? under25Players(s.order[s.sport] || SEED_ORDER) : [] });
   return [s, id];
 }
 

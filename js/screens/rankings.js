@@ -1,5 +1,5 @@
 // The Rankings tab, tiers, and the sheets that open from it (positions, tier names, photo view stat).
-import { html, useState, useEffect, useLayoutEffect, useRef } from '../vendor/preact-htm.js';
+import { html, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../vendor/preact-htm.js';
 import { useSlideSelect } from './slidesel.js';
 import { Icon } from '../icons.js';
 import { SPORTS, BY_ID } from '../data.js';
@@ -28,8 +28,10 @@ export function Rankings({ s, set, ui }) {
   useEffect(() => { setSort(null); }, [board, edit]);
   // Kyle: tap the rank heading to switch between overall rank and position rank (the board's position,
   // or the player's main position on Overall / Hitters / Pitchers).
-  const brm = s.boardRankMode === 'pos' ? 'pos' : 'overall';
-  const nextBrm = () => set(S.update(s, x => { x.boardRankMode = brm === 'pos' ? 'overall' : 'pos'; }));
+  // Kyle (Dec 24): the Prospects board numbers its players 1 to 17 among themselves unless he taps over to overall rank.
+  const pros = board === 'prospects';
+  const brm = pros ? (s.prospRank === 'overall' ? 'overall' : 'pos') : s.boardRankMode === 'pos' ? 'pos' : 'overall';
+  const nextBrm = () => set(S.update(s, x => { if (pros) x.prospRank = brm === 'pos' ? 'overall' : 'pos'; else x.boardRankMode = brm === 'pos' ? 'overall' : 'pos'; }));
   const isPosBoard = !['overall', 'hitters', 'pitchers'].includes(board);
   const boardRankOf = id => brm === 'pos' ? S.boardRank(s, isPosBoard ? board : posPick(s, id), id) : S.overallRank(s, id);
   // Kyle (Dec 21): a bouncing blue "Pull to open positions" bar teaches the pull until it has been used once.
@@ -193,7 +195,7 @@ export function Rankings({ s, set, ui }) {
     if (fixedFor.current === sig) return;
     fixedFor.current = sig; console.warn('Rankings rows were drawn out of order; redrawing'); setGen(g => g + 1);
   });
-  useRankRoll(tableRef, [s.sport, board, brm, auc, JSON.stringify(s.posPick || 0)].join('|'), s.order[s.sport].join(), boardRankOf);   // Kyle (Dec 23): ranks roll to their new number when a player lands
+  useRankRoll(tableRef, [s.sport, board, brm, auc, JSON.stringify(s.posPick || 0)].join('|'), s.order[s.sport].join() + (board === 'prospects' ? '|' + S.boardIds(s, board).join() : ''), boardRankOf);   // Kyle (Dec 23): ranks roll to their new number when a player lands
   const showLead = s.highlight !== false;                // Kyle: Compare's highlight star, next to the filter, toggles the leaders (one setting for both)
   c.leaders = showLead ? leadersOf(ids, c) : null;
   const chips = S.activeFilterChips(s.filters);
@@ -215,11 +217,11 @@ export function Rankings({ s, set, ui }) {
   const pidx = {}; ids.forEach((id, i) => { pidx[id] = i; });
   const sNow = useRef(s); sNow.current = s;
   const commit = (from, to) => {
-    const was = { master: s.order[s.sport].slice(), tiers: ((s.tiers[s.sport] || {})[board] || []).map(t => t.slice()) };
+    const was = { master: s.order[s.sport].slice(), pros: s.prospOrder, tiers: ((s.tiers[s.sport] || {})[board] || []).map(t => t.slice()) };
     const next = items.slice(); const [m] = next.splice(from, 1); next.splice(to, 0, m);
     const order = next.filter(x => x.t === 'p').map(x => x.id);
     // one player moved: he goes in front of / behind his new neighbour overall, the players between slide one (store placeInBoard)
-    let ns = m.t === 'p' ? S.placeInBoard(s, items.filter(x => x.t === 'p').map(x => x.id), order, m.id) : S.writeBoardOrder(s, board, order);
+    let ns = m.t === 'p' ? S.placeInBoard(s, items.filter(x => x.t === 'p').map(x => x.id), order, m.id, board) : S.writeBoardOrder(s, board, order);
     if (!filtered) {
       let n = 0; const nt = [];
       next.forEach(x => { if (x.t === 'p') n++; else nt.push([n, x.name]); });
@@ -231,6 +233,7 @@ export function Rankings({ s, set, ui }) {
     ui.toast(m.t === 'p' ? `Moved ${BY_ID[m.id].last} to ${rk}` : `Moved ${m.name}`, '', { label: 'Undo', run: () => {
       const cur = sNow.current; if (cur.board !== board) return;
       let us = JSON.parse(JSON.stringify(cur)); us.order[us.sport] = was.master;   // the whole overall order, not just this board
+      if (was.pros) us.prospOrder = was.pros; else delete us.prospOrder;   // and the Prospects board's own
       if (!filtered) us = S.setTiers(us, board, was.tiers);
       snapRows(); set(us);
       requestAnimationFrame(() => {                       // his old spot may be off screen: glide there
@@ -247,7 +250,7 @@ export function Rankings({ s, set, ui }) {
       const old = items.filter(x => x.t === 'p').map(x => x.id), k = rowIds.indexOf(me), nids = old.filter(id => id !== me);
       const nb = rowIds[k + 1], pb = rowIds[k - 1];
       nids.splice(nb != null ? nids.indexOf(nb) : pb != null ? nids.indexOf(pb) + 1 : old.indexOf(me), 0, me);
-      const ns = { ...s, order: { ...s.order, [s.sport]: S.placeOrder(s.order[s.sport], old, nids, me) } };
+      const ns = board === 'prospects' ? { ...s, prospOrder: nids } : { ...s, order: { ...s.order, [s.sport]: S.placeOrder(s.order[s.sport], old, nids, me) } };
       return id => brm === 'pos' ? S.boardRank(ns, isPosBoard ? board : posPick(ns, id), id) : S.overallRank(ns, id);
     } };
   const ro = useReorder(items.length, commit, liveR);
@@ -310,7 +313,7 @@ export function Rankings({ s, set, ui }) {
     <${Presence} show=${!!(edit)} render=${m => html`<div class=${cx('editbar', m)}>
       <label class="esel"><b>${s.format === 'H2H Categories' ? 'H2H' : s.format}</b><select class="ovl" aria-label="Scoring and draft" value=${`${S.scoringOf(s)} ${S.draftOf(s)}`} onChange=${e => { const [scoring, draft] = e.target.value.split(' '); set(S.setFormat(s, { scoring, draft })); }}>
         ${S.DRAFTS.flatMap(([d]) => S.SCORING.map(([v, l]) => html`<option value=${`${v} ${d}`} selected=${S.scoringOf(s) === v && S.draftOf(s) === d}>${l}${d === 'Auction' ? ' auction' : ''}</option>`))}</select><${Icon} n="down" s=${24} /></label>
-      <button class="esel" onClick=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}><b>Categories</b><${Icon} n="down" s=${24} /></button>
+      <button class="esel" onClick=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters', rank: auc ? null : 'board' })}><b>Categories</b><${Icon} n="down" s=${24} /></button>
       <button class="esel" onClick=${() => ui.sheet({ type: 'tiersys' })}><b>Tiers</b><${Icon} n="down" s=${24} /></button>
     </div>`} />
     <${Presence} show=${chips.length > 0} render=${m => html`<div class=${cx('chipbar', m)}>
@@ -328,12 +331,12 @@ export function Rankings({ s, set, ui }) {
     <div class="pullhint ball" aria-hidden="true"><i class="pbbg"></i><i class="pblane"><i class="pbroll"><svg class="pbspin" viewBox="0 0 24 24" width="17" height="17"><mask id="pbseam"><rect width="24" height="24" fill="#fff" /><path class="pbsm" d=${SEAM0[0]} fill="none" stroke="#000" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" /><path class="pbtk" d=${SEAM0[1]} fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round" /></mask><circle cx="12" cy="12" r="11" fill="#fff" mask="url(#pbseam)" /></svg></i></i></div>
     <div class=${cx('scroll body rtable', edit && 'editing')} ref=${tableRef}>
       ${sort && html`<style>${`.rtable .prow .sec${isV(sort.key) ? '' : `[data-g="${sort.group}"]`} .cv[data-k="${sort.key}"]{background:var(--sortcol);align-self:stretch;height:auto;display:flex;align-items:center;justify-content:center}`}</style>`}
-      <${ColHead} s=${s} c=${edit || photo ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters' })}
+      <${ColHead} s=${s} c=${edit || photo ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: c.group || 'hitters', rank: auc ? null : 'board' })}
         right=${photo && (() => { const lbl = [...new Set(c.sections.map(sec => statLabel(sec.group, oneKey(sec.group))))].join(' / ');
           // Kyle (Dec 20): chevron sits right next to the stat; tap the stat to switch in order (best first) vs your rank, tap the chevron to pick the stat.
           return html`<span class="onehead"><button class=${cx('cv', 'sortable', oneSort && 'on')} aria-pressed=${oneSort} aria-label=${`Showing ${lbl}, ${oneSort ? 'in order, best first' : 'in your rank order'}. Tap to switch.`}
             onClick=${() => { setSort(null); set(S.update(s, x => { x.oneSort = !s.oneSort; })); tableRef.current && (tableRef.current.scrollTop = 0); }}>${oneSort && html`<i class="onearr" aria-hidden="true">▼</i>`}${lbl}</button><button class="onechev" aria-label="Choose the stat" onClick=${() => ui.sheet({ type: 'onestat', groups: c.sections.map(x => x.group) })}><${Icon} n="down" s=${16} /></button></span>`; })()}
-        label=${edit ? 'Player' : auc ? html`<span class="rmode">Auction value</span>` : html`<button class="rmode" onClick=${nextBrm} aria-label=${`Showing ${brm === 'pos' ? 'position' : 'overall'} rank. Tap to switch.`}>${brm === 'pos' ? 'Position' : 'Overall'}</button>`}
+        label=${edit ? 'Player' : auc ? html`<span class="rmode">Auction value</span>` : html`<button class="rmode" onClick=${nextBrm} aria-label=${`Showing ${brm === 'pos' ? 'position' : 'overall'} rank. Tap to switch.`}>${brm === 'pos' ? (pros ? 'Prospect' : 'Position') : 'Overall'}</button>`}
         sort=${sort} onSort=${(group, key) => { setSort(x => x && x.group === group && x.key === key ? null : { group, key }); tableRef.current && (tableRef.current.scrollTop = 0); }} />
       ${!ids.length && html`<div class="empty"><${Icon} n="find" s=${34} /><p>No players match these filters yet.</p></div>`}
       ${items.flatMap((it, k) => it.t === 'tier'
@@ -346,7 +349,7 @@ export function Rankings({ s, set, ui }) {
         // Kyle (Dec 23, players "snuck in" between 3 and 4): each player used to render as an unkeyed [seam, row, ad] group,
         // which Preact matches by position, so after a move or a board switch rows could land in the wrong place. Now every
         // row, seam and ad is its own keyed entry in one flat list.
-        : [seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`, html`<${PlayerRow} key=${it.id + '~' + gen} n=${pidx[it.id]} lazy=${pidx[it.id]} win=${win} s=${s} id=${it.id} rank=${auc ? priceBtn(it.id) : rkCell(boardRankOf(it.id), brm === 'pos' && (isPosBoard ? board : posPick(s, it.id)), brm === 'pos' && !isPosBoard && !edit && posCycler(s, set, it.id))} c=${edit || photo ? null : c}
+        : [seam && seam.n === pidx[it.id] && html`<${TierSeam} key="seam" seam=${seam} suggest=${suggestTier(seam.n)} text=${seamText} onGrip=${moveSeam} onSave=${saveSeam} onCancel=${shutSeam} />`, html`<${PlayerRow} key=${it.id + '~' + gen} n=${pidx[it.id]} lazy=${pidx[it.id]} win=${win} s=${s} id=${it.id} rank=${auc ? priceBtn(it.id) : rkCell(boardRankOf(it.id), brm === 'pos' && !pros && (isPosBoard ? board : posPick(s, it.id)), brm === 'pos' && !isPosBoard && !edit && posCycler(s, set, it.id))} c=${edit || photo ? null : c}
             photo=${photo} one=${photo && (() => { const p = BY_ID[it.id], k = oneKey(p.group), L = c.leaders && c.leaders[p.group]; return { v: p.s[k], key: k, lead: L && L[k] != null && parseFloat(p.s[k]) === L[k], k: null }; })()}
             onOne=${photo && (dir => cycleOne(BY_ID[it.id].group, dir))}
             rowRef=${el => { if (el) { ro.refs.current[k] = el; if (edit || filtered) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = k; el.dataset.key = it.key; el.onpointerdown = lift; } } }} style=${ro.styleFor(k)} dragging=${ro.dragging === k}
@@ -372,10 +375,13 @@ export function Rankings({ s, set, ui }) {
 }
 
 // Blue overlay: board picker (sport is chosen elsewhere, per Kyle) (Figma "Overlay - Position").
-export function BoardsSheet({ s, set, ui, onClose, rolled }) {
+export function BoardsSheet({ s, set, ui, onClose, rolled, list, ids }) {
+  // Kyle (Dec 24): opened from a list (list = its id), it narrows that list only; positions nobody on it plays are dimmed.
   // Kyle (Dec 21): picking a board slides the white highlight over to it (quick), pauses ~0.4s, then the sheet falls out.
   const wrap = useRef(null), puck = useRef(null), busy = useRef(false);
-  const [sel, setSel] = useState(s.board);
+  const [sel, setSel] = useState(list ? (s.listPos || {})[list] || 'overall' : s.board);
+  const has = useMemo(() => { if (!list) return null; const on = new Set(ids || []);
+    return b => b === 'overall' || S.boardMembers(b, s.sport).some(p => on.has(p.id)); }, [list]);
   const pick = (b, close) => {
     if (busy.current) return;
     if (b === sel) { close(); return; }
@@ -411,11 +417,12 @@ export function BoardsSheet({ s, set, ui, onClose, rolled }) {
       }
     }
     setSel(b);
-    setTimeout(() => { snapBoard(); set(S.update(s, x => { x.board = b; })); close(); }, D + 420);
+    setTimeout(() => { if (list) set(S.update(s, x => { x.listPos = { ...(x.listPos || {}), [list]: b }; }));
+      else { snapBoard(); set(S.update(s, x => { x.board = b; })); } close(); }, D + 420);
   };
   return html`<${Sheet} blue title="Choose rankings" onClose=${onClose}>${close => html`<div class="bwrap" ref=${wrap}><i class="bpuck" ref=${puck} aria-hidden="true"></i>
-    <div class="bgrid top">${['overall', 'hitters', 'pitchers'].map(b => html`<button data-b=${b} class=${cx(sel === b && 'on')} onClick=${() => pick(b, close)}>${S.boardLabel(b)}</button>`)}</div>
-    <div class="bgrid">${['C', '1B', '2B', 'SS', '3B', 'OF', 'DH', 'UTIL', 'SP', 'RP'].map(b => html`<button data-b=${b} class=${cx(sel === b && 'on')} data-long=${b.length > 2 || undefined} onClick=${() => pick(b, close)}>${b}</button>`)}</div></div>
+    <div class="bgrid top four">${['overall', 'hitters', 'pitchers', 'prospects'].map(b => html`<button data-b=${b} class=${cx(sel === b && 'on', has && !has(b) && 'none')} onClick=${() => pick(b, close)}>${S.boardLabel(b)}</button>`)}</div>
+    <div class="bgrid">${['C', '1B', '2B', 'SS', '3B', 'OF', 'DH', 'UTIL', 'SP', 'RP'].map(b => html`<button data-b=${b} class=${cx(sel === b && 'on', has && !has(b) && 'none')} data-long=${b.length > 2 || undefined} onClick=${() => pick(b, close)}>${b}</button>`)}</div></div>
     <button class=${cx('xround', rolled && 'rollin')} aria-label="Close" onClick=${close}>${rolled && html`<svg class="xseams" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" /></svg>`}<${Icon} n="close" s=${32} /></button>`}
   </${Sheet}>`;
 }

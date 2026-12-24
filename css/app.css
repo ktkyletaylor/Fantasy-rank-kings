@@ -1858,7 +1858,7 @@ button.xclose.xclose svg{width:30px;height:30px}
 .app.night .colhead .lp>.leadtog:not(.on){border-color:#ffffff33;color:#ffffffb3}
 .app.board .colhead .lp>.leadtog.on{background:#F2C230;border-color:#F2C230}
 /* Kyle (Dec 24): Prospects made it four tiles again, one row. */
-.ftiles{grid-template-columns:repeat(4,1fr)}
+.ftiles{grid-template-columns:repeat(3,1fr)}   /* Dec 24: Prospects moved to the positions sheet, three tiles again */
 /* Kyle (Dec 22, later): leaders switch = star icon next to Filter. Outline grey off, gold filled on. */
 .ibtn.leadbtn{width:34px;color:var(--mid)}
 .ibtn.leadbtn .ic path{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;transition:fill var(--m-fast) var(--e-move)}
@@ -2322,8 +2322,8 @@ button.xclose.xclose svg{width:30px;height:30px}
 /* Kyle (Dec 23): the hint line under "Find a player with…" is gone; keep a small gap before the chips */
 .sheet .slhead{margin-bottom:12px}
 /* Kyle (Dec 23, "I want just the selecter line to be the blue"): the card's tab underline is the sport colour, not the team colour. Pickers, Lists rows and page dots unchanged. */
-.app.app.app .pcard .ptabs>.pind{background:var(--sport)}
-.app.app.app.night .pcard .ptabs>.pind{background:var(--sport-light)}
+.app.app.app .pcard .ptabs>.pind,.app.app.app .pcard .sdots .on i{background:var(--sport)}   /* Kyle (Dec 24): the active page dot is the sport colour too */
+.app.app.app.night .pcard .ptabs>.pind,.app.app.app.night .pcard .sdots .on i{background:var(--sport-light)}
 /* Kyle (Dec 23, "I don't like this happening"): the scrolled card keeps ONE header that shrinks with the scroll (js: PlayerCard).
    .pcpin is now only the team-colour backing that holds the shrunk header once the card scrolls past it; no text or photo of its own. */
 .pushed.card>.pcard.cu>.pcpin.band{padding:0;height:72px;border:0;transition:none;z-index:4;transform:translateY(calc(-100% - 2px))}
@@ -2354,7 +2354,7 @@ button.xclose.xclose svg{width:30px;height:30px}
 /* Kyle (Dec 23): card News tab reads like a real feed: outlet mark + name + time, headline, one paragraph.
    Made-up outlets; no sample banner; tapping an article says it's a demo. */
 .news .ndemo{display:grid;gap:6px;width:100%;padding:14px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left;color:inherit;font:inherit;-webkit-tap-highlight-color:transparent}
-.news .ndemo:active{background:var(--subtle)}
+/* .ndemo:active removed (Kyle, Dec 24): iPhone held it while scrolling; the tap flashes the row in card.js instead */
 .news .ndsrc{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mid)}
 .news .ndsrc b{font-weight:600;color:var(--ink)}
 .news .ndsrc time{margin-left:auto;font-size:12px}
@@ -2522,5 +2522,58 @@ button.xclose.xclose svg{width:30px;height:30px}
 /* Kyle (Dec 24, "Too tight in the top"): four tiles no longer squeeze into squares. Even room above the icon, below the
    switch, and between icon, label and switch. */
 .ftile{aspect-ratio:auto;padding:16px 4px;row-gap:10px}
-@media (max-height:700px){.ftile{padding:12px 2px;row-gap:8px}.ftile b{font-size:13px}}
+@media (max-height:700px){.ftile{padding:12px 2px;row-gap:8px}}
 @media (max-height:600px){.ftile{padding:4px 2px;row-gap:7px}}   /* iPhone SE: about the old height, the sheet was already full */
+/* Kyle (Dec 24, "spacing issues"): helper text under a group gets room above and below; a group right after a
+   segmented control isn't glued to it; the last row of a group has no divider line under it. */
+.hint.left{margin:10px 16px 18px}
+.seg+.card{margin-top:12px}
+.hint.left+.hint.left{margin-top:-8px}   /* two notes in a row read as one block (Backup) */
+.card .lrow:last-child>b,.card .lrow:last-child>.cnt,.card .lrow:last-child>.ic,.card .lrow:last-child>.ibtn,.card .lrow:last-child>.lrm{border-bottom-color:transparent}
+/* Kyle (Dec 24): Prospects joins the top row ("I don't mind the 4 together"). Each pill is as wide as its word plus even
+   padding, the same gap between all four, the outer pills on the positions' left and right edges; type shrinks only as
+   far as a narrow phone needs. */
+.bwrap{container-type:inline-size}
+.bgrid.top.four{justify-content:space-between}
+.bgrid.top.four button{width:auto;flex:none;padding:0 10px;font-size:clamp(14px,calc(6.85cqw - 6.6px),18px);white-space:nowrap}
+@container (max-width:290px){.bgrid.top.four button{padding:0 7px;font-size:13px}}   /* 320pt phones */
+/* Kyle (Dec 24): "The pagination can hide now", then "it should stay there on the card, just not in full view". The card
+   keeps its page dots; in full view they fold shut with the expand (foldStats), as before. */
+/* Kyle (Dec 24): pulling a list down opens the positions sheet; positions nobody on the list plays are dimmed. */
+.bwrap .bgrid button.none:not(.on){opacity:.45}
+/* Kyle (Dec 24, card Lists and News: "I don't love this gray on this background", then "It needs to be lighter"): under
+   the card's tabs the secondary text is a lighter navy grey (the ink at half strength) instead of the cool green-grey. */
+.app:not(.night) .pcard .ptabs~*{--mid:color-mix(in srgb,var(--ink) 50%,#fff)}
+/* Kyle (Dec 24, "Lighter. Everywhere this appears on the dark"): quiet text on dark backgrounds (Night and Board) was
+   the Day gray (#6B767A), too dark on navy. Now a light gray that reads easily but stays quieter than white. */
+.app.night{--mid:#B0BAC8;--mid2:#95A2B2;--muted:#95A2B2}
+/* Kyle (Dec 24, "Let's condense this a bit. Maybe lose the description"): the prospect rank is ONE line, "No. 1 Rangers
+   prospect". The overall rank and source (MLB Pipeline, date) moved to its tooltip; a single line has no room for them. */
+.pcid .pprank{display:block;white-space:nowrap}
+/* Kyle (Dec 24 recording): a long press on card text brought up the iPhone magnifier. Card text isn't selectable now,
+   like an app; fields stay editable. */
+.pushed.card .pcard{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pushed.card .pcard :is(input,textarea,[contenteditable]){-webkit-user-select:text;user-select:text}
+/* Kyle (Dec 24, "could the text block move a little to the left. And can the rank be right justified"): 10px further
+   left on every card unit (main, peeks, scrolled bar): 10px margin before the rank column, 6px between rank and name.
+   The rank column keeps one width for the whole swipe (--rkd) and its digits sit right-aligned against the name. */
+.pushed.card>.pcard.cu .pchead{padding-left:10px}
+.pushed.card>.pcard.cu .pchead .pcid{column-gap:14px}   /* Kyle (Dec 24): "Keep the rank where it's at. But move the text 8 to the right" */
+.pushed.card>.pcard.cu .pchead .pcid .pcrkt{text-align:right}
+/* Kyle (Dec 24, "take away a little bit of top and bottom of the top player detail portion. And add it to the stat
+   padding top and bottom"): 8px more above and below the stats; the coloured player section gives up the same 16px, so
+   the card and the peeks keep their size. */
+.pushed.card>.pcard.cu .scroll.body>.spages:not(.one){margin-top:8px;margin-bottom:8px}
+/* Kyle (Dec 24, Night card): every background on the card is the tab row's colour; the season pickers are the darkest. */
+.app.night .pushed.card .pcard :is(.ranksbar,.sdrop,.spages,.sdots,.abar,.pcpin:not(.band)){background:var(--bg)}
+.app.night .pushed.card .pcard{background:var(--bg);--pcfield:color-mix(in srgb,#000 60%,var(--bg))}
+.app.night .pcard .sdrop label{background:var(--pcfield)}
+.app.night .pushed.card .pcard :is(.ranksbar,.abar).ranksbar,.app.night .pushed.card .pcard :is(.ranksbar,.abar).abar{background:var(--pcfield)}   /* Kyle: the ranks row and action bar are darkest too */
+/* Kyle (Dec 24): the NA tag sits after team and position. Kept inside the line's height so a prospect's row or card peek is
+   no taller than anyone else's. */
+.meta .natag{line-height:10px;padding:0 3px;margin-top:-3px;margin-bottom:-3px;vertical-align:1px}
+
+/* Kyle (Dec 24, photo rows): "Just need like 12 more pixels of space for the name to be full." The empty space after the stat
+   gives them up: the column's right padding 30 -> 18, so the stat and its header move 12px right and the name gets 12px more. */
+.app .prow.photo .one{width:64px;padding-right:18px}
+.app .colhead .lp>span.onehead{width:64px;padding-right:18px}
