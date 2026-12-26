@@ -90,7 +90,7 @@ export function CardBack({ s, p, ui }) {
       <div class="cbtrack" ref=${track}>
         <div class="cbpage"><${Table} p=${p} t=${t} cols=${set[0]} label=${name} hide=${pg !== 0} /></div>
         <div class=${locked ? 'cbpage cblock' : 'cbpage'}><${Table} p=${p} t=${t} cols=${set[1]} label=${`${name}, more stats`} hide=${locked || pg !== 1} />
-          ${locked && html`<button class="sunlock" onClick=${() => ui.toast('Premium preview: turn it on in Profile › App previews.')}><${Icon} n="crown" s=${20} /><b>Unlock with Premium</b></button>`}</div>
+          ${locked && html`<button class="sunlock" onClick=${() => ui.toast('Premium preview: turn it on in Profile › Testing.')}><${Icon} n="crown" s=${20} /><b>Unlock with Premium</b></button>`}</div>
       </div>
     </div>
     <div class="cbfoot">${many ? html`<p class="cbkey"><i></i>Career best</p>` : html`<span></span>`}

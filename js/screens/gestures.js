@@ -1,7 +1,7 @@
 // Moving things by hand: reorder grips, press and hold to lift, pull down, pull two rows apart, swipe a tier, edge back.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { Icon } from '../icons.js';
-import { ms, motion, cb } from '../motion.js';
+import { ms, motion, cb, ease } from '../motion.js';
 import { liveRanks, releaseRanks, dragArrow, landArrow, tierTab } from '../moments.js';
 import { cx, haptic, TIERDRAG } from './shared.js';
 
@@ -15,11 +15,15 @@ export function useReorder(count, onCommit, live) {   // live: rank numbers foll
     const rects = refs.current.slice(0, count).map(el => el && el.isConnected ? el.getBoundingClientRect() : null);
     const r = rects[idx]; if (!r) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    // Inside a sheet that scrolls (Categories), holding a row near the sheet's top or bottom edge scrolls it.
+    const sc = refs.current[idx].closest('.sheet'), scr = sc && sc.scrollHeight > sc.clientHeight + 1 ? sc : null;
+    edge.current = { sc: scr, s0: scr ? scr.scrollTop : 0, y: e.clientY, raf: 0 };
     setSt({ idx, y0: e.clientY, dy: 0, target: idx, rects, h: r.height, ranks: liveRanks(refs.current.slice(0, count), idx, live), tab: tierTab(refs.current.slice(0, count), idx) });
   };
-  const move = e => {
-    if (!st) return;
-    const dy = e.clientY - st.y0;
+  const edge = useRef({});
+  const stRef = useRef(null); stRef.current = st;
+  const place = (st, y) => {
+    const E = edge.current, dy = y - st.y0 + (E.sc ? E.sc.scrollTop - E.s0 : 0);
     const r = st.rects[st.idx], mid = r.top + r.height / 2 + dy;
     let target = 0;
     st.rects.forEach((q, k) => { if (k !== st.idx && q && q.top + q.height / 2 < mid) target++; });
@@ -27,7 +31,21 @@ export function useReorder(count, onCommit, live) {   // live: rank numbers foll
     if (target !== st.target && st.tab.pass(target)) { haptic(20); setTimeout(() => haptic(14), 60); }   // Kyle (Dec 23): entering a tier shows its name on the row
     setSt({ ...st, dy, target });
   };
-  const end = () => { if (!st) return; const { idx, target, ranks, tab } = st, row = refs.current[idx], tbl = row && row.closest('.rtable'), pid = row && row.dataset.pid; setSt(null); if (idx !== target) onCommit(idx, target); requestAnimationFrame(() => { releaseRanks(); const now = (pid && tbl && tbl.querySelector(`.prow[data-pid="${pid}"]`)) || row; dragArrow(now, ranks.delta(), true); landArrow(now, ranks.delta()); tab.drop(now); }); };
+  const tick = () => {
+    const E = edge.current; E.raf = 0; const st = stRef.current; if (!st || !E.sc) return;
+    const b = E.sc.getBoundingClientRect(), hd = E.sc.querySelector(':scope>.shead'), zone = 56, top = (hd ? hd.getBoundingClientRect().bottom : b.top) + zone, bot = b.bottom - zone;
+    const v = E.y < top ? -Math.min(14, (top - E.y) / 4 + 2) : E.y > bot ? Math.min(14, (E.y - bot) / 4 + 2) : 0;
+    if (!v) return;
+    const before = E.sc.scrollTop; E.sc.scrollTop = before + v;
+    if (E.sc.scrollTop !== before) place(st, E.y);
+    E.raf = requestAnimationFrame(tick);
+  };
+  const move = e => {
+    if (!st) return;
+    edge.current.y = e.clientY; place(st, e.clientY);
+    if (edge.current.sc && !edge.current.raf) edge.current.raf = requestAnimationFrame(tick);
+  };
+  const end = () => { if (edge.current.raf) cancelAnimationFrame(edge.current.raf); edge.current.raf = 0; if (!st) return; const { idx, target, ranks, tab } = st, row = refs.current[idx], tbl = row && row.closest('.rtable'), pid = row && row.dataset.pid; setSt(null); if (idx !== target) onCommit(idx, target); requestAnimationFrame(() => { releaseRanks(); const now = (pid && tbl && tbl.querySelector(`.prow[data-pid="${pid}"]`)) || row; dragArrow(now, ranks.delta(), true); landArrow(now, ranks.delta()); tab.drop(now); }); };
   const styleFor = k => {
     if (!st) return '';
     if (k === st.idx) return `transform:translateY(${st.dy}px);z-index:5`;
@@ -166,8 +184,10 @@ export function usePullDown(ref, onPull, enabled = true) {
 // out over the gap. The seam follows the fingers (0-48px), folding from a grey
 // top flap and a blue bottom flap; past 36px it snaps open into the blue
 // "Typing" header, otherwise it folds shut again.
-const SEAM = 48, SEAM_GO = 36;
-export function useTierSpread(ref, enabled, onOpen, onLand) {
+// Kyle (Dec 26, "Pinch to collapse a tier!"): two fingers closing fold the tier between them (fold, see tierFold below);
+// two fingers opening over a folded tier open it again. The first few pixels decide which one it is.
+const SEAM = 48, SEAM_GO = 36, WHEEL_D = 160;
+export function useTierSpread(ref, enabled, onOpen, onLand, fold) {   // fold: ref to { start(y) -> { to(r), end() } | null, open(y) -> bool }
   const [seam, setSeam] = useState(null);           // { n, h, phase: 'pull' | 'name' | 'shut' }
   const sr = useRef(null); sr.current = seam;
   const cbRef = useRef(onOpen); cbRef.current = onOpen; const landRef = useRef(onLand); landRef.current = onLand;
@@ -175,12 +195,23 @@ export function useTierSpread(ref, enabled, onOpen, onLand) {
     const el = ref.current; if (!el || !enabled) return;
     const boundaryAt = y => {
       const rows = [...el.querySelectorAll('.prow[data-n]')];
-      for (const r of rows) { const b = r.getBoundingClientRect(); if (b.top + b.height / 2 > y) return +r.dataset.n; }
+      for (const r of rows) { const b = r.getBoundingClientRect(); if (b.top + b.height / 2 > y) return 'shut' in r.dataset ? null : +r.dataset.n; }
       return rows.length ? +rows[rows.length - 1].dataset.n + 1 : 0;
     };
     let g = null;
+    const calm = () => { delete el.dataset.pinch; TIERDRAG.pinch = false; TIERDRAG.until = performance.now() + 400; };   // swallow the tap that can follow
+    const pull = y => { const n = boundaryAt(y); if (n == null) { g.mode = 'none'; return; } g.mode = 'pull'; g.n = n; setSeam({ n, h: 0, phase: 'pull' }); };
+    const pinch = (y, out) => {                          // which gesture is this? out = the fingers are opening
+      TIERDRAG.pinch = true; el.dataset.pinch = '1';
+      const F = fold && fold.current;
+      if (out) { if (F && F.open(y)) g.mode = 'none'; else pull(y); }
+      else { g.f = F ? F.start(y) : null; g.mode = g.f ? 'fold' : 'none'; }
+    };
     const release = () => {
-      if (!g) return; const h = g.h; g = null;
+      if (!g) return; const h = g.h, mode = g.mode, f = g.f; g = null;
+      if (mode) calm();
+      if (mode === 'fold') { f.end(); return; }
+      if (mode !== 'pull') return;
       const cur = sr.current; if (!cur || cur.phase !== 'pull') return;
       if (h >= SEAM_GO) { haptic(); if (landRef.current) landRef.current(cur.n, Math.min(SEAM, h)); else { setSeam({ ...cur, h: SEAM, phase: 'name' }); cbRef.current && cbRef.current(cur.n); } }
       else { setSeam({ ...cur, h: 0, phase: 'shut' }); setTimeout(() => setSeam(x => x && x.phase === 'shut' ? null : x), ms('base')); }
@@ -188,14 +219,19 @@ export function useTierSpread(ref, enabled, onOpen, onLand) {
     const start = e => {
       if (e.touches.length !== 2 || TIERDRAG.on || (sr.current && sr.current.phase === 'name')) return;
       const [a, b] = e.touches, d0 = Math.abs(a.clientY - b.clientY);
-      g = { d0, n: boundaryAt((a.clientY + b.clientY) / 2), h: 0 };
-      setSeam({ n: g.n, h: 0, phase: 'pull' });
+      g = { d0, y: (a.clientY + b.clientY) / 2, h: 0, mode: '' };
     };
     const move = e => {
       if (!g || e.touches.length !== 2) return;
       e.cancelable && e.preventDefault();
-      const [a, b] = e.touches;
-      g.h = Math.max(0, Math.min(SEAM + 12, Math.abs(a.clientY - b.clientY) - g.d0));
+      const [a, b] = e.touches, d = Math.abs(a.clientY - b.clientY);
+      if (!g.mode) {
+        if (TIERDRAG.on) { g = null; return; }           // one of the fingers has lifted a player: this is a drag
+        if (d > g.d0 + 4) pinch(g.y, true); else if (d < g.d0 - 8) { pinch(g.y, false); g.d0 = Math.max(60, d); } else return;
+      }
+      if (g.mode === 'fold') { g.f.to(d / g.d0); return; }
+      if (g.mode !== 'pull') return;
+      g.h = Math.max(0, Math.min(SEAM + 12, d - g.d0));
       setSeam(x => x && { ...x, h: Math.min(SEAM, g.h), phase: 'pull' });
     };
     const end = e => { if (g && e.touches.length < 2) release(); };
@@ -204,18 +240,64 @@ export function useTierSpread(ref, enabled, onOpen, onLand) {
       if (!e.ctrlKey) return;
       e.preventDefault();
       if (sr.current && sr.current.phase === 'name') return;
-      if (!g) { g = { n: boundaryAt(e.clientY), h: 0 }; setSeam({ n: g.n, h: 0, phase: 'pull' }); }
-      g.h = Math.max(0, Math.min(SEAM + 12, g.h - e.deltaY * 2));
-      setSeam(x => x && { ...x, h: Math.min(SEAM, g.h), phase: 'pull' });
+      if (!g) { if (!e.deltaY) return; g = { h: 0, in: 0, mode: '' }; pinch(e.clientY, e.deltaY < 0); }
+      if (g.mode === 'fold') { g.in = Math.max(0, g.in + e.deltaY * 2); g.f.to(1 - g.in / WHEEL_D); }
+      if (g.mode === 'pull') { g.h = Math.max(0, Math.min(SEAM + 12, g.h - e.deltaY * 2)); setSeam(x => x && { ...x, h: Math.min(SEAM, g.h), phase: 'pull' }); }
       clearTimeout(idle); idle = setTimeout(release, 180);
     };
     el.addEventListener('touchstart', start, { passive: true });
     el.addEventListener('touchmove', move, { passive: false });
     el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
     el.addEventListener('wheel', wheel, { passive: false });
-    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); el.removeEventListener('wheel', wheel); clearTimeout(idle); };
+    return () => { if (g && g.mode) calm(); el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); el.removeEventListener('wheel', wheel); clearTimeout(idle); };
   }, [enabled]);
   return [seam, setSeam];
+}
+// Folding a tier. The rows between its heading and the next one squeeze with the fingers, like a real pinch, around the
+// spot under them, so the heading ends up right there. Past FOLD_GO it folds shut on release, else it springs open again.
+// Folded rows stay in the list with data-shut (no height): their place, rank and order never change.
+const FOLD_GO = 0.66;
+const groupOf = head => { const a = []; for (let n = head.nextElementSibling; n && (n.classList.contains('prow') || n.classList.contains('adrowwrap')); n = n.nextElementSibling) a.push(n); return a; };
+export function tierFold(table, head, y, onShut, sync) {
+  const all = groupOf(head).filter(x => x.offsetHeight); if (!all.length) return null;
+  // Only the rows near the screen squeeze (a tier can hold 150 players). The ones far above and below close at once, unseen.
+  const tr = table.getBoundingClientRect(), vh = tr.height, was = table.scrollTop, els = [], far = []; let above = 0;
+  all.forEach(x => { const b = x.getBoundingClientRect(); if (b.bottom < tr.top - vh) { above += b.height; far.push(x); } else if (b.top > tr.bottom + vh) far.push(x); else els.push(x); });
+  if (!els.length) return null;
+  const hs = els.map(x => x.offsetHeight), G = hs.reduce((a, b) => a + b, 0);
+  table.style.overflowAnchor = 'none'; far.forEach(x => { x.style.height = '0px'; }); if (above) table.scrollTop = was - above;
+  const s0 = table.scrollTop;
+  const gTop = els[0].getBoundingClientRect().top - tr.top + s0, ch = table.querySelector(':scope>.colhead');
+  const f = Math.max(0, Math.min(1, (y - tr.top + s0 - gTop) / G));
+  const s1 = Math.max(0, Math.min(s0 - f * G, gTop - head.offsetHeight - (ch ? ch.offsetHeight : 0) - 4));   // the heading always ends in view
+  let r = 1, raf = 0, synced = 1;
+  const paint = v => { r = v;
+    els.forEach((x, i) => { x.style.height = hs[i] * r + 'px'; }); table.scrollTop = s0 + (s1 - s0) * (1 - r);
+    if (Math.abs(r - synced) > 0.08) { synced = r; sync(); } };
+  const clear = open => { all.forEach(x => { x.style.height = ''; }); if (open) table.scrollTop = was; table.style.overflowAnchor = ''; };
+  const glide = (to, done) => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { paint(to); done(); return; }
+    const from = r, t0 = performance.now(), D = ms('base'), E = ease('move');
+    const step = now => { const t = Math.max(0, Math.min(1, (now - t0) / D)); paint(from + (to - from) * E(t)); if (t < 1) raf = requestAnimationFrame(step); else done(); };
+    raf = requestAnimationFrame(step);
+  };
+  return {
+    to(v) { const n = Math.max(0.08, Math.min(1, v)); if ((n < FOLD_GO) !== (r < FOLD_GO)) haptic(); paint(n); },
+    end() { if (r < FOLD_GO) glide(0, () => { onShut(); setTimeout(clear, 60); }); else glide(1, () => { clear(true); sync(); }); }
+  };
+}
+// Rows that just came out of a folded tier grow back. Nothing above moves, unless `keep` (a player dropped into it) has to
+// stay under the thumb: then the list scrolls along with him. Only the rows that can be seen are animated.
+export function unfoldRows(table, rows, keep, sync) {
+  if (!rows.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const hs = rows.map(x => x.offsetHeight || 60), K = Math.ceil(table.clientHeight / 52) + 1, delay = keep ? 420 : 0, D = ms('slow');
+  const at = keep ? rows.filter(x => x.compareDocumentPosition(keep) & 4).length : 0;   // how many of them sit above him
+  table.style.overflowAnchor = 'none';
+  const an = rows.map((x, i) => x.animate([{ height: '0px' }, { height: (i >= at - K && i < at + K ? hs[i] : 0) + 'px' }], { duration: D, delay, easing: cb(motion().move), fill: 'backwards' }));
+  const c = keep ? keep.offsetTop - table.scrollTop : 0;
+  const hold = () => { if (keep && keep.isConnected) table.scrollTop = keep.offsetTop - c; };
+  let on = true; const loop = () => { if (!on) return; hold(); requestAnimationFrame(loop); }; if (keep) loop();
+  Promise.all(an.map(a => a.finished.catch(() => { }))).then(() => { on = false; hold(); table.style.overflowAnchor = ''; sync(); });
 }
 // Kyle (Dec 23): dragging past the screen's edge. The list starts scrolling gently near the edge and speeds up the
 // closer the finger gets to it (or past it), timed by the clock so it's the same speed on every phone.
@@ -360,6 +442,7 @@ export function holdLift(e, table, onDrop, range, live) {   // range(from) = [lo
     }
   };
   const start = () => {
+    if (TIERDRAG.pinch) { end(null); return; }           // a finger resting while the other one pinches
     st.on = TIERDRAG.on = true;
     try { el.setPointerCapture(st.id); } catch (_) {}
     haptic();
@@ -487,21 +570,6 @@ export function TierSeam({ seam, suggest, text, onSave, onCancel, onGrip }) {
   return html`<div class=${cx('tierseam', seam.phase === 'shut' && 'shut', seam.auto && 'auto', seam.lit && 'lit')} style=${`height:${seam.h}px;--k:${k}px`} aria-hidden="true"><i class="flap top"></i><i class="flap bot"></i></div>`;
 }
 
-// Kyle (744272a3): Compare's hero opens into the duel. The duel starts clipped to the hero's box, its cutouts
-// sitting where the hero's are, then grows to full screen; leaving shrinks it back into the hero (exit mirrors entry).
-function morphBox(el) {
-  const hero = document.querySelector('.stage>.screen .chero');
-  if (!hero) return null;
-  const H = hero.getBoundingClientRect(), E = el.getBoundingClientRect();
-  if (H.bottom <= E.top || H.top >= E.bottom) return null;   // hero scrolled away: plain slide instead
-  const cut = el.querySelector('.panel.cur .cutout');
-  const cb = cut ? Math.min(E.bottom, cut.getBoundingClientRect().bottom) : E.bottom;
-  const dy = H.bottom - cb;
-  const t = Math.max(0, H.top - dy - E.top), b = Math.max(0, E.bottom - (H.bottom - dy));
-  const l = Math.max(0, H.left - E.left), r = Math.max(0, E.right - H.right);
-  return { transform: `translateY(${dy}px)`, clipPath: `inset(${t}px ${r}px ${b}px ${l}px)` };
-}
-const FULL = { transform: 'translateY(0px)', clipPath: 'inset(0px 0px 0px 0px)' };
 // Kyle (Dec 21): swipe in from the left edge of a pushed screen (a list etc.) to go back, like iOS.
 // The screen follows the finger; let go past a third (or flick) and it slides out, else it eases back.
 export function edgeBack(el, ui) {
@@ -540,17 +608,4 @@ export function edgeBack(el, ui) {
   };
   el.addEventListener('touchend', end, { capture: true });
   el.addEventListener('touchcancel', end, { capture: true });
-}
-export function morphRef(el, v) {
-  if (!el || !(v.from && v.from.hero)) return;
-  if (!el._mIn) {
-    el._mIn = true;
-    const box = morphBox(el);
-    if (!box) { el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: ms('slow'), easing: cb(motion().enter) }); return; }
-    el.animate([box, FULL], { duration: ms('slow'), easing: cb(motion().move) });
-  } else if (v.leaving && !el._mOut) {
-    el._mOut = true;
-    const box = morphBox(el);
-    el.animate(box ? [FULL, box] : [{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: ms('base'), easing: cb(motion().exit), fill: 'forwards' });
-  }
 }

@@ -364,12 +364,16 @@ button:disabled{opacity:.4;cursor:default}
 .panel .cutout{position:absolute;z-index:1;left:50%;bottom:22px;transform:translateX(-50%);height:min(30%,220px);width:auto;pointer-events:none}
 .pull{position:absolute;bottom:0;left:0;right:0;height:22px;background:color-mix(in srgb,var(--tc) 80%,#000)}
 .pull:after{content:"";position:absolute;left:50%;top:9px;transform:translateX(-50%);width:32px;height:4px;border-radius:4px;background:#ffffff80}
-/* Kyle (Dec 23): just an arrow, solid white, only on the player who stays: level with the middle of the whole name (first
-   name, last name, team), tight to the centre line. The one moving out needs none: his move says it. */
-.cue{position:absolute;z-index:2;top:calc(var(--sat) + 86px);width:18px;height:18px;transform:scale(0);pointer-events:none}
-.panel.left>.cue{right:6px;transform-origin:100% 50%}.panel.right>.cue{left:6px;transform-origin:0 50%}
-.cue svg{display:block;width:100%;height:100%;overflow:visible}
-.cue path{fill:#fff;stroke:#fff;stroke-width:3;stroke-linejoin:round}
+/* Kyle (Dec 26): "Move up" is what a player pulled up was standing in front of (same layer as his photo, painted just before
+   it); "Move down" (.dcurt, his own colour) is uncovered as he slides off it. Small, a simple fade in (compare.js, show), with
+   the arrow above "Move up" and below "Move down" and none beside the name. */
+.mvup,.mvdn{position:absolute;left:0;right:0;font-size:15px;line-height:16px;font-weight:600;white-space:nowrap;text-align:center;color:#fff;opacity:0;pointer-events:none}
+.mvup{z-index:1;bottom:29px}
+:is(.mvup,.mvdn) svg{display:block;width:14px;height:12px;margin:0 auto 5px;overflow:visible;fill:#fff;stroke:#fff;stroke-width:2;stroke-linejoin:round}
+.mvdn svg{margin:6px auto 0}
+.dcurt{position:absolute;left:0;right:0;top:-160px;height:calc(var(--sat) + 214px);background:var(--tc);overflow:hidden;pointer-events:none}
+.mvdn{top:calc(var(--sat) + 226px);padding:0 26px 0 8px}
+.dlane.right .mvdn{padding:0 8px 0 26px}
 .panel.plock{justify-content:center;align-items:center;padding:0 12px 60px;font-weight:600}
 .panel.plock span{font-size:15px}.panel.plock b{font-size:76px;line-height:84px;font-variant-numeric:tabular-nums}
 .dfly{position:absolute;z-index:9;object-fit:contain;pointer-events:none;will-change:transform}
@@ -956,8 +960,13 @@ button:disabled{opacity:.4;cursor:default}
 .tabbar a{padding:6px 4px 4px}
 .stage>.screen,.stage>.pushed:not(.up):not(.card)>.screen{padding-bottom:var(--tabspace)}
 
-/* 744272a3: duel grows out of Compare's hero (JS-driven, see morphRef) */
+/* 744272a3: duel grows out of Compare's hero (JS-driven, see morphRef in compare.js) */
 .pushed.up.morph,.pushed.up.morph.leaving{animation:none}
+/* Kyle (Dec 26): the hero spins through the set while it grows into the duel. .dreel = the faces hanging under the real panel. */
+.dreel{position:absolute;left:0;right:0;top:100%;pointer-events:none}
+.dreel>div{position:relative;height:var(--p);overflow:hidden;background:var(--tc)}
+.dreel .cutout{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:178px;width:auto}
+.chero.dopen{position:absolute;z-index:8;background:none;overflow:visible;pointer-events:none}
 /* Kyle (Dec 19): tab bar a bit lower and slimmer */
 .app{--tabgap:max(6px,calc(var(--sab) - 22px));--tabspace:calc(56px + var(--tabgap) + 8px)}
 .tabbar{height:56px;border-radius:22px}
@@ -998,7 +1007,7 @@ button:disabled{opacity:.4;cursor:default}
 .app.night .lbadge.plain[style*="#111B30"],.app.night .lbadge.plain[style*="#0B1A33"]{--lc:#fff}
 .app.night .swatches button{box-shadow:inset 0 0 0 1.5px #ffffff38}
 /* white pills and islands keep dark text */
-.app.night :is(.xround,.card.light,.mini,.vote,.or,.play,.cue,.dbtn.on,.dtoast span,.chipx){--ink:#020B1F;--bg:#fff;--soft:#EBEEEF;--card:#fff;--muted:#6B767A;--line:#D7DCDE;--subtle:#EBEEEF;--thumb:#fff;--ic-a:#111B30;--ic-b:#6B767A;color:var(--ink)}
+.app.night :is(.xround,.card.light,.mini,.vote,.or,.play,.dbtn.on,.dtoast span,.chipx){--ink:#020B1F;--bg:#fff;--soft:#EBEEEF;--card:#fff;--muted:#6B767A;--line:#D7DCDE;--subtle:#EBEEEF;--thumb:#fff;--ic-a:#111B30;--ic-b:#6B767A;color:var(--ink)}
 /* switches: on track stays light on the navy sheets */
 .app.night .switch.on{background:#EBEEEF}
 /* dialogs and docks go dark */
@@ -1607,12 +1616,8 @@ html:has(.app.night.board),html:has(.app.night.board) body{background:#14432E}
 .panel .dhold .ra small{font-size:10px;font-weight:600;color:#ffffffb3}
 .panel .dhold .ra.avd{color:var(--red)}.panel .dhold .ra.tgt{color:var(--green)}
 
-/* Kyle (Dec 21): set progress fills around the middle stat pill; the top strip is retired. */
+/* Kyle (Dec 24): no progress line in the duel; the numbered spots show it. */
 .duel .dbar{display:none}
-.pillwrap .pring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.pillwrap .pring rect{fill:none;stroke-width:3;stroke-linecap:round}
-.pillwrap .pring .bg{stroke:#ffffff1f}
-.pillwrap .pring .fg{stroke:var(--green);transition:stroke-dasharray var(--m-slow) var(--e-move)}
 
 /* Kyle (Dec 21): duel pick labels sit over the bottom of each photo, together, then drop away.
    Winner: green up triangle; the other: red down triangle (Figma "Toast Ranking Update" tokens). */
@@ -2396,19 +2401,17 @@ button.xclose.xclose svg{width:30px;height:30px}
 .rnext .btnrow{gap:8px}.rnext .btnrow .ghost{flex-direction:column;gap:4px;min-height:62px;font-size:13px;padding:9px 4px}
 .prow.pic .tmline{display:flex;align-items:center;gap:5px;min-width:0}.prow.pic .tmline .tiny{flex:none}
 
-/* Kyle (Dec 23): from the last call to the list (compare.js, flight). The set's faces keep their round spot look in the
-   list, so the same circle travels from the numbered row to its rank. */
+/* From the last call to the list (compare.js, flight): the numbered row drops away, the rows come up one by one. */
 .dspots.full .dsp.in{animation:dsfull 110ms var(--e-enter) both}.dspots.full .dsp.in .thumb{animation:none}.dspots.full em{animation-duration:110ms}
 @keyframes dsfull{from{transform:scale(1.3)}}
 .dtail :is(.dsp,.thumb,em){animation:none!important}
 .duel.dtail{background:none;justify-content:flex-end;z-index:3;pointer-events:none}
 .dflyw{position:absolute;left:0;right:0;top:0;z-index:9;overflow:hidden;pointer-events:none}
-.sfly{position:absolute;width:34px;height:34px;will-change:transform}
-.sfly .dsp{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:var(--tc);clip-path:circle(17px at 50% 50%)}
-.sfly .thumb{display:block;width:34px;height:34px;background:none}
-.rfinal .rtable .prow.pic .thumb,.rfinal.results .prow.pic .rmain>.lp .thumb{width:42px;height:42px;flex:none;align-self:center;border-radius:50%;overflow:hidden;background:var(--tc);clip-path:circle(21px at 50% 50%)}
-.sfly .thumb img,.rfinal.results .prow.pic .thumb img{position:static;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
-.rfinal .rflist.flying{overflow:hidden}.rfinal .rflist.flying .thumb{visibility:hidden}
+.rfinal .rflist.flying{clip-path:inset(0 0 -100vh 0)}
+/* Kyle (Dec 26, "the images are getting cut off"): on the dark list the photo's cropped sides show, so it is wide enough for both shoulders */
+.rtable.rflist .prow .rmain>.lp .thumb{width:60px}.rtable.rflist .prow .thumb img:not(.own){height:47px;bottom:0}
+/* Kyle (Dec 26): the duel's leaders switch is the lists' star. Its own dark disc, since it sits across two team colours */
+.dbtn.dstar{background:#03102E;color:#fff}.dbtn.dstar.lit{color:#FABD1B}.dbtn.dstar.lit .ic path{fill:currentColor}
 .rfinal.flown .rflist>.prow,.rfinal.flown .lhead .rcrown{animation:none}
 .rfinal .ractions2{position:relative;z-index:4;background:var(--bg)}
 .rfinal .hdr{position:relative;z-index:4}
@@ -2529,7 +2532,9 @@ button.xclose.xclose svg{width:30px;height:30px}
 .hint.left{margin:10px 16px 18px}
 .seg+.card{margin-top:12px}
 .hint.left+.hint.left{margin-top:-8px}   /* two notes in a row read as one block (Backup) */
-.card .lrow:last-child>b,.card .lrow:last-child>.cnt,.card .lrow:last-child>.ic,.card .lrow:last-child>.ibtn,.card .lrow:last-child>.lrm{border-bottom-color:transparent}
+/* Kyle (Dec 24, "Shouldn't there be lines?"): only the card's LAST row drops its divider. Rows wrapped one by one (swipe-to-delete,
+   Edit drag) are each a last child, so match the row itself or the card's last wrapper, never any lonely row. */
+:is(.card>.lrow:last-child,.card>:last-child:not(.lrow) .lrow:last-child)>:is(b,.cnt,.ic,.ibtn,.lrm){border-bottom-color:transparent}
 /* Kyle (Dec 24): Prospects joins the top row ("I don't mind the 4 together"). Each pill is as wide as its word plus even
    padding, the same gap between all four, the outer pills on the positions' left and right edges; type shrinks only as
    far as a narrow phone needs. */
@@ -2571,9 +2576,135 @@ button.xclose.xclose svg{width:30px;height:30px}
 .app.night .pushed.card .pcard :is(.ranksbar,.abar).ranksbar,.app.night .pushed.card .pcard :is(.ranksbar,.abar).abar{background:var(--pcfield)}   /* Kyle: the ranks row and action bar are darkest too */
 /* Kyle (Dec 24): the NA tag sits after team and position. Kept inside the line's height so a prospect's row or card peek is
    no taller than anyone else's. */
-.meta .natag{line-height:10px;padding:0 3px;margin-top:-3px;margin-bottom:-3px;vertical-align:1px}
+.meta .natag{line-height:10px;padding:1.5px 3px;margin-top:-4.5px;margin-bottom:-4.5px;vertical-align:0}   /* Kyle (Dec 25): "1 or 2 more pixels on top and bottom" */
 
 /* Kyle (Dec 24, photo rows): "Just need like 12 more pixels of space for the name to be full." The empty space after the stat
    gives them up: the column's right padding 30 -> 18, so the stat and its header move 12px right and the name gets 12px more. */
 .app .prow.photo .one{width:64px;padding-right:18px}
 .app .colhead .lp>span.onehead{width:64px;padding-right:18px}
+/* Kyle (Dec 24): card details = Age · birthday (its own row), B/T or Throws, Debut; League dropped. The open card hides the
+   name's keeper lock (the keeper tag carries it); card.js wipes it in on peeks. */
+.pcid dl .dage{grid-column:1/-1}
+.pcid dl .dborn{font-weight:500;color:inherit;opacity:1}
+.pcard.cu.main .pcid>h2 .klock{pointer-events:none}
+/* Kyle (Dec 24): the mark rides with the headshot into the peeks (card.js mkFollow sets these) */
+.pcard.cu .pcphoto.mk::before{translate:var(--mkx,0) var(--mky,0);scale:var(--mks,1)}
+/* Kyle (Dec 24): "all images ... shift to the right like 24 px. It's ok if the main one's edge gets cut off a bit by the card."
+   Every card's photo box moves; peeks, the pinned small header and the Target/Avoid mark follow it (they measure the box). */
+.pcard.cu .pchead .pcphoto{right:-12px}   /* Kyle (Dec 25): "12 pixels back to the left" */
+/* Kyle (Dec 25): unread stories are solid (headline and text in ink); once read or tapped they go grey */
+.news .ndemo p,.nitem p{color:var(--ink)}
+.news .ndemo h4,.news .ndemo p,.news .ndemo .ndsrc b,.nitem h4,.nitem p{transition:color var(--m-base) ease}
+.news .ndemo.read :is(h4,p,.ndsrc b),.nitem.read :is(h4,p){color:var(--mid)}
+/* Kyle (Dec 25, "This spacing makes me feel yucky"): the prospect line sits one even detail gap (10px, like Age to Throws) under the details */
+.pushed.card>.pcard.cu .pchead .pcid>dl+.pprank{margin-top:10px}
+/* Kyle (Dec 25, "factor in the team keeper"): even visible gaps from the team line down: keeper tag, Age, B/T or Throws,
+   prospect line. Text rows have leading above and below their letters, the tag doesn't, so the box gaps differ to make
+   the gaps you see match. */
+.pushed.card>.pcard.cu .pchead .pcid>.kchip{margin-top:11px}
+.pushed.card>.pcard.cu .pchead .pcid>dl{margin-top:10px;row-gap:7px}
+.pushed.card>.pcard.cu .pchead .pcid>dl>div{line-height:17px}
+.pushed.card>.pcard.cu .pchead .pcid>dl+.pprank{margin-top:7px;line-height:17px}
+/* Kyle (Dec 25): keeper team tag above the name (card.js centreId places it, lined up with the name) */
+.pushed.card>.pcard.cu .pchead .pcid>.kchip{position:absolute;margin:0;grid-area:auto}
+.pushed.card>.pcard.cu .pchead .pcid>.meta:has(.mpros){flex-wrap:nowrap;white-space:nowrap}
+/* Kyle (Dec 25): the keeper NA badge (same yellow look) sits over the photo's bottom-right corner, clear of the card edge
+   (the photo box runs 12px past it) */
+.pcard.cu .pcphoto>.pcna{position:absolute;right:26px;bottom:12px;z-index:3;font-style:normal;font-size:13px;line-height:16px;font-weight:700;background:var(--gold);color:#03102E;border-radius:5px;padding:3px 7px;pointer-events:none}   /* Kyle (Dec 25): no drop shadow */
+.pcard .natag,.pcpin .natag{display:none}   /* Dec 25: on the player card NA lives only on the yellow photo badge (.pcna); the lock sits right after the name. Rows keep their outlined NA */
+/* Kyle (Dec 25): one keeper lock: the tag keeps an empty spot; the name's lock slides into it on the open card (card.js setLock) */
+/* Dec 25 (Kyle picked "1"): the keeper tag shows its lock again; the name lock shrinks away on the open card (card.js setLock) */
+.pcard.cu .pcid>h2 .klock{position:relative;z-index:2}
+.pcard.cu .pcid>h2{position:relative;z-index:2}
+/* Kyle (Dec 25): list rounds rename in place like tiers; the names that changed rise in */
+.tier.lround>.tn2>input.tn{flex:1;min-width:0;width:100%;border:0;outline:0;padding:0;margin:0;background:transparent;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;caret-color:var(--blue);text-overflow:ellipsis}
+.tier.lround.fresh>.tn2>input.tn{animation:tierrise var(--m-base) var(--e-enter) both}
+
+/* Kyle (Dec 25): "Sort by my rankings" in a list's Edit mode, above the round names. */
+.lsort{display:flex;padding:10px 16px 0;background:var(--bg)}
+.lsort button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14px;font-weight:600;color:var(--blue);background:none;border:1px solid var(--line);border-radius:18px;height:36px;padding:0 14px}
+.lsort+.rstyle{padding-top:8px}
+.pushed.card>.pcard.cu>.pcnav{pointer-events:none}.pushed.card>.pcard.cu>.pcnav>*{pointer-events:auto}   /* Dec 25: on a short phone the keeper tag sits under this strip; let taps through to it (grab and expand keep theirs) */
+.pcard.cu .pcphoto .thumb>.silimg{translate:-12px 0}   /* Kyle (Dec 25, Eli Willits): the placeholder sits 12px further left than real headshots on the card (they have built-in margins) */
+/* Kyle (Dec 25): "Maybe there is a certain color or something for something that wont actually end up there." Violet marks
+   anything that won't be in the final app. No sport, tag or warning uses it. */
+.app{--test:#7A3FD6;--testbg:#F3ECFD;--testink:#5B25AE}
+.app.night{--test:#8A55E0;--testbg:#2A1D4D;--testink:#CDB4FF}
+.testcard{margin:16px 16px 0;border-radius:12px;background:var(--testbg);overflow:hidden}
+.testcard .lrow{height:60px;padding-left:4px}
+.testcard .lrow>:is(b,.ic){border-bottom:0}.testcard .lrow>.ic{color:var(--testink);padding-right:8px}
+.testcard .lrow b{color:var(--testink)}.testcard .lrow small{color:var(--testink);font-size:12px;font-weight:500}
+.testing>.pcnav{background:var(--testbg);color:var(--testink)}.testing>.pcnav .iback{color:inherit}
+.testnote{margin:0;padding:0 16px 14px;background:var(--testbg);color:var(--testink);font-size:14px;line-height:1.4}
+.testtag{display:inline-block;padding:1px 7px;border-radius:9px;background:var(--testbg);color:var(--testink);font-size:12px;line-height:16px;font-weight:600;font-style:normal}
+.dsrc>b .testtag{margin-left:8px;vertical-align:1px}
+.lrow>.mcnt,.setpage .lrow>.cnt{font-size:14px;font-weight:500;color:var(--mid);padding-right:4px}.lrow>.mcnt.bad{color:var(--red);font-weight:700}
+.setpage>.body>.card:first-child,.setpage>.body>.hint:first-child{margin-top:8px}
+.pushed.card>.pcard.cu .pchead .pcid>dl{margin-top:3px}   /* Kyle (Dec 25, "make this padding the same as everything else"): team line to Age = the same visible gap as Age to B/T (~12px) */
+/* Kyle (Dec 25, "these top 4 as a grid. Overall - Prospects / Hitters - Pitchers"): two even columns, two rows. */
+.bgrid.top.four.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}
+.bgrid.top.four.g2 button{width:auto;padding:0 10px;font-size:18px}
+/* Kyle (Dec 25): Overall's shared Age column sits before the stats, so the "Double tap" cue fits the one column left beside it. */
+.rtable.share1 .tapfor,.rtable.share1 .tapfor.fwd{width:calc(var(--statw,160px) - 64px);white-space:normal;font-size:10px;line-height:12px;letter-spacing:0;text-align:center;padding:0}
+.rtable.share1 .tapfor .ic{display:none}.rtable.share1 .tapfor span{width:min-content;white-space:normal}
+.xsum .xyou{background:rgba(255,255,255,.14);border-radius:6px;margin:-4px 2px;padding:4px 0}.xsum .xyou b{color:#fff}.xsum .xyou small{color:#fff}   /* Kyle (Dec 25, "different, but not light blue"): your rank sits on a soft light tile instead of blue text */
+
+/* Kyle (Dec 25, 3 stat columns): list rows give the name a little more room: narrower rank column, 44px photo (table.js). */
+.rtable .prow:not(.photo):not(.pic) .lp .rk{width:calc(42px - 8px * var(--tp,0));padding-left:calc(6px - 2px * var(--tp,0));margin-right:calc(4px + 2px * var(--tp,0))}
+/* Kyle (Dec 25 recording): as stats scroll, the row photo slides fully behind the rank number and is clipped at the rank's
+   edge (so a Target/Avoid wash row hides it too); the name then sits whole, just right of the rank. */
+.rtable .prow:not(.photo):not(.pic) .rmain>.lp:not(.full) .thumb{margin-left:calc(-1 * var(--sz) * var(--tp,0));clip-path:inset(0 0 0 calc(var(--sz) * var(--tp,0)))}
+
+/* Kyle (Dec 26, "Can we condense age? Doesn't need the extra line treatment"): Age is one more column, not its own boxed
+   section: no divider between it and the stats after it. Column widths follow each stat (KW in table.js). */
+.rtable .sec[data-g="all"]+.sec:before,.rtable .colhead .sec[data-sec="all"]+.sec:before{display:none}
+.rtable .sec>.cv.lead em{min-width:0;padding:3px 5px}
+/* Kyle (Dec 26): row view picker at the top of Filter; Keepers and ADP stay as the two tiles below it. */
+.frows .frows3{margin:0 0 12px}
+.frows .frows3 button{flex:1}
+.ftiles{grid-template-columns:repeat(2,1fr)}
+/* Kyle (Dec 26): list rounds are held and dragged like tiers (scrolling still starts on them) */
+.tier.lround:not(.editing){touch-action:pan-y}
+
+/* Kyle (Dec 26, "Agreed"): one tap on the empty other-group spot jumps (cue reads "Tap", one line). A Hit | Pit header
+   switch was tried and removed the same night (Kyle: "Hate this"). */
+.rtable .tapfor,.rtable.share1 .tapfor,.rtable.share1 .tapfor.fwd{white-space:nowrap;font-size:11px;letter-spacing:.04em}
+.rtable.share1 .tapfor .ic{display:block}
+/* Kyle (Dec 25, picked "Centered"): keeper team badge + NA as one pair on the photo, centred under the face (left set in centreId). Kyle ("Move down about 12"): sits on the photo's bottom edge */
+.pcard.cu .pcphoto>.pcbadges{position:absolute;bottom:0;translate:-50% 0;z-index:3;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.pcard.cu .pcphoto>.pcbadges>.pcna{position:static;font-style:normal;font-size:13px;line-height:16px;font-weight:700;background:var(--gold);color:#03102E;border-radius:5px;padding:3px 7px;pointer-events:none}
+.pcard.cu .pcphoto>.pcbadges>.kchip{margin:0;height:22px;padding:3px 8px 3px 6px;gap:4px;border-radius:5px;font-size:13px;line-height:16px;font-weight:600;background:var(--subtle);color:var(--ink);box-sizing:border-box;cursor:pointer}
+.app:not(.cardwhite) .pcard.cu .pcphoto>.pcbadges>.kchip{background:#fff;color:#03102E}
+.pcard.cu .pcphoto>.pcbadges>.kchip svg path{fill:currentColor}
+.pcard.cu:not(.main) .pcphoto>.pcbadges>.kchip{pointer-events:none}
+/* Kyle (Dec 26 recording): with the stats scrolled far sideways, opening a row's drawer pulled the hidden stats (parked
+   left of the name, off screen) into view over Avoid/Target/Add. The sliding row clips its own sides. */
+.rtable .rmain{overflow-x:clip}
+/* Kyle (Dec 26, "I can't scroll here"): the Categories sheet scrolls as one page. The stat list is full height (it was a
+   box squeezed to about two rows once the Age switch was added); the Categories / Done header stays pinned at the top. */
+.sheet.colsheet{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheet.colsheet>*{flex:none}
+.sheet.colsheet .colsl,.sheet.colsheet.expanded .colsl{flex:none;max-height:none;overflow:visible;margin-bottom:16px}
+.sheet.colsheet>.shead{position:sticky;top:0;z-index:6;background:var(--dark)}
+/* Kyle (Dec 25, "Increase size of peak keep icon"): the lock after the name on the card (peeks, small header and open card) is 25% bigger */
+.pcard.cu .pcid>h2 .klock .tiny{height:20px;width:10px;position:relative;top:3px}
+/* Kyle (Dec 25, "Smaller text. a little bit of padding below the team name"): badge type 12px, and the pair sits 6px above the photo's bottom edge */
+.pcard.cu .pcphoto>.pcbadges{bottom:6px}
+.pcard.cu .pcphoto>.pcbadges>.kchip{font-size:12px;line-height:14px;height:20px;padding:3px 7px 3px 5px}
+.pcard.cu .pcphoto>.pcbadges>.kchip .tiny{height:14px;width:7px}
+.pcard.cu .pcphoto>.pcbadges>.pcna{font-size:12px;line-height:14px;padding:3px 6px}
+
+/* Kyle (Dec 26, "Pinch to collapse a tier!"): a folded tier. Its rows stay in the list with no height; the heading says how
+   many players are inside, and tapping that (or two fingers opening) opens it again. */
+.rtable>.prow[data-shut]{height:0;visibility:hidden}
+.rtable[data-pinch] .pressing{transform:none!important;box-shadow:none!important}
+.tct{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:2px;height:44px;max-width:0;overflow:hidden;white-space:nowrap;font-size:14px;font-weight:600;color:var(--mid);transform:translateX(24px);transition:max-width var(--m-base) var(--e-exit),transform var(--m-base) var(--e-exit)}
+.tier .tct>span{flex:none}
+.tier.shut .tct{max-width:140px;transform:none;transition-timing-function:var(--e-enter)}
+.tier.shut:has(.tn:not([readonly])) .tct{max-width:0;transform:translateX(24px)}
+.tier.shut.editing .grip{display:none}
+.rtable>.tier.shut:not(.typing)::after{content:"";display:block;position:absolute;left:16px;right:0;bottom:0;height:1px;background:var(--line);z-index:2}
+/* Kyle (Dec 26 recording): after a stat sort was cleared, the room kept clear for the + button (a .fabspace div at the end
+   of the list) came back ABOVE the column bar, leaving an 88px gap. Rankings now keeps that room with an ::after, which
+   is always last. */
+.rtable.fabpad::after{content:'';display:block;height:88px;flex:none}

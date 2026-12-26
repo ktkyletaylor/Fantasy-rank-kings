@@ -10,13 +10,13 @@ export const IMG = id => `img/p/${id}.webp`;
 export const nm = p => `${p.first} ${p.last}`;
 export const posLabel = p => p.pos.join('/');
 export const cx = (...a) => a.filter(Boolean).join(' ');
-export const statLabel = (group, key) => VLABEL[key] || SPORTS.baseball.groups[group].stats.find(x => x[1] === key)?.[0] || key.toUpperCase();
+export const statLabel = (group, key) => VLABEL[key] || SPORTS.baseball.groups[group]?.stats.find(x => x[1] === key)?.[0] || key.toUpperCase();
 
 // ---------------------------------------------------------------- ADP + news (swappable sources in js/sources/)
 // ADP is market data, not a stat: the optional Rankings column uses two virtual keys that live outside p.s.
 // adp = the source's overall ADP; adpd = ADP minus your overall rank (positive = you rank him earlier than the market).
-export const VLABEL = { adp: 'ADP', adpd: '+/−' };
-export const isV = k => k === 'adp' || k === 'adpd';
+export const VLABEL = { adp: 'ADP', adpd: '+/−', eta: 'ETA' };
+export const isV = k => k === 'adp' || k === 'adpd' || k === 'eta';   // eta: Prospects board only (MLB Pipeline ETA)
 const ADPC = {};
 loadAdp('sample').then(r => { ADPC.sample = r; });
 export function useAdp(s) {
@@ -108,7 +108,7 @@ function keeperTip(e, s, id) {
   setTimeout(bye, 2400);
 }
 const KeeperLock = ({ s, id }) => html`<span class="klock" role="button" tabindex="0" aria-label=${'Keeper: ' + (S.keeperTeam(s, id)?.name || 'no team')}
-  onClick=${e => keeperTip(e, s, id)} onTouchStart=${e => e.stopPropagation()} onPointerDown=${e => e.stopPropagation()}><${TinyLock} /></span>`;
+  onClick=${e => keeperTip(e, s, id)}><${TinyLock} /></span>`;   // Kyle (Dec 25): no stopPropagation on press, so holding a row on its lock still lifts the player (names are shorter now, the lock sits mid-row); a tap still shows the tip
 
 export function Marks({ s, id, nokeep, gone, card }) {
   // card: the player card shows Target/Avoid as the big mark behind the photo and the lit button, so its name gets no tag
@@ -116,7 +116,8 @@ export function Marks({ s, id, nokeep, gone, card }) {
   const t = !card && S.inList(s, 'target', id), a = !card && S.inList(s, 'avoid', id), w = S.inList(s, 'watchlist', id), k = !nokeep && S.inList(s, 'keepers', id);
   // gone: a mark just taken off keeps its tag for the wipe-out, shrinking away (Kyle, Dec 22)
   // NA: rows show it after team and position (Meta); the card keeps it after the name, where its sizes are measured with it.
-  return html`${k && html`<${KeeperLock} s=${s} id=${id} />`}${card && html`<${NaTag} id=${id} />`}${w && html`<${TinyNote} />`}${t && html`<${TinyTarget} />`}${a && html`<${TinyAvoid} />`}${gone === 't' && !t && html`<span class="tagout"><${TinyTarget} /></span>`}${gone === 'a' && !a && html`<span class="tagout"><${TinyAvoid} /></span>`}`;
+  // On the card the lock comes right after the name, then the Watchlist note (Kyle, Dec 25: "it should go behind the keeper icon").
+  return html`${k && !card && html`<${KeeperLock} s=${s} id=${id} />`}${card && html`<${NaTag} id=${id} />`}${k && card && html`<${KeeperLock} s=${s} id=${id} />`}${w && html`<${TinyNote} />`}${t && html`<${TinyTarget} />`}${a && html`<${TinyAvoid} />`}${gone === 't' && !t && html`<span class="tagout"><${TinyTarget} /></span>`}${gone === 'a' && !a && html`<span class="tagout"><${TinyAvoid} /></span>`}`;
 }
 
 export function Sheet({ onClose, dark, blue, title, children, full, cls, expand }) {
@@ -134,7 +135,7 @@ export function Sheet({ onClose, dark, blue, title, children, full, cls, expand 
     const paint = v => { el.style.transform = v ? `translateY(${v}px)` : ''; };
     const scrolledDown = target => { for (let n = target; n && n !== el; n = n.parentElement) if (n.scrollTop > 0) return true; return false; };
     const start = e => {
-      if (e.touches.length !== 1 || e.target.closest('input:not([type=checkbox]),textarea,.grip,.pwheel') || scrolledDown(e.target)) { y0 = null; return; }
+      if (e.touches.length !== 1 || e.target.closest('input:not([type=checkbox]),textarea,.grip,.pwheel') || scrolledDown(e.target) || el.scrollTop > 0) { y0 = null; return; }   // a sheet that scrolls itself (Categories) closes only from its top
       y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = e.timeStamp; d = 0; live = false;
     };
     const move = e => {

@@ -6,12 +6,13 @@ import { ms, motion, bezier, cb } from '../motion.js';
 import { loadNews, CATEGORY, STATUS, ago, hasHot } from '../sources/news.js';
 import { loadExperts } from '../sources/experts.js';
 import { isAuction, priceOf, byPrice } from '../auction.js';
-import { NOW, KINDS, CARD_EXTRA, EXTRA_INFO, useSeasonView, pickYear, pickKind, cardStats, useStatRoll } from '../history.js';
+import { NOW, KINDS, CARD_EXTRA, EXTRA_INFO, useSeasonView, viewFor, pickYear, pickKind, cardStats, useStatRoll } from '../history.js';
 import { useCardRoll } from '../moments.js';
 import { nm, posLabel, cx, useAdp, adpGap, gapText, PHOTOS, savePhotos, shrinkImage, Thumb, ListBadge, Marks, Sheet, reduceMotion, haptic } from './shared.js';
 import { leadersOf, pointsRank, rowActions, posPick } from './table.js';
 import { InLeagues } from './leagues.js';
 import { springRise } from './tabcascade.js';
+import { statTap, isHearted, StatHeart } from './hearts.js';   // Kyle (Dec 25): double tap a stat to heart it
 import { CardBack } from './cardback.js';   // Kyle (Dec 24): full view is the back of the card, with a season-by-season table
 import * as S from '../store.js';
 // Kyle (Dec 23): the card's big rank shows the same number as the Rankings row it came from. The rank heading
@@ -42,7 +43,7 @@ function ExpertsTab({ s, ui, p, adp, ao, gap }) {
   const off = (s.expertSource || 'sample') === 'off';
   const pub = html`<a class="xplink" href=${SOURCES.ranksUrl} target="_blank" rel="noopener">${row('pub', 'Matthew Pouliot', 'NBC Sports · Dec 6', p.expert ? p.rank : null, 'pub')}</a>`;
   if (off || !ex) return html`<div class="experts x2"><h4 class="xsec">Published</h4>${pub}
-    <p class="xnote">${off ? 'The expert panel is off. Turn it on in Profile › Data sources.' : 'Loading experts…'}</p></div>`;
+    <p class="xnote">${off ? 'The expert panel is off. Turn it on in Profile › Rankings info.' : 'Loading experts…'}</p></div>`;
   const rs = ex.experts.filter(e => e.rank != null);
   return html`<div class="experts x2">
     ${rs.length > 0 && html`<div class="xsum">
@@ -70,7 +71,13 @@ const CARDFLIP = { t: 0, r: null, raf: 0, tt: 0 };   // card Up/Down: where each
 // The tap now flashes the row once instead.
 const flashTap = el => { const c = getComputedStyle(el).getPropertyValue('--subtle').trim() || '#EBEEEF'; el.animate([{ backgroundColor: c }, { backgroundColor: 'transparent' }], { duration: ms('base') + 120, easing: 'ease-out' }); };
 
+// Kyle (Dec 25): "articles have a solid color, but then once it's been read or clicked on. It's grayed out." Read stories are
+// remembered on this device (newest 500 ids).
+const NREAD_KEY = 'frk:newsread:v1';
+const NREAD = (() => { try { return JSON.parse(localStorage.getItem(NREAD_KEY)) || []; } catch (e) { return []; } })();
+const markRead = id => { if (!id || NREAD.includes(id)) return; NREAD.push(id); if (NREAD.length > 500) NREAD.splice(0, NREAD.length - 500); try { localStorage.setItem(NREAD_KEY, JSON.stringify(NREAD)); } catch (e) {} };
 function NewsTab({ s, set, ui, p, news }) {
+  const [, bump] = useState(0), read = id => { if (!NREAD.includes(id)) { markRead(id); bump(n => n + 1); } };
   const src = s.newsSource || 'sample';
   const [adding, setAdding] = useState(false), [url, setUrl] = useState(''), [title, setTitle] = useState('');
   const okUrl = (() => { try { const u = new URL(url.trim()); return u.protocol === 'https:' || u.protocol === 'http:'; } catch (e) { return false; } })();
@@ -78,21 +85,21 @@ function NewsTab({ s, set, ui, p, news }) {
     set(S.update(s, x => { x.newsLinks = { ...(x.newsLinks || {}) }; x.newsLinks[p.id] = [{ url: url.trim(), title: title.trim(), at: Date.now() }, ...(x.newsLinks[p.id] || [])].slice(0, 30); }));
     setUrl(''); setTitle(''); setAdding(false); ui.toast('Link saved on this device.', 'green'); };
   const drop = i => set(S.update(s, x => { x.newsLinks = { ...(x.newsLinks || {}) }; x.newsLinks[p.id] = (x.newsLinks[p.id] || []).filter((_, j) => j !== i); }));
-  if (src === 'off') return html`<div class="empty"><${Icon} n="news" s=${34} /><p>Player news is turned off. Turn it back on in Profile › Data sources.</p></div>`;
+  if (src === 'off') return html`<div class="empty"><${Icon} n="news" s=${34} /><p>Player news is turned off. Turn it back on in Profile › Rankings info.</p></div>`;
   const items = news ? news.items : null;
   return html`<div class="news">
     ${!items ? html`<p class="hint">Loading news…</p>`
       : news.error ? html`<div class="empty"><p>${news.error} Nothing here is out of date: try again in a moment.</p></div>`
       : !items.length ? html`<div class="empty"><${Icon} n="news" s=${34} /><p>No recent updates for ${p.last}. Injuries, transactions and role changes show here with their source and time.</p></div>`
-      : items.map(it => it.demo ? html`<button class="ndemo" key=${it.event_id} onClick=${e => { flashTap(e.currentTarget); ui.toast('Demo article: not a real story. Real player news comes from a licensed feed later.'); }}>
+      : items.map(it => it.demo ? html`<button class=${cx('ndemo', NREAD.includes(it.event_id) && 'read')} key=${it.event_id} onClick=${e => { flashTap(e.currentTarget); read(it.event_id); ui.toast('Demo article: not a real story. Real player news comes from a licensed feed later.'); }}>
           <div class="ndsrc"><i class="ndmark" style=${`--oc:${it.outlet.color}`} aria-hidden="true">${it.outlet.mark}</i><b>${it.provider}</b><time datetime=${it.published_at}>${ago(it.published_at)}</time></div>
           <h4>${it.headline}</h4><p>${it.short_note}</p>
-        </button>` : html`<article class=${cx('nitem', it.sample && 'sample', 'c-' + it.category)} key=${it.event_id}>
+        </button>` : html`<article class=${cx('nitem', it.sample && 'sample', 'c-' + it.category, NREAD.includes(it.event_id) && 'read')} key=${it.event_id}>
           <div class="nhd"><b>${CATEGORY[it.category] || it.category}</b><i class=${'nst ' + it.status}>${STATUS[it.status] || it.status}</i><time datetime=${it.published_at}>${ago(it.published_at)}</time></div>
           <h4>${it.headline}</h4>
           ${it.short_note && html`<p>${it.short_note}</p>`}
           <div class="nft"><span class="nsrc">${it.provider}</span>
-            ${it.source_url ? html`<a href=${it.source_url} target="_blank" rel="noopener noreferrer">${it.mine ? 'Open link' : 'Read full update'}</a>` : html`<span class="nnolink">No source link (sample)</span>`}
+            ${it.source_url ? html`<a href=${it.source_url} target="_blank" rel="noopener noreferrer" onClick=${() => read(it.event_id)}>${it.mine ? 'Open link' : 'Read full update'}</a>` : html`<span class="nnolink">No source link (sample)</span>`}
             ${it.mine && html`<button class="nrm" onClick=${() => drop(it.idx)}>Remove</button>`}</div>
         </article>`)}
     ${adding ? html`<form class="naddf" onSubmit=${save}>
@@ -131,7 +138,50 @@ const CU_GAP = 8;
 const MM_PARTS = ['.pcrkt', '.pcid h2', '.pcid .meta', '.pcphoto .thumb'];
 // Kyle (Dec 24, "can the rank be right justified"): on the card, the peeks and the scrolled bar the rank's last digit sits
 // this far before the name (the card's grid column gap, css .pcid column-gap).
-const RK_GAP = 14;   // Kyle (Dec 24): "8 more pixels between text block and rank"
+// Kyle (Dec 24, "I like age, but I also like seeing birthday. Do we need AL or NL"): birthdays and MLB debut years, from
+// ESPN's public team rosters and player pages (how: /mnt/project-files/frk-bio/). {mlbam: ['YYYY-MM-DD', debutYear or 0]}.
+// Age is worked out from the birthday, so it stays right. If the file can't load, the card shows the old age.
+const BIO = await fetch(new URL('../../data/bio.json', import.meta.url)).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const bioOf = p => { const b = p && ((p.mlbam && BIO[p.mlbam]) || BIO['@' + p.id]); const bt = ((p && BIO['@' + p.id]) || [])[2] || ''; if (!b) return { age: p && p.age, bt };   // '@id' rows: players with no MLBAM id, and missing bats/throws (Dec 25)
+  const [y, m, d] = b[0].split('-').map(Number), now = new Date(), age = now.getFullYear() - y - ((now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) ? 1 : 0);
+  return { age, born: `${MON[m - 1]} ${d}, ${y}`, debut: b[1] || 0, bt: b[2] || bt }; };
+const RK_GAP = 14;
+// Kyle (Dec 24, Detmers peek): the Target/Avoid mark is drawn behind the photo box (.pcphoto::before) but peeks shrink and
+// move only the headshot inside it, so the mark stayed full size at the bottom of the box and peeked out as slivers at the
+// card's edge. The mark now gets the headshot's own move and scale (translate/scale about the headshot's top-left corner).
+// k = 1: beside the name (peek, or the shrunk header); k = 0: in the keeper tag (open card). Uses the larger of the swipe's
+// and the scroll's values, so either can bring it back to the name.
+// Kyle (Dec 25, picked "1"): the open card shows the lock on the keeper tag (beside the team name); peeks show it after the name.
+// As a peek grows into the open card, the name's lock shrinks to nothing in place (and grows back as it closes, or as the
+// header shrinks on scroll). k = 1: full size beside the name; 0: gone. No travel, no wipe, no fade.
+function setLock(lk) { if (!lk) return;
+  const k = Math.max(lk._kc ?? (lk.closest('.pcard.cu.main') ? 0 : 1), lk._ks || 0);
+  // Kyle (Dec 25, "Can we still keep a lock icon next to the name" / "I want it in both"): the lock stays beside the name on every
+  // card, open or peeking, and the centred team badge on the photo has its own. It never hides, so it never moves in a swipe.
+  void k; lk.style.transform = ''; lk.style.clipPath = ''; }
+// Kyle (Dec 25, picked "Centered"): the keeper team badge sits on the photo, paired with NA and centred under the face. It belongs to
+// the open card: as a card turns into a peek (c) or its header shrinks on scroll (t) it sinks under its own bottom edge (a mask,
+// never a fade or a grow) and rises back the same way. NA stays on the peeks.
+function setBadge(kc) { if (!kc) return;
+  const v = 1 - Math.min(1, Math.max(kc._kc ?? (kc.closest('.pcard.cu.main') ? 0 : 1), kc._ks || 0)), d = (1 - v) * (kc.offsetHeight + 2);
+  kc.style.transform = d > 0.05 ? `translateY(${d.toFixed(2)}px)` : ''; kc.style.clipPath = d > 0.05 ? `inset(-2px -2px ${(d + 2).toFixed(2)}px -2px)` : '';
+  kc.style.visibility = v <= 0.001 ? 'hidden' : ''; }
+function mkFollow(th, dx, dy, s) {
+  const ph = th.closest('.pcphoto'); if (!ph) return;
+  // Kyle (Dec 25, "The na should not disappear as it goes from main card to peeking card"): the keeper NA badge rides the
+  // headshot too: its bottom-right corner follows the photo's, and it shrinks less than the photo (down to 70%) so it stays readable.
+  const na = ph.querySelector(':scope>.pcbadges');   // the team badge + NA pair (the badge itself hides on peeks; NA rides along)
+  if (na) { if (!dx && !dy && s === 1) { na.style.transform = ''; na.style.transformOrigin = ''; }
+    else { let ox = 0, oy = 0; for (let e = th; e && e !== ph; e = e.offsetParent) { ox += e.offsetLeft; oy += e.offsetTop; }
+      const ax = na.offsetLeft, ay = na.offsetTop + na.offsetHeight, s2 = Math.max(0.7, s);   // its bottom centre (the pair is centred with translate:-50%)
+      na.style.transformOrigin = '50% 100%'; na.style.transform = `translate(${(dx + (ax - ox) * (s - 1)).toFixed(2)}px, ${(dy + (ay - oy) * (s - 1)).toFixed(2)}px) scale(${s2.toFixed(4)})`; } }
+  if (!dx && !dy && s === 1) { if (ph._mkf) { ph.style.removeProperty('--mkx'); ph.style.removeProperty('--mky'); ph.style.removeProperty('--mks'); ph._mkf = 0; } return; }
+  const cs = getComputedStyle(ph, '::before'); if (cs.content === 'none') return;
+  let ox = 0, oy = 0; for (let e = th; e && e !== ph; e = e.offsetParent) { ox += e.offsetLeft; oy += e.offsetTop; }
+  const w = parseFloat(cs.width) || 0, h = parseFloat(cs.height) || 0, cl = ph.offsetWidth / 2 + w / 2, ct = ph.offsetHeight + (-parseFloat(cs.bottom) || 0) - h / 2;   // the mark's layout centre (left:50%, bottom:-n)
+  ph.style.setProperty('--mkx', (dx + (ox - cl) * (1 - s)).toFixed(2) + 'px'); ph.style.setProperty('--mky', (dy + (oy - ct) * (1 - s)).toFixed(2) + 'px'); ph.style.setProperty('--mks', s.toFixed(4)); ph._mkf = 1;
+}   // Kyle (Dec 24): "8 more pixels between text block and rank"
 const lerp = (a, b, t) => a + (b - a) * t;
 // Kyle (Dec 20): small photos line up with the centre of the big photo. The big one is drawn right-aligned inside its box
 // (object-fit contain), so find where the picture itself sits: cx = its centre measured from the box's left edge.
@@ -186,6 +236,44 @@ const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) retu
 const cdist = (a, b) => { const [r1, g1, b1] = hexRgb(a), [r2, g2, b2] = hexRgb(b), rm = (r1 + r2) / 2; return Math.sqrt((2 + rm / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - rm) / 256) * (b1 - b2) ** 2); };
 const bestOf = (tc, opts) => cdist(opts[0], tc) > 260 ? opts[0] : opts.reduce((a, b) => cdist(b, tc) > cdist(a, tc) ? b : a);
 const markShades = tc => `--tc:${tc};--mkt:${bestOf(tc, ['#31A906', '#7CF05A'])};--mkr:${bestOf(tc, ['#D80101', '#FF7A7A'])}`;
+// Kyle (Dec 24, "should be centered with the height of the image", then picked "2"): the rank, name, team, keeper line
+// and details sit centred on the photo's height. A relative offset only, so the card's size and the peeks don't change.
+// Kyle (Dec 24 recording, "Text jump"): every card face does this, not only the main one, so a card swiped in already
+// has its text in place and nothing drops when it lands.
+function centreId(h) {
+  const id = h && h.querySelector('.pcid'), ph = h && h.querySelector('.pcphoto'); if (!id || !ph) return;
+  id.style.top = '';
+  // Kyle (Dec 25): a prospect's team line ("Blue Jays • SP • No. 3 prospect") stays on one line: if a wider font (iPhone's
+  // Avenir, or a fallback) makes it overflow, its type steps down until it fits (never below 10px).
+  const mt = id.querySelector(':scope>.meta');
+  if (mt && mt.querySelector('.mpros')) { mt.style.fontSize = ''; let fs = parseFloat(getComputedStyle(mt).fontSize) || 12; while (mt.scrollWidth > mt.clientWidth + 0.5 && fs > 10) { fs -= 0.5; mt.style.fontSize = fs + 'px'; } }
+  // Kyle (Dec 25, "Above the name is my first gut"): the keeper team's tag sits above the name, lined up with it. It takes no
+  // room (absolute), so the name, team and details sit in the same spot on every card, kept or not; it scrolls away with the header.
+  const kc = id.querySelector(':scope>.kchip'), h2 = id.querySelector(':scope>h2');
+  if (kc && h2) { kc.style.left = h2.offsetLeft + 'px'; kc.style.top = (h2.offsetTop - kc.offsetHeight - 8) + 'px'; }
+  // Kyle (Dec 25, "Issues with the keeper icon. Showing and hiding"): ONE lock. It sits after the name on the peeks and slides
+  // (and resizes) into the keeper tag's lock spot on the open card; the tag keeps an empty spot for it. setLock() moves it.
+  const lk = h2 && h2.querySelector('.klock .tiny'), ti = kc && kc.querySelector(':scope>.tiny');
+  if (lk) { const P = n => { let x = 0, y = 0; for (let e = n; e && e !== id; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return [x, y]; };
+    if (ti) { const kl = lk.parentElement, [lx, ly] = P(kl), [tx, ty] = P(kc), lh = lk.getBBox ? (parseFloat(getComputedStyle(lk).height) || 16) : 16, th = parseFloat(getComputedStyle(ti).height) || lh;
+      // inside each box from rects divided by that box's own on-screen scale (peek transforms skew raw rects)
+      const io = (ch, bx) => { const r = ch.getBoundingClientRect(), q = bx.getBoundingClientRect(), k = (q.width / (bx.offsetWidth || 1)) || 1; return [(r.left - q.left) / k, (r.top - q.top) / k]; };
+      lk.style.transform = '';   // measure where it really sits
+      const [ix, iy] = io(lk, kl), [jx, jy] = io(ti, kc);
+      lk._d = { dx: tx + jx - (lx + ix), dy: ty + jy - (ly + iy), s: th / lh }; }
+    else lk._d = null; setLock(lk); }
+  // the badge pair's centre line = the face's centre (headshots are right-aligned in their box), in layout px so peek transforms don't skew it
+  { const bp = ph && ph.querySelector(':scope>.pcbadges'), th = ph && ph.querySelector('.thumb');
+    if (bp && th) { let x = 0; for (let e = th; e && e !== ph; e = e.offsetParent) x += e.offsetLeft;
+      const im = th.querySelector('img'), W = th.offsetWidth, H = th.offsetHeight, ar = im && im.naturalWidth && !im.classList.contains('own') ? im.naturalWidth / im.naturalHeight : 432 / 342;
+      const cx = im && im.classList.contains('own') ? W / 2 : W - Math.min(W, H * ar) / 2; bp.style.left = Math.round(x + cx - (im && im.classList.contains('silimg') ? 12 : 0)) + 'px'; } }
+  // layout positions (offsetTop ignores transforms, so a peek's shrunk parts measure where they sit in the full-size card)
+  const Y = n => { let y = 0; for (let e = n; e; e = e.offsetParent) y += e.offsetTop; return y; };
+  const kids = [...id.children].filter(n => n !== kc && n.offsetHeight && getComputedStyle(n).visibility !== 'hidden'); if (!kids.length) return;
+  const t0 = Math.min(...kids.map(Y)), b0 = Math.max(...kids.map(n => Y(n) + n.offsetHeight)), pm = Y(ph) + ph.offsetHeight / 2, hb = Y(h) + h.offsetHeight;
+  const off = Math.max(0, Math.min(Math.round(pm - (t0 + b0) / 2), Math.round(hb - 12 - b0)));
+  if (off) { id.style.position = 'relative'; id.style.top = off + 'px'; }
+}
 function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
   const p = BY_ID[id];
   // Kyle (Dec 23, picked B over the old modal): the card teaches itself. The real stats nudge toward page 2 with one line in
@@ -217,6 +305,12 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
   // Kyle (Dec 22): adding Target/Avoid fades the photo glow in from its centre (his ask: a fade); taking it off shrinks it back.
   const GLOW = { t: '#31A906', a: '#D80101' }, glowK = on('target') ? 't' : on('avoid') ? 'a' : '';
   const glowRef = useRef(null), prevGlow = useRef(glowK), [glowOut, setGlowOut] = useState('');
+  // Dec 25 (Kyle: marking a player while reading his News): Down re-orders the cards in the page, and moving the card's node
+  // drops its scroll to the top. Keep the reading position: read it before this render and put it back if it was lost.
+  const keepB = glowRef.current && glowRef.current.closest('.scroll.body'), keepSt = keepB ? keepB.scrollTop : 0, keepK = useRef('');
+  useLayoutEffect(() => { const b = glowRef.current && glowRef.current.closest('.scroll.body'), k = id + '|' + tab;
+    if (b && b === keepB && keepK.current === k && keepSt > 0 && b.scrollTop === 0) b.scrollTop = keepSt;
+    keepK.current = k; });
   useEffect(() => {
     const was = prevGlow.current; prevGlow.current = glowK; const el = glowRef.current;
     if (was === glowK || !el || reduceMotion()) return;
@@ -286,7 +380,7 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
       if (!pt || pt.contains(tg) || !(pt.compareDocumentPosition(tg) & Node.DOCUMENT_POSITION_FOLLOWING) || tg.closest('select, input, textarea, .ractions')) return;
       const sp = tg.closest('.spages:not(.one)'), cp = tg.closest('.cbpages'), t0 = e.touches[0];   // cp: the card back's two table pages swipe first too
       g = { x: t0.clientX, y: t0.clientY, at: performance.now(), sp: sp || cp,
-        end: cp ? +cp.dataset.pg >= +cp.dataset.last : sp ? sp.scrollLeft >= sp.scrollWidth - sp.clientWidth - 2 : true, first: cp ? +cp.dataset.pg <= 0 : sp ? sp.scrollLeft <= 2 : true };
+        end: cp ? +cp.dataset.pg >= +cp.dataset.last : sp ? sp.scrollLeft >= sp.scrollWidth - sp.clientWidth * 1.5 : true, first: cp ? +cp.dataset.pg <= 0 : sp ? sp.scrollLeft <= sp.clientWidth * .5 : true };   // Dec 25: by the page it is settling on, so a quick second swipe while the last page snaps in still goes on to News
     };
     const end = e => {
       if (!g) return; const c = e.changedTouches[0], dx = c.clientX - g.x, dy = c.clientY - g.y, dt = performance.now() - g.at; const k = g; g = null;
@@ -314,6 +408,12 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
   // shrinks ONE header, driven by the scroll itself: rank, name and team ride up and scale down into a 72px bar,
   // the photo scales down around its bottom into the bar's corner, the other header lines wipe away under the name.
   // Once the header is that small it stays; .pcpin is only the team-colour backing behind it from then on.
+  useLayoutEffect(() => {   // cards next to the main one: text centred before they slide in (the main card does it in its header effect)
+    const h = headRef.current; if (!h || main) return; centreId(h);
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => centreId(h)) : null; ro && ro.observe(h);
+    const im = h.querySelector('.pcphoto img'), re = () => centreId(h); im && im.addEventListener('load', re);
+    return () => { ro && ro.disconnect(); im && im.removeEventListener('load', re); };
+  }, [main, id]);
   useEffect(() => {
     const b = bodyRef.current; setPinned(false); if (!b || !main) return;
     const card = b.parentElement, pin = card && card.querySelector('.pcpin'), BAND = 72, K = 60;
@@ -324,7 +424,7 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
     let g = null, raf = 0, last = -1;
     const els = () => { const h = b.querySelector(':scope>.pchead'); if (!h) return null;
       return { h, ph: h.querySelector('.pcphoto'), th: h.querySelector('.pcphoto .thumb'), nm: ['.pcrkt', 'h2', '.meta'].map(q => h.querySelector('.pcid>' + q)).filter(Boolean),
-        rest: [...h.querySelectorAll('.pcid>.pprank:not([style*="hidden"]),.pcid>.kchip,.pcid>dl')], id: h.querySelector('.pcid') }; };   // Kyle (Dec 24 recording): the prospect line wipes away under the name too
+        rest: [...h.querySelectorAll('.pcid>.pprank:not([style*="hidden"]),.pcid>dl')], id: h.querySelector('.pcid') }; };   // Kyle (Dec 24 recording): the prospect line wipes away under the name too
     // Kyle (Dec 24, recording: the small header shook while scrolling): on iPhone the scroll runs ahead of any script, so
     // nothing may be held in place by script. The header itself is now position:sticky (the browser holds it) with only its
     // bottom 72px showing once shrunk: its own team colour is the band. Script only shapes the shrink, and once fully
@@ -340,11 +440,7 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
       // Kyle (Dec 24, "should be centered with the height of the image", then picked "2": centre the whole block): the
       // rank, name, team, keeper line and details sit centred on the photo's height. A relative offset only, so the card's
       // size and the peeks don't change with it; measured before the shrink so the pinned header starts from here.
-      if (e.id) { e.id.style.top = '';
-        const kids = [...e.id.children].filter(n => n.offsetHeight && getComputedStyle(n).visibility !== 'hidden'), p = e.ph.getBoundingClientRect(), hb = e.h.getBoundingClientRect();
-        if (kids.length) { const t0 = Math.min(...kids.map(n => n.getBoundingClientRect().top)), b0 = Math.max(...kids.map(n => n.getBoundingClientRect().bottom));
-          const off = Math.max(0, Math.min(Math.round((p.top + p.bottom) / 2 - (t0 + b0) / 2), Math.round(hb.bottom - 12 - b0)));
-          if (off) { e.id.style.position = 'relative'; e.id.style.top = off + 'px'; } } }
+      centreId(e.h);
       const br = b.getBoundingClientRect(), y0 = b.scrollTop, R = n => { const r = n.getBoundingClientRect(); return { L: r.left - br.left, T: r.top - br.top + y0, W: r.width, H: r.height }; };
       const nm = e.nm.map(R), T0 = Math.min(...nm.map(r => r.T)), B0 = Math.max(...nm.map(r => r.T + r.H)), hr = R(e.h), { r: tr, cx: c } = photoCx(e.th);
       // Kyle (Dec 24, "Peek size text"): the pinned rank, name and team line end at the same size and left edge as the
@@ -366,8 +462,9 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
     const apply = () => { raf = 0; if (!g || !g.e.h.isConnected) return measure();
       const y0 = Math.max(0, b.scrollTop), y = Math.min(y0, g.D); if (y === last) return; last = y;   // past D the sticky header holds still: so does everything here
       const { e } = g;
-      if (y === 0) { clear(e); if (pin) { pin.classList.add('band'); pin.style.background = getComputedStyle(e.h).backgroundColor; } return; }
+      if (y === 0) { { const kc = e.h.querySelector('.pcbadges>.kchip'); if (kc && kc._ks) { kc._ks = 0; setBadge(kc); } } clear(e); if (pin) { pin.classList.add('band'); pin.style.background = getComputedStyle(e.h).backgroundColor; } return; }
       const t = Math.min(1, y / g.D);
+      { const kc = e.h.querySelector('.pcbadges>.kchip'); if (kc) { kc._ks = Math.min(1, t * 2.5); setBadge(kc); } }   // the team badge sinks away early as the header shrinks
       card.classList.add('shrunk'); e.id.style.zIndex = '5'; if (e.ph) e.ph.style.zIndex = '5';
       let cut = 0;
       e.nm.forEach((n, i) => { const r = g.nm[i], o = g.to[i], s = 1 + (o.s - 1) * t, L = r.L + (o.L - r.L) * t, T = r.T + (o.T - r.T) * t;
@@ -394,6 +491,14 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
       // Kyle (Dec 24): a second name line made one card's header taller and shrank every peek (Sebastian Walcott + NA tag)
       while (h.scrollWidth > h.clientWidth + 1 && fs > 15) { fs -= 1; h.style.fontSize = fs + 'px'; }
       h.classList.toggle('onel', h.scrollWidth <= h.clientWidth + 1); h.classList.remove('fitting');   // fits: stays on one line (balanced wrapping split it anyway)
+      // Dec 25: an icon after the name (the Watchlist note; the lock is hidden on the open card) must stay fully clear of the headshot: shrink the name (floor 15px)
+      // until the lock ends left of the picture's head area (~28% into the photo). Layout offsets only, so peek transforms don't skew it.
+      const kl = [...h.children].filter(n => n.matches('svg.tiny, .klock')).pop(), hd = h.closest('.pchead'), im = hd && hd.querySelector('.pcphoto .thumb');
+      if (kl && im && h.classList.contains('onel')) {
+        const X = n => { let x = 0; for (let e = n; e && e !== hd; e = e.offsetParent) x += e.offsetLeft; return x; };
+        const lim = X(im) + im.offsetWidth * 0.28, end = () => kl.matches('svg') ? X(h) + (kl.getBoundingClientRect().right - h.getBoundingClientRect().left) * (h.offsetWidth / (h.getBoundingClientRect().width || 1)) : X(kl) + kl.offsetWidth - 3;
+        while (end() > lim && fs > 15) { fs -= 0.5; h.style.fontSize = fs + 'px'; }
+      }
     };
     fit(); document.fonts && document.fonts.ready.then(() => h.isConnected && fit()); addEventListener('resize', fit); return () => removeEventListener('resize', fit);
   }, [id]);
@@ -402,7 +507,7 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
   const photoTap = e => { const now = e.timeStamp; if (now - photoTapAt.current < 350) { photoTapAt.current = 0; fileRef.current && fileRef.current.click(); } else photoTapAt.current = now; };
   // Kyle (Dec 22): any past season, Career, Best 3 years or Career bests (js/history.js). The two menus work together:
   // the left one picks the year, the right one how to look at it. The card never changes size, only the numbers roll.
-  const view = useSeasonView(), H = cardStats(p, view);
+  const view = viewFor(p, useSeasonView()), H = cardStats(p, view);   // no MLB line: opens on his minors line (history.js viewFor)
   useStatRoll(bodyRef, `${id}|${view.kind}|${view.y}`);
   useCardRoll(bodyRef, `${id}|${brd}|${s.boardRankMode}|${s.format}`);
   let cardLead = null;   // stat leaders for the Stats grid (whole board, like Rankings)
@@ -416,13 +521,15 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
       <span class="pinwho"><b>${nm(p)}</b><small>${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small></span><span class="pinph"><${Thumb} p=${p} size=${60} /></span></div>
     <div class="scroll body" ref=${bodyRef}><i class="pcband" aria-hidden="true"></i>
       <div class="pchead" ref=${headRef}>
-        <div class="pcid"><span class="pcrkt">${isAuction(s) ? html`<sup>$</sup>${priceOf(s, id)}` : html`<span class="rkn">${cardRank(s, id)}</span>`}</span><h2 ref=${nameRef}>${nm(p)}<${Marks} s=${s} id=${id} card /></h2><small class="meta full">${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}</small>
-          ${PIPELINE.ranks[id] && (([t, top]) => html`<small class="pprank" title=${`${top ? `No. ${top} overall · ` : ''}${PIPELINE.src}, ${PIPELINE.asOf}`}><b>No. ${t} ${teamNick(p.team)} prospect</b></small>`)(PIPELINE.ranks[id])}
-          ${on('keepers') && html`<button class="kchip" onClick=${() => ui.keep([id])}><${TinyLock} />${S.keeperTeam(s, id) ? S.keeperTeam(s, id).name : 'Pick a team'}${s.keeperOf?.[id]?.na ? html`<em>NA</em>` : ''}</button>`}
-          <dl><div><dt>Age</dt><dd>${p.age}</dd></div><div><dt>League</dt><dd>${S.teamLeague(p.team)}</dd></div>
-            ${p.bats && html`<div><dt>Bats</dt><dd>${p.bats}</dd></div>`}${p.throws && html`<div><dt>Throws</dt><dd>${p.throws}</dd></div>`}</dl></div>
-        <div class=${cx('pcphoto', (glowK || glowOut || prevGlow.current) && 'mk', (glowK || glowOut || prevGlow.current) === 'a' && 'mka', !glowK && (glowOut || prevGlow.current) && !reduceMotion() && 'glowout')} ref=${glowRef} style=${`--glow:${GLOW[glowK || glowOut] || 'transparent'}`} onClick=${photoTap} title="Double tap to add your own photo">
+        <div class="pcid"><span class="pcrkt">${isAuction(s) ? html`<sup>$</sup>${priceOf(s, id)}` : html`<span class="rkn">${cardRank(s, id)}</span>`}</span><h2 ref=${nameRef}>${nm(p)}<${Marks} s=${s} id=${id} card /></h2><small class="meta full">${PIPELINE.ranks[id] ? html`${p.team === 'ARI' ? 'D-backs' : teamNick(p.team)}<i class="sp"></i>${posLabel(p)}<i class="sp"></i><span class="mpros" title=${`${PIPELINE.ranks[id][1] ? `No. ${PIPELINE.ranks[id][1]} overall · ` : ''}${PIPELINE.src}, ${PIPELINE.asOf}`}>No. ${PIPELINE.ranks[id][0]} prospect</span>` : html`${TEAM_NAME[p.team] || p.team}<i class="sp"></i>${posLabel(p)}`}</small>
+          ${(b => html`<dl><div class="dage"><dt>Age</dt><dd>${b.age}${b.born && html`<span class="dborn"> · ${b.born}</span>`}</dd></div>
+            ${(() => { const [bb, tb] = (b.bt || '/').split('/'), bats = p.bats || (p.group === 'hitters' ? bb : ''), thr = p.throws || tb;   // Kyle (Dec 25): fill a missing hand from ESPN; if still unknown, show only the side we know
+              return bats && thr ? html`<div><dt>B/T</dt><dd>${bats}/${thr}</dd></div>` : bats ? html`<div><dt>Bats</dt><dd>${bats}</dd></div>` : thr && html`<div><dt>Throws</dt><dd>${thr}</dd></div>`; })()}${''/* Kyle (Dec 24, "not sold on MLB debut"): the debut line is off; bioOf() still has b.debut if it comes back */}</dl>`)(bioOf(p))}
+          ${''/* Kyle (Dec 25, "Ya let's see it"): the prospect rank is in the team line now (Tigers • SP • No. 3 prospect) */}
+        </div>
+        <div class=${cx('pcphoto', (glowK || glowOut || prevGlow.current) && 'mk', (glowK || glowOut || prevGlow.current) === 'a' && 'mka', !glowK && (glowOut || prevGlow.current) && !reduceMotion() && 'glowout')} ref=${glowRef} style=${{ '--glow': GLOW[glowK || glowOut] || 'transparent' }} onClick=${photoTap} title="Double tap to add your own photo">
           <${Thumb} p=${p} size=${160} />
+          ${on('keepers') && html`<span class="pcbadges"><button class="kchip" onClick=${e => { e.stopPropagation(); ui.keep([id]); }}><${TinyLock} />${S.keeperTeam(s, id) ? S.keeperTeam(s, id).name : 'Pick a team'}</button>${s.keeperOf?.[id]?.na && html`<em class="pcna" title="Kept in an NA (minor league) spot">NA</em>`}</span>`}   ${''/* Kyle (Dec 25): the keeper NA badge sits on the photo's bottom-right corner, not in the keeper tag */}
           <input ref=${fileRef} class="pcfile" type="file" accept="image/*" aria-label=${PHOTOS[id] ? 'Change photo' : 'Add photo'} onClick=${e => e.stopPropagation()} onChange=${async e => {
             const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
             try { PHOTOS[id] = await shrinkImage(f); } catch (er) { ui.toast('That image could not be read.'); return; }
@@ -446,13 +553,13 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
             <option value=${String(NOW)}>${NOW}</option>${H.list.map(([y, tm]) => html`<option key=${y} value=${String(y)}>${y} · ${tm}</option>`)}
             ${view.kind === 'season' && !H.now && !H.list.some(([y]) => y === view.y) && html`<option value=${String(view.y)} disabled>${view.y} · not in MLB</option>`}</select><${Icon} n="down" s=${24} /></label>
           <label><b>${KINDS.find(x => x[0] === view.kind)[1]}</b><select class="ovl" aria-label="Stat view" value=${view.kind} onChange=${e => { const help = pickKind(e.target.value); help && ui.toast(help); }}>${KINDS.map(([k, l]) => html`<option key=${k} value=${k}>${l}</option>`)}</select><${Icon} n="down" s=${24} /></label></div>
-        <${StatPages} one=${main && one} note=${p.prospect && H.now ? 'No 2026 major league stats yet' : null} locked=${!s.premium} onUnlock=${() => ui.toast('Premium preview: turn it on in Profile › App previews.')}>${(() => {   // Kyle (Dec 20): like stats together, rows line up under the 5x5 column they relate to; no Age (it's in the header)
+        <${StatPages} one=${main && one} note=${p.prospect && H.now ? 'No major league stats' : null} locked=${!s.premium} onUnlock=${() => ui.toast('Premium preview: turn it on in Profile › Testing.')}>${(() => {   // Kyle (Dec 20): like stats together, rows line up under the 5x5 column they relate to; no Age (it's in the header)
           cardLead = s.highlight !== false && H.now ? leadersOf(S.boardIds(s, 'overall'), { sections: [{ group: p.group, keys: g.stats.map(x => x[1]) }] }) : null;
           const ord = CARD_STAT_ORDER[p.group] || [];
           return [...ord.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !ord.includes(x[1]) && x[1] !== 'age'), ...CARD_EXTRA[p.group]];
         })().map(([l, k]) => { const L = cardLead && cardLead[p.group], lead = L && L[k] != null && parseFloat(p.s[k]) === L[k];   // Kyle (Dec 20): same leader highlight as the boards
           const info = cardStatInfo(p.group + '.' + k), v = H.vals[k] ?? '–', yr = H.years[k];
-          return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${info ? () => ui.toast(`${l} · ${info}`) : null}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${v}</em>` : v}</b><small>${l === 'SV+HLD' && yr ? 'S+H' : l}${yr && html`<i class="yr"> (’${String(yr).slice(2)})</i>`}</small></div>`; })}</${StatPages}>
+          return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${e => statTap(e, { s, set, ui, id, view, H, k, l, v, info })}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${v}</em>` : v}</b><small>${l === 'SV+HLD' && yr ? 'S+H' : l}${yr && html`<i class="yr"> (’${String(yr).slice(2)})</i>`}</small><${StatHeart} on=${isHearted(s, id, k, view)} /></div>`; })}</${StatPages}>
         ${main && one && html`<${CardBack} s=${s} p=${p} ui=${ui} />`}
 `}
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
@@ -537,6 +644,14 @@ export function PlayerCard({ s, set, ui, id: id0, seq }) {
   const hintDone = () => { try { localStorage.setItem(CARDHINT, '1'); } catch (e) { } setHintIn(false); setTimeout(() => setHint(false), ms('slow') + 80); };
   const [cstep, setCstep] = useState(0);   // 0: stats tip, 1: next-player tip (Kyle, Dec 23: B)
   useEffect(() => { if (hint && id !== id0) hintDone(); }, [id]);
+  // Kyle (Dec 25): "keep scrolling ... I should end up on the list view, on whichever player I just looked at". While the card
+  // is up, the list behind it quietly follows the player on the card (centred), so closing the card lands on him.
+  useEffect(() => { if (id === id0) return; const r = setTimeout(() => {
+    const row = [...document.querySelectorAll(`.prow[data-pid="${CSS.escape(id)}"]`)].reverse().find(n => !n.closest('.pcard, .bghost')); if (!row) return;
+    let sc = row.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement; if (!sc) return;
+    const a = row.getBoundingClientRect(), b = sc.getBoundingClientRect();
+    sc.scrollTop = Math.max(0, sc.scrollTop + a.top - (b.top + b.height / 2 - a.height / 2)); }, ms('base'));
+    return () => clearTimeout(r); }, [id]);
   useEffect(() => { set(S.update(s, x => { x.recent = [id, ...x.recent.filter(r => r !== id)].slice(0, 5); })); }, [id]);
   useEffect(() => { const t = setTimeout(() => setOpened(true), ms('slow') + 60); return () => clearTimeout(t); }, []);
   // Kyle: Up / Down on the card re-rank the player, so the neighbours come from the live order, not a snapshot.
@@ -586,7 +701,7 @@ export function PlayerCard({ s, set, ui, id: id0, seq }) {
     if (layer && !L.current.rkd && order) { const ib = new Set(S.boardIds(s, s.board));
       L.current.rkd = Math.max(1, ...order.map(x => String(isAuction(s) ? priceOf(s, x) : cardRank(s, x, ib) ?? '').length));
       const pc = layer.closest('.pushed.card') || layer; pc.style.transition = 'none'; layer.style.setProperty('--rkd', L.current.rkd); pc.offsetWidth; pc.style.transition = ''; }
-    if (layer) { L.current.rkd = Math.max(L.current.rkd || 1, ...live.map(el => ((el.querySelector('.pcrkt') || {}).textContent || '').trim().length));
+    if (layer) { L.current.rkd = Math.max(L.current.rkd || 1, ...Object.entries(units.current).filter(([, el]) => el && el.isConnected).map(([pid]) => String(isAuction(s) ? priceOf(s, pid) : cardRank(s, pid) ?? '').length));   // Dec 25: from the ranks, not the text: Up/Down's rolling digits held both numbers and set the column to 9 digits wide
       if (layer.style.getPropertyValue('--rkd') !== String(L.current.rkd)) layer.style.setProperty('--rkd', L.current.rkd); }
     for (const [pid, el] of Object.entries(units.current)) {
       if (!el || !el.isConnected) { delete units.current[pid]; continue; }
@@ -600,7 +715,7 @@ export function PlayerCard({ s, set, ui, id: id0, seq }) {
       const hd0 = body && body.querySelector(':scope>.pchead');
       const rest = hd0 ? [...body.children].filter(n => hd0.compareDocumentPosition(n) & 4) : [];
       rest.forEach(n => { n.style.transform = ''; });
-      el._mm = { body, rest, grab: el.querySelector('.pcnav .pcgrab'), exp: el.querySelector('.pcnav .pcexp'), abar: el.querySelector('.abar'), more, riseD: [...el.querySelectorAll('.pcid>.pprank, .pcid>.kchip, .pcid dl>div')].map(n => ({ n, h: n.offsetHeight })), riseS: [...el.querySelectorAll('.scroll.body>.spages .sinfo, .scroll.body>.sdots')].map(n => ({ n, h: n.offsetHeight })),
+      el._mm = { body, rest, grab: el.querySelector('.pcnav .pcgrab'), exp: el.querySelector('.pcnav .pcexp'), abar: el.querySelector('.abar'), more, riseD: [...el.querySelectorAll('.pcid>.pprank, .pcid>.kchip, .pcid dl>div')].map(n => ({ n, h: n.offsetHeight + (n.classList.contains('kchip') ? 8 : 0) })), riseS: [...el.querySelectorAll('.scroll.body>.spages .sinfo, .scroll.body>.sdots')].map(n => ({ n, h: n.offsetHeight })),
         parts: parts.map((n, j) => { if (!n) return null; const r = n.getBoundingClientRect(); return { n, l: r.left - ur.left, t: r.top - ur.top + st, w: r.width, h: r.height, cx: j === 3 ? photoCx(n).cx : 0 }; }),
         fs: parseFloat(getComputedStyle(parts[1] || el).fontSize) || 22 };
     }
@@ -618,8 +733,9 @@ export function PlayerCard({ s, set, ui, id: id0, seq }) {
         // and every peek gave up that room. Every card now counts room for that line (a hidden stand-in where a player has
         // none), so the peeks are the same size whoever is on screen.
         const hn = (el2, real) => { const h2 = el2 && el2.querySelector('.scroll.body>.pchead'); if (!h2) return 0; const cs = getComputedStyle(h2), pid = h2.querySelector('.pcid');
-          let probe = null; const mt = !real && pid && !pid.querySelector(':scope>.pprank') && pid.querySelector(':scope>.meta');
-          if (mt) { probe = document.createElement('small'); probe.className = 'pprank'; probe.style.visibility = 'hidden'; probe.innerHTML = '<b>No. 1 prospect</b>'; mt.after(probe); }
+          let probe = null; const mt = false;   // Dec 25: no separate prospect line any more, so no stand-in
+          void real;
+          if (mt) { probe = document.createElement('small'); probe.className = 'pprank'; probe.style.visibility = 'hidden'; probe.innerHTML = '<b>No. 1 prospect</b>'; const dl0 = pid.querySelector(':scope>dl'); (dl0 || mt).after(probe); }   // where the real line sits (last, Dec 24)
           const v = Math.max(parseFloat(cs.minHeight) || 0, (pid ? pid.offsetHeight : 0) + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)); probe && probe.remove(); return v; };
         // N counts the tallest header any card here needs, so on a short screen the peeks give up that room too and the
         // Stats tab still fits without scrolling (Kyle, Dec 22).
@@ -629,7 +745,9 @@ export function PlayerCard({ s, set, ui, id: id0, seq }) {
         // Kyle (Dec 22, "bottom peek image moving to the right"): rest grew by ~12px after the first swipe (another card's
         // content was taller), which shrank every header and photo at once and slid the photos sideways. Measure it over
         // every card on screen from the start, so it is settled before anything moves.
-        for (const u of [main, ...Object.values(units.current)]) { if (!u || !u.isConnected) continue; const nat = natural(u); if (nat) L.current.rest = Math.max(L.current.rest || 0, nat - hn(u, true)); }
+        // Kyle (Dec 25, "When switching to players after switching to news it breaks the peek size"): only a card showing its
+        // Stats tab counts; News, Lists or Experts can be any length (they scroll), and counting them squashed the peeks to slivers.
+        for (const u of [main, ...Object.values(units.current)]) { if (!u || !u.isConnected || !u.querySelector('.scroll.body>.spages')) continue; const nat = natural(u); if (nat) L.current.rest = Math.max(L.current.rest || 0, nat - hn(u, true)); }
         const N = L.current.rest + L.current.need;
         if (N !== L.current.N) { L.current.N = N; L.current.g = null; }
         const G2 = geom();
@@ -704,13 +822,16 @@ export function PlayerCard({ s, set, ui, id: id0, seq }) {
         let k = c;
         if (c && !above) k = kd;
         if (j === 3 && c && tgt[j] && above) { const pb = pt.t - st + pt.h, end = tgt[3][1] + pt.h * tgt[3][2]; const hx = above ? h : h - Math.max(0, box - end) * c; k = pb > end ? Math.max(0, Math.min(1, (pb - hx) / (pb - end))) : c; }
-        if (!k || !tgt[j]) { pt.n.style.transform = ''; pt.n.style.transformOrigin = ''; return; }
+        if (!k || !tgt[j]) { pt.n.style.transform = ''; if (!pt.n.style.scale) pt.n.style.transformOrigin = '';   /* Dec 25 (Kyle: Target while reading News): the scrolled small header owns scale + origin; leave its origin */ if (j === 3) mkFollow(pt.n, 0, 0, 1); return; }
         const [tl, tt, sc] = tgt[j];
         pt.n.style.transformOrigin = '0 0';
         pt.n.style.transform = `translate(${(tl - pt.l) * k}px, ${(tt - pt.t + st) * k}px) scale(${1 + (sc - 1) * k})`;
-        if (j === 3) shift = Math.min(0, (tt - pt.t + st) * k + pt.h * (sc - 1) * k);   // how far the photo's bottom has risen
+        if (j === 3) { shift = Math.min(0, (tt - pt.t + st) * k + pt.h * (sc - 1) * k); mkFollow(pt.n, (tl - pt.l) * k, (tt - pt.t + st) * k, 1 + (sc - 1) * k); }   // how far the photo's bottom has risen
       });
       mm.rest.forEach(n => { n.style.transform = shift ? `translateY(${shift.toFixed(2)}px)` : ''; });
+      // Kyle (Dec 24): the open card shows the keeper lock once, on the keeper team's tag; the name's lock wipes away (right
+      // to left) as a peek grows into the open card, and back in as it shrinks. Its room is kept, so the name never moves.
+            { const kc = mm.badge || (mm.badge = el.querySelector('.pcphoto>.pcbadges>.kchip')); if (kc && kc.isConnected) { kc._kc = c; setBadge(kc); } }
       // Kyle (Dec 22): the keeper team, Age/Bats lines and the stats rise into place from under their own bottom edge
       // (a mask, no fade) as the card opens, and sink back the same way as it closes.
       { const wD = !c ? 1 : above ? sstep(1 - c * 3) : sstep((1 - kd - 0.3) / 0.7), wS = c ? sstep((1 - c - 0.35) / 0.65) : 1;

@@ -30,7 +30,7 @@ export function ShareSheet({ s, title, ids, poll, list, onClose, ui }) {
     const job = poll ? (() => {
       const a = BY_ID[ids[0]], b = BY_ID[ids[1]];
       const g = a.group === b.group ? SPORTS.baseball.groups[a.group] : null;
-      const keys = g ? g.compare.filter(k => k !== 'g') : ['age'];
+      const keys = g ? g.compare.filter(k => k !== 'g' && k !== 'ab') : ['age'];
       const stats = keys.map(k => [statLabel(a.group, k), k, k === 'age' || (g && g.lowerBetter.includes(k))]);
       return drawCompare(c, { a, b, title: qTitle, stats, color, photo: sharePhoto, w: sz.w, h: sz.h });
     })() : drawPrediction(c, { teamName: t => TEAM_NAME[t], players: ids.slice(0, 5).map(id => BY_ID[id]), title: list.predictTitle || list.name, eyebrow: `My ${PREDICT_SEASON} prediction`, locked: list.lockedAt && `Locked in ${new Date(list.lockedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`, color, photo: sharePhoto, w: sz.w, h: sz.h });
@@ -56,7 +56,7 @@ export function ShareSheet({ s, title, ids, poll, list, onClose, ui }) {
       if (!url) {
         const c = document.createElement('canvas');
         const g = a.group === b.group ? SPORTS.baseball.groups[a.group] : null;
-        const keys = g ? g.compare.filter(k => k !== 'g') : ['age'];
+        const keys = g ? g.compare.filter(k => k !== 'g' && k !== 'ab') : ['age'];
         const stats = keys.map(k => [statLabel(a.group, k), k, k === 'age' || (g && g.lowerBetter.includes(k))]);
         await drawCompare(c, { a, b, title: qTitle, stats, color: p => S.teamColor(p.team), photo: p => [silOf(p)], w: 1200, h: 675 });
         const who = p => ({ first: p.first, last: p.last, team: p.team, pos: posLabel(p), color: S.teamColor(p.team) });

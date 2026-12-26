@@ -89,6 +89,9 @@ export function heal(s) {
   for (const k of ['teamColors', 'posPick', 'oneStat', 'findCols', 'statOrder', 'prices', 'newsLinks']) if (k in s && !isObj(s[k])) fix(s, k);
   for (const k of ['findCols', 'statOrder']) if (s[k]) for (const [g, v] of Object.entries(s[k])) if (!Array.isArray(v)) fix(s[k], g);
   if ('settled' in s && !Array.isArray(s.settled)) fix(s, 'settled');
+  if ('statHearts' in s) { const good = Array.isArray(s.statHearts) ? s.statHearts.filter(h => isObj(h) && BY_ID[h.p] && isStr(h.k) && isStr(h.l) && isStr(h.v) && isStr(h.kind) && isStr(h.at)) : [];   // hearted stats (screens/hearts.js)
+    if (good.length !== s.statHearts?.length) fix(s, 'statHearts', good); }
+  if ('compareStart' in s && !Array.isArray(s.compareStart)) fix(s, 'compareStart');
   if (healLeagues(s, statOK)) fixed = true;
   return fixed;
 }
@@ -367,8 +370,26 @@ export function moveInBoard(s, board, id, delta) {
 export function setTiers(s0, board, tiers) {
   const s = copy(s0);
   s.tiers[s.sport] = s.tiers[s.sport] || {};
+  const was = s.tiers[s.sport][board] || [];
   s.tiers[s.sport][board] = tiers.slice().sort((a, b) => a[0] - b[0]);
+  keepShut(s, board, was);
   return s;
+}
+// Kyle (Dec 26, "Pinch to collapse a tier!"): s.tierShut = { board: [names of the tiers folded shut] }. Only how the board
+// is drawn: the order and the tiers themselves never change. A folded tier that gets a new name stays folded.
+export const shutTiers = (s, board) => { const x = (s.tierShut || {})[board]; return Array.isArray(x) ? x : []; };
+export function setShut(s0, board, name, on) {
+  const s = copy(s0), l = shutTiers(s, board).filter(n => n !== name);
+  s.tierShut = { ...(s.tierShut || {}), [board]: on ? [...l, name] : l };
+  return s;
+}
+function keepShut(s, board, was, renamed) {               // renamed: same tiers in the same places, only the names differ
+  const l = shutTiers(s, board); if (!l.length) return;
+  const now = s.tiers[s.sport][board] || [];
+  s.tierShut = { ...s.tierShut, [board]: l.map(n => {
+    if (!renamed && now.some(t => t[1] === n)) return n;
+    const t = now.length === was.length && now[was.findIndex(x => x[1] === n)]; return t ? t[1] : null;
+  }).filter(Boolean) };
 }
 
 // ---------- tier systems (Kyle, Dec 19) ----------
@@ -399,17 +420,18 @@ export function namesFrom(s, sys, tiers) {
 }
 export function applySet(s0, id) {
   const s = copy(s0), b = s.board, sys = SETS.find(x => x.id === id);
-  s.tiers[s.sport][b] = namesFrom(s, sys, s.tiers[s.sport][b] || []);
+  const was = s.tiers[s.sport][b] || [];
+  s.tiers[s.sport][b] = namesFrom(s, sys, was); keepShut(s, b, was, true);
   s.tierSet = { ...(s.tierSet || {}), [b]: id };
   return s;
 }
 // Name one tier (by its place on the board). A name another tier has is swapped with it.
 export function nameTier(s0, i, name, typed) {
-  const s = copy(s0), t = s.tiers[s.sport][s.board], j = t.findIndex((x, k) => k !== i && x[1] === name);
+  const s = copy(s0), t = s.tiers[s.sport][s.board], old = t.map(x => x.slice()), j = t.findIndex((x, k) => k !== i && x[1] === name);
   s.tierOwn = { ...(s.tierOwn || {}) }; const was = t[i][1];
   if (typed) s.tierOwn[name] = 1; else if (j < 0) delete s.tierOwn[name];
   if (j >= 0) t[j] = [t[j][0], was];
-  t[i] = [t[i][0], name];
+  t[i] = [t[i][0], name]; keepShut(s, s.board, old, true);
   return s;
 }
 const isPreset = (s, name) => /^Tier \d+$/.test(name) || isStacked(name) || isLibraryName(name) || tierSystems(s).some(x => (x.names && x.names.includes(name)) || (x.old && x.old.includes(name)) || x.top === name || (x.under && Object.values(x.under).includes(name)));
@@ -430,10 +452,15 @@ export function setTierSystem(s0, id) {
   const s = copy(s0);
   s.tierSys = { ...(s.tierSys || {}), [s.sport]: id };
   const all = s.tiers[s.sport] || {};
-  for (const b of Object.keys(all)) all[b] = reflowTiers(s, all[b], true);
+  for (const b of Object.keys(all)) { const was = all[b]; all[b] = reflowTiers(s, was, true); keepShut(s, b, was, true); }
   return s;
 }
 
+// Take players off a list. Its rounds close up around the gap, so everyone else stays in their own round (Dec 26).
+function takeOff(l, ids) {
+  if (l.tiers) l.tiers = l.tiers.map(t => [l.players.slice(0, t[0]).filter(x => !ids.includes(x)).length, ...t.slice(1)]);
+  l.players = l.players.filter(x => !ids.includes(x));
+}
 export function toggleInList(s0, listId, ids, on) {
   const s = copy(s0);
   const l = listById(s, listId);
@@ -442,13 +469,13 @@ export function toggleInList(s0, listId, ids, on) {
     const has = l.players.includes(id);
     const want = on === undefined ? !has : on;
     if (want && !has) l.players.push(id);
-    if (!want && has) l.players = l.players.filter(x => x !== id);
+    if (!want && has) takeOff(l, [id]);
   }
   if (listId === 'keepers' && s.keeperOf) for (const id of ids) if (!l.players.includes(id)) delete s.keeperOf[id];
   // Target and Avoid exclude each other.
   if (listId === 'target' || listId === 'avoid') {
     const other = listById(s, listId === 'target' ? 'avoid' : 'target');
-    if (l.players.some(id => ids.includes(id))) other.players = other.players.filter(x => !ids.includes(x));
+    if (l.players.some(id => ids.includes(id))) takeOff(other, ids);
   }
   return s;
 }

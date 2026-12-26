@@ -6,27 +6,63 @@ import { ms, ease } from '../motion.js';
 import { nm, cx, statLabel, VLABEL, isV, adpGap, Thumb, Meta, Marks, TIERDRAG, reduceMotion } from './shared.js';
 import * as S from '../store.js';
 
-// Player photos are hidden in ranking/list rows for now (Kyle, Dec 18); the
-// player card still shows them. Flip to true to bring them back.
-const ROW_PHOTOS = false;
+// Kyle (Dec 25, picked "A"): list rows show a small photo again, and the name is first initial + last name
+// ("P. Crow-Armstrong") so every name fits beside it and both stat columns stay. Photo view keeps full names.
+const ROW_PHOTOS = true;
+// Kyle (Dec 26) row views (columns sheet, s.rowView): default = 2 stat columns, "P. Crow-Armstrong", 60px photo;
+// 'full' = 3 stat columns, full names, no photo; 'photo' = Leader (1 stat, full name, big photo; rankings.js).
+const rowsFull = s => !!s && s.rowView === 'full';
 
 // Stat sections for a board. A hitter or pitcher board scrolls through that
 // group's stats. Overall (and mixed lists) carries a hitter section and a
 // pitcher section side by side; a row shows "tap for ..." in the other section.
 const CW = 52;
+// Kyle (Dec 26, "How close can we get columns? Can they be specific to the stat?"): each stat column is as wide as its
+// numbers need (2-digit counts narrow, rates and IP wider) instead of 52px for all. Width = longest usual value + ~12px air.
+const KW = { age: 36, g: 44, gs: 38, pa: 46, ip: 52, r: 42, h: 44, hr: 38, rbi: 44, sb: 38, nsb: 40, bb: 42, so: 44, k: 44, tb: 46, xbh: 40, b2: 38, b3: 38,
+  avg: 48, obp: 48, slg: 48, ops: 50, wrc: 46, w: 36, l: 36, qs: 38, sv: 38, hld: 42, svh: 56, era: 48, whip: 50, k9: 46, bb9: 44, kbb: 46, hra: 38,
+  eta: 46, adp: 50, adpd: 44 };
+export const kw = k => KW[k] || CW;
+// Kyle (Dec 26, "when switching between hitter and pitchers. The columns maintain the same width."): the hitter and
+// pitcher columns are paired by place (1st with 1st, ...) and each pair takes the wider of its two widths, so a column
+// sits in the same spot and size whichever group shows (jump, or Hitters <-> Pitchers boards). Each set of pairs gets a
+// class (kp-N) on its table and its own width rules; Age/ETA ('all') keep their own width.
+const kwg = (pw, g, k) => (pw && pw[g] && pw[g][k]) || kw(k);
+const secW = (keys, g, pw) => keys.reduce((a, k) => a + kwg(pw, g, k), 0) + 4;
+const PWS = new Map(); let pwSheet = null;
+const pairUp = c => { const h = c.pk.hitters, p = c.pk.pitchers, w = { hitters: {}, pitchers: {} };
+  for (let i = 0; i < Math.max(h.length, p.length); i++) { const m = Math.max(h[i] ? kw(h[i]) : 0, p[i] ? kw(p[i]) : 0); if (h[i]) w.hitters[h[i]] = m; if (p[i]) w.pitchers[p[i]] = m; }
+  // Kyle (Dec 26, "Prospects two column feels tighter than the other hitters overall and pitchers"): the Prospects ETA + Age
+  // pair gets the same strip as the Hitters and Pitchers boards' first two columns (52 + 48), so four-digit years have air.
+  // Kyle (Dec 26, "should prospects start off with age too. So they all do?"): Age first, ETA second, like Age, AVG.
+  const all = (c.sections || []).find(x => x.group === 'all'); if (all && all.keys.includes('eta') && all.keys.includes('age')) w.all = { age: 52, eta: 48 };
+  const key = JSON.stringify(w); let id = PWS.get(key);
+  if (!id) { id = 'kp-' + (PWS.size + 1); PWS.set(key, id);
+    if (!pwSheet) { pwSheet = document.createElement('style'); pwSheet.id = 'frk-kwp'; document.head.appendChild(pwSheet); }
+    pwSheet.textContent += Object.entries(w).flatMap(([g, ks]) => Object.entries(ks).map(([k, v]) =>
+      `.rtable.${id} .sec[data-g="${g}"]>.cv[data-k="${k}"],.rtable.${id} .colhead .sec[data-sec="${g}"]>.cv[data-k="${k}"]{width:${v}px}`)).join(''); }
+  c.pw = w; c.pwid = id; return c; };
+{ const st = document.createElement('style'); st.id = 'frk-kw';
+  st.textContent = Object.entries(KW).map(([k, w]) => `.rtable .sec>.cv[data-k="${k}"]{width:${w}px}`).join('');
+  document.head.appendChild(st); }
 export const RH = 68;                                           // Compare stat row height; keep in step with --rh in app.css
-export function colsFor(s, board, adp) {
+export function colsFor(s, board, adp, rankings) {   // rankings: the Rankings board (shares Age on Overall)
   const g = S.groupOfBoard(board);
-  const keysOf = gg => { const chosen = s.cols[gg] || []; return [...(adp ? ['adp', 'adpd'] : []), ...chosen, ...SPORTS.baseball.groups[gg].stats.map(x => x[1]).filter(k => !chosen.includes(k))]; };
+  const g0 = S.groupOfBoard(board), ageOn = ['hitters', 'pitchers'].some(x => (s.cols[x] || []).includes('age')), shareAge = ageOn && (board === 'prospects' || (rankings && !g0));
+  const keysOf = gg => { const chosen = (s.cols[gg] || []).filter(k => !(shareAge && k === 'age')); return [...(adp ? ['adp', 'adpd'] : []), ...chosen, ...SPORTS.baseball.groups[gg].stats.map(x => x[1]).filter(k => !chosen.includes(k) && k !== 'age'), ...(!shareAge && !chosen.includes('age') ? ['age'] : [])]; };
   const groups = g ? [g] : ['hitters', 'pitchers'];
-  return { group: g, mixed: !g, sections: groups.map(gg => ({ group: gg, keys: keysOf(gg) })) };
+  // Kyle (Dec 25): Age too ("Shouldn't have to double tap to see age"). Dec 26: one Age switch (columns sheet); hidden, it goes to the far end. On Overall too, when Age is one of his columns: it leads, for everyone.
+  // Kyle (Dec 25): the Prospects board leads with MLB Pipeline's ETA, a column every player fills (hitters and pitchers alike).
+  return pairUp({ group: g, mixed: !g, pk: { hitters: keysOf('hitters'), pitchers: keysOf('pitchers') }, sections: [...(board === 'prospects' ? [{ group: 'all', keys: [...(shareAge ? ['age'] : []), 'eta'] }] : shareAge ? [{ group: 'all', keys: ['age'] }] : []), ...groups.map(gg => ({ group: gg, keys: keysOf(gg) }))] });
 }
 // Kyle (Dec 22): the Compare list leads with the same columns for hitters and pitchers: ADP, +/- (your
 // overall rank vs ADP, + = you have him higher than the market, as in Find), then Age; the rest follow sideways.
 export function cmpCols(s, g, adp, ids) {
   const on = adp && adp.meta.id !== 'off', c = colsFor(s, g, on);
   if (on) VLABEL.adp = adp.meta.sample ? 'ADP*' : 'ADP';
-  c.sections = c.sections.map(x => ({ ...x, keys: [...(on ? ['adp', 'adpd'] : []), 'age', ...x.keys.filter(k => k !== 'age' && k !== 'adp' && k !== 'adpd')] }));
+  const lead = ks => [...(on ? ['adp', 'adpd'] : []), 'age', ...ks.filter(k => k !== 'age' && k !== 'adp' && k !== 'adpd')];
+  c.sections = c.sections.map(x => ({ ...x, keys: lead(x.keys) }));
+  c.pk = { hitters: lead(c.pk.hitters), pitchers: lead(c.pk.pitchers) }; pairUp(c);
   if (on) { c.vk = {}; ids.forEach(id => { const o = adp.rows[id], r = S.overallRank(s, id); c.vk[id] = { adp: o ? o.overall : null, adpd: r ? adpGap(o, r) : null }; }); }
   return c;
 }
@@ -37,7 +73,7 @@ export function cmpCols(s, g, adp, ids) {
 const ROWSWIPE = { on: false, t: 0 };                   // a trackpad swipe that opened/closed a row drawer owns the gesture
 const HX = { t: null, x0: 0, y0: 0, v0: 0, mode: null, vx: 0, lx: 0, lt: 0, raf: 0 };
 // Condensed name column width. Kyle (Dec 24): was 156, which cut 32 names once a tag icon was showing; at 180 only one is cut.
-const LPW = 180;
+const LPW = 196;   // Dec 26: +16 so P. Crow-Armstrong stays whole once stats are scrolled (Kyle: names whole)
 // Kyle: full names on one line by default; show fewer stat columns rather than cut a name.
 // The widest full name (measured in the row font) decides how many columns fit: 4, 3 or at least 2.
 const NAME_PAD = 32 + 12 + 22;
@@ -64,17 +100,23 @@ const firstW = s => { if (FW[s] == null) {
   fwEl.textContent = s; FW[s] = Math.ceil(fwEl.getBoundingClientRect().width) + 2; } return FW[s]; };
 const MorphName = ({ p }) => html`<span class="fi">${p.first[0]}</span><span class="fr" style=${`--fw:${firstW(p.first.slice(1))}px`}>${p.first.slice(1)}</span><span class="fd" aria-hidden="true">.</span> ${p.last}`;
 // Kyle (Dec 23): every list starts with 2 stat columns, even when names are short enough for 3 or 4 (more stats are a sideways scroll away).
-const fitCols = () => 2;
-const statW = t => { const v = fitCols(t.clientWidth) * CW + 4 + PADR; syncStatW(v); return v; };
+// Kyle (Dec 26): 2 stat columns with the photo rows (photo 60px, every name whole); 3 in the full-name view (table class full3).
+const fitCols = (w, t) => t && t.classList.contains('full3') ? 3 : 2;
+// The visible stat strip = the first fitCols columns at their own widths (plus each section's 4px start), read from the
+// table's column header (data only, no layout). The table carries its own --statw, so boards with wider stats get their room.
+const leadW = (t, n) => { const ks = []; let secs = 0;
+  for (const sec of t.querySelectorAll(':scope > .colhead > .sec')) { if (ks.length >= n) break; secs++; for (const c of sec.querySelectorAll(':scope > .cv')) { if (ks.length >= n) break; ks.push([sec.dataset.sec, c.dataset.k]); } }
+  return ks.length ? ks.reduce((a, [g, k]) => a + kwg(t._pw, g, k), 0) + 4 * secs : n * CW + 4; };
+const statW = t => { const v = leadW(t, fitCols(t.clientWidth, t)) + PADR; if (t.style.getPropertyValue('--statw') !== v + 'px') t.style.setProperty('--statw', v + 'px'); syncStatW(v); return v; };
 const syncStatW = v => { const r = document.documentElement.style; if (r.getPropertyValue('--statw') !== v + 'px') r.setProperty('--statw', v + 'px'); };
-const resyncStatW = () => { document.querySelectorAll('.rtable').forEach(t => { t._room = null; }); const el = document.querySelector('.screen'); if (el && el.clientWidth) syncStatW(fitCols(el.clientWidth) * CW + 4 + PADR); };
+const resyncStatW = () => { let any = 0; document.querySelectorAll('.rtable').forEach(t => { t._room = null; if (t.clientWidth && t.querySelector(':scope > .colhead > .sec')) { statW(t); any = 1; } }); const el = document.querySelector('.screen'); if (!any && el && el.clientWidth) syncStatW(fitCols(el.clientWidth) * CW + 4 + PADR); };
 addEventListener('resize', resyncStatW);
 export const remeasure = () => { nameMax = 0; resyncStatW(); };
 document.fonts && document.fonts.ready.then(remeasure);
 // Figtree (devices without Avenir Next) arrives after the first screen: measure the names again in it, then redraw once.
-let FONT_REV = 0, onFont = null; export const whenFont = f => { onFont = f; };
+let FONT_REV = 0, onFont = null, whenFontRefit = null; export const whenFont = f => { onFont = f; };
 document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => {
-  for (const k in FW) delete FW[k]; if (fwEl) { fwEl.remove(); fwEl = null; } nameMax = 0; resyncStatW(); FONT_REV++; onFont && onFont(FONT_REV); });
+  for (const k in FW) delete FW[k]; if (fwEl) { fwEl.remove(); fwEl = null; } nameMax = 0; resyncStatW(); FONT_REV++; onFont && onFont(FONT_REV); whenFontRefit && whenFontRefit(); });
 { const f = document.getElementById('figtree'); if (f) f.media = 'all'; }
 // Smooth scrolling: reading clientWidth after the last frame's style writes forces a full layout, every frame.
 // The room only changes with the table's width, so measure it once and reuse it (refreshed on resize).
@@ -91,7 +133,7 @@ export const applyV = (t, v) => {
   t.style.setProperty('--tuck', tuck + 'px');
   t.style.setProperty('--tk', (room ? 60 * tuck / room : 0) + 'px');
   t.style.setProperty('--tp', room ? (tuck / room).toFixed(3) : 0);     // 0..1 condense progress (rank column shrinks too)
-  if (t._sx !== (v > 4)) { t._sx = v > 4; t.classList.toggle('sx', t._sx); }
+  if (t._sx !== (v > 4)) { t._sx = v > 4; t.classList.toggle('sx', t._sx); t.querySelectorAll('.prow:not(.photo):not(.pic) .nmt').forEach(fitName); }
   t.style.setProperty('--sx', Math.max(0, v - tuck) + 'px');   // stats slide by transform; the table itself never scrolls sideways
 };
 // Kyle (Dec 19/20): scrolling up or down in pitcher stats kept snapping back to hitters, then felt buggy on iPhone.
@@ -202,14 +244,15 @@ document.addEventListener('wheel', e => {               // trackpads / mice: sid
     if (w.p.snap && (nv >= b[1] - 0.5 || nv <= b[0] + 0.5)) w.done = true;   // locked in; the next swipe scrolls the stats
   }
 }, { capture: true, passive: false });
-// Kyle: a double tap (not a single tap) on the "other stats" area jumps there; a single tap does nothing.
+// Kyle: the "other stats" area jumps there (Dec 19-25 a double tap; Dec 26 one tap, see touchend).
 // Kyle (Dec 22): "Double tap is not working as expected with the scrolls." The double tap was counted from clicks,
 // and iPhone sends no click for a tap that stops a scroll that is still gliding (or lands right after one), so one
 // of the two taps went missing and it needed a third. Taps are now counted from the touches themselves, which
 // always arrive: two quick taps on the cue (each held under 350ms, moving under 12px, 500ms apart at most, within
 // 40px of each other) jump. Clicks still count for a mouse.
 let lastTap = { el: null, at: 0, x: 0, y: 0 };
-const TAPT = { el: null, x: 0, y: 0, at: 0, moved: false, touchAt: 0 };
+const TAPT = { el: null, x: 0, y: 0, at: 0, moved: false, touchAt: 0 }, SCROLLT = { at: -1e9 };
+document.addEventListener('scroll', e => { if (e.target && e.target.classList && e.target.classList.contains('rtable')) SCROLLT.at = e.timeStamp; }, { capture: true, passive: true });
 document.addEventListener('touchstart', e => {
   const el = e.touches.length === 1 && e.target.closest && e.target.closest('.rtable .tapfor');
   TAPT.touchAt = e.timeStamp;
@@ -223,19 +266,16 @@ document.addEventListener('touchmove', e => {
 document.addEventListener('touchend', e => {
   const el = TAPT.el; TAPT.el = null; TAPT.touchAt = e.timeStamp;
   if (!el || TAPT.moved || e.timeStamp - TAPT.at > 350 || TIERDRAG.on) return;
-  const near = Math.hypot(TAPT.x - lastTap.x, TAPT.y - lastTap.y) < 40;
-  if (lastTap.el && e.timeStamp - lastTap.at < 500 && near && lastTap.el.dataset.go === el.dataset.go) {
-    lastTap = { el: null, at: 0, x: 0, y: 0 };
-    if (e.cancelable) e.preventDefault();                 // no click (and no row tap) after the jump
-    const t = el.closest('.rtable'); if (t) { stopH(); animateV(t, vTarget(t, el.dataset.go)); }
-  } else lastTap = { el, at: e.timeStamp, x: TAPT.x, y: TAPT.y };
+  // Kyle (Dec 26, "Agreed"): ONE tap on the empty other-group spot jumps (that spot holds no stats, so a tap there means
+  // nothing else). A tap that only stopped a gliding scroll doesn't count.
+  if (TAPT.at - SCROLLT.at < 140) return;
+  if (e.cancelable) e.preventDefault();                   // no click (and no row tap) after the jump
+  const t = el.closest('.rtable'); if (t) { stopH(); animateV(t, vTarget(t, el.dataset.go)); }
 }, { capture: true, passive: false });
 const dblJump = (e, group) => {
   e.stopPropagation();
   if (e.timeStamp - TAPT.touchAt < 800) return;           // a touch: the touch listeners above already counted it
-  const el = e.currentTarget, now = e.timeStamp;
-  if (lastTap.el === el && now - lastTap.at < 350) { lastTap = { el: null, at: 0 }; jumpTo(e, group); }
-  else lastTap = { el, at: now };
+  jumpTo(e, group);                                       // a mouse: one click jumps too
 };
 const jumpTo = (e, group) => {
   e.stopPropagation();
@@ -266,14 +306,20 @@ export const LeadBtn = ({ s, set }) => { const on = s.highlight !== false;
   return html`<button class=${cx('ibtn', 'leadbtn', on && 'on')} role="switch" aria-checked=${on} aria-label="Highlight stat leaders" title="Highlight stat leaders"
     onClick=${() => set(S.update(s, x => { x.highlight = !on; }))}><${Icon} n="leadstar" s=${32} /></button>`; };
 export function ColHead({ s, c, onCols, label = 'Player', sort, onSort, right, lead }) {
-  return html`<div class="colhead">
+  // Columns changed (board, categories, Age switch): the table measures its stat strip and name room again.
+  const ref = useRef(null), sig = c ? c.sections.map(x => x.group + ':' + x.keys.slice(0, 4).join(',')).join('|') + (c.pwid || '') : '';
+  useLayoutEffect(() => { const t = ref.current && ref.current.parentElement; if (!t || !t.classList.contains('rtable') || !c) return;
+    t.classList.toggle('full3', rowsFull(s));
+    if (t._pwid !== c.pwid) { if (t._pwid) t.classList.remove(t._pwid); if (c.pwid) t.classList.add(c.pwid); t._pwid = c.pwid; } t._pw = c.pw;
+    t._room = null; statW(t); if (t._v) applyV(t, t._v); }, [sig, rowsFull(s)]);
+  return html`<div class="colhead" ref=${ref}>
     <div class=${cx('lp', !c && 'full')}><button class="colbtn" onClick=${onCols} aria-label="Choose categories"><svg class="ic" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4" width="15" height="12" rx="2.5" /><path d="M7.5 4V16M12.5 4V16" /></svg></button><span>${label}</span>${!c && right}${c && lead}</div>
     ${c && c.sections.map(sec => html`<div class="sec" data-sec=${sec.group}>
-      ${c.mixed && html`<button class="secname" onClick=${e => jumpTo(e, sec.group)}>${S.boardLabel(sec.group)}</button>`}
+      ${c.mixed && sec.group !== 'all' && html`<button class="secname" onClick=${e => jumpTo(e, sec.group)}>${S.boardLabel(sec.group)}</button>`}
       ${sec.keys.map(k => onSort
         ? html`<button class=${cx('cv', 'sortable', sort && sort.key === k && sort.group === sec.group && 'on')} aria-pressed=${!!(sort && sort.key === k && sort.group === sec.group)}
-            aria-label=${`Sort by ${statLabel(sec.group, k)}`} onClick=${() => onSort(sec.group, k)}>${statLabel(sec.group, k)}</button>`
-        : html`<span class="cv">${statLabel(sec.group, k)}</span>`)}</div>`)}
+            aria-label=${`Sort by ${statLabel(sec.group, k)}`} data-k=${k} onClick=${() => onSort(sec.group, k)}>${statLabel(sec.group, k)}</button>`
+        : html`<span class="cv" data-k=${k}>${statLabel(sec.group, k)}</span>`)}</div>`)}
   </div>`;
 }
 
@@ -298,6 +344,7 @@ export const rateOk = (w, o) => { const b = QBARS[w.group][0], sw = sampleOf(w);
 export function leadersOf(ids, c) {
   const L = {};
   for (const sec of c.sections) {
+    if (!SPORTS.baseball.groups[sec.group]) continue;   // 'all' (Prospects' ETA, Find's ADP): no leaders
     const low = SPORTS.baseball.groups[sec.group].lowerBetter || [];
     const pl = ids.map(id => BY_ID[id]).filter(p => p && p.group === sec.group);
     L[sec.group] = {};
@@ -315,6 +362,7 @@ export function leadersOf(ids, c) {
 const vCell = (c, id, k) => {
   const v = c.vk && c.vk[id];
   if (k === 'adp') return html`<span class="cv adpv" data-k=${k}>${v && v.adp != null ? v.adp.toFixed(1) : '–'}</span>`;
+  if (k === 'eta') return html`<span class="cv adpv" data-k=${k}>${v && v.eta ? v.eta : '–'}</span>`;
   const d = v && v.adpd;
   return html`<span class=${cx('cv', 'adpv', d >= 1 && 'up', d <= -1 && 'dn')} data-k=${k}>${d == null ? '–' : d > 0 ? '+' + d : d < 0 ? '−' + -d : '0'}</span>`;
 };
@@ -322,19 +370,19 @@ const vCell = (c, id, k) => {
 export function sortByV(ids, key, vk) {
   const val = id => { const v = vk[id]; return v ? v[key] : null; };
   const has = ids.filter(id => val(id) != null), rest = ids.filter(id => val(id) == null);
-  return [...has.map((id, i) => [id, val(id), i]).sort((a, b) => (key === 'adp' ? a[1] - b[1] : b[1] - a[1]) || a[2] - b[2]).map(x => x[0]), ...rest];
+  return [...has.map((id, i) => [id, val(id), i]).sort((a, b) => (key === 'adp' || key === 'eta' ? a[1] - b[1] : b[1] - a[1]) || a[2] - b[2]).map(x => x[0]), ...rest];
 }
 
 function StatCells({ s, p, c }) {
   const lead = k => { const b = c.leaders && c.leaders[p.group] && c.leaders[p.group][k]; return b != null && parseFloat(p.s[k]) === b; };
   let st = 0;   // where each section starts in the stat strip (the "Double tap" cue uses it to stay in view)
-  return c.sections.map(sec => { const at = st; st += sec.keys.length * CW + 4; return sec.group === p.group || sec.group === 'all'   // 'all': columns every player fills (Find's ADP)
+  return c.sections.map(sec => { const at = st, sw = secW(sec.keys, sec.group, c.pw); st += sw; return sec.group === p.group || sec.group === 'all'   // 'all': columns every player fills (Find's ADP)
     ? html`<div class="sec" data-g=${sec.group}>${sec.keys.map(k => isV(k) ? vCell(c, p.id, k) : lead(k) ? html`<span class="cv lead" data-k=${k}><em>${p.s[k]}</em></span>` : html`<span class="cv" data-k=${k}>${p.s[k] ?? '–'}</span>`)}</div>`
-    : html`<div class="sec other" style=${`width:${sec.keys.length * CW + 4}px;--st:${at}px;--sw:${sec.keys.length * CW + 4}px`}>
-        <button class=${cx('tapfor', p.group === 'pitchers' && 'fwd')} data-go=${p.group} aria-label=${`Double tap for ${p.group === 'pitchers' ? 'pitcher' : 'hitter'} stats`} onClick=${e => dblJump(e, p.group)}>
+    : html`<div class="sec other" style=${`width:${sw}px;--st:${at}px;--sw:${sw}px`}>
+        <button class=${cx('tapfor', p.group === 'pitchers' && 'fwd')} data-go=${p.group} aria-label=${`Tap for ${p.group === 'pitchers' ? 'pitcher' : 'hitter'} stats`} onClick=${e => dblJump(e, p.group)}>
           ${p.group === 'pitchers'
-            ? html`<span>Double tap</span><${Icon} n="dblr" s=${20} />`
-            : html`<${Icon} n="dbll" s=${20} /><span>Double tap</span>`}</button></div>`; });
+            ? html`<span>Tap</span><${Icon} n="dblr" s=${20} />`
+            : html`<${Icon} n="dbll" s=${20} /><span>Tap</span>`}</button></div>`; });
 }
 
 // Long tables keep every row's box in the page (so heights, scrolling, tier lines and dragging work as before) but only
@@ -355,6 +403,7 @@ export function useRowWindow(ref) {
     st.lo = firstBelow(top) - WIN_PAD; st.hi = firstBelow(end) + WIN_PAD;
     st.rows.forEach(f => f());
   };
+  w.current.sync = sync.current;                         // for changes of height that aren't a scroll (a tier folding)
   useEffect(() => {
     const el = ref.current; if (!el) return;
     // Reads only, never writes a scroll position. Rows left behind are emptied once scrolling rests, not during it.
@@ -409,6 +458,25 @@ function OneStat({ one, onSwipe }) {
     <span class=${cx('onev', ONEDIR > 0 && 'fr', ONEDIR < 0 && 'fl')} key=${one.key}><em>${one.v ?? '–'}</em>${one.k && html`<small>${one.k}</small>`}</span></span>`;
 }
 
+// Kyle (3 columns): a short name that still doesn't fit steps down to 15, then 14px before it is cut with "…" (like long names
+// on the card). The name's ref queues it on every render; names are batched into one frame: read every name first, then write, then read the few that changed (no layout thrash).
+const FITQ = new Set();
+const fitName = n => { if (!n) return; if (!FITQ.size) requestAnimationFrame(runFits); FITQ.add(n); };
+const refitNames = () => document.querySelectorAll('.rtable .prow:not(.photo):not(.pic) .nmt').forEach(fitName);
+addEventListener('resize', refitNames); whenFontRefit = refitNames;
+// Kyle (Dec 26): once stats are scrolled the name column is narrower (LPW, photo tucked), so a name is fitted to that room
+// too while the table is scrolled sideways (refitted when it scrolls back).
+const over = n => { const b = n.parentElement, lp = n.closest('.lp'), t = lp && lp.closest('.rtable');
+  let slack = 0;
+  if (t && t.classList.contains('sx') && !lp.classList.contains('full')) { const th = lp.querySelector(':scope > .thumb'); slack = Math.max(0, lp.clientWidth - LPW - (th ? th.offsetWidth : 0) - 6); }
+  const need = b.scrollWidth - n.clientWidth + n.scrollWidth;
+  return need > b.clientWidth - slack + .5; };
+function runFits() {
+  let todo = [...FITQ].filter(n => n.isConnected); FITQ.clear();
+  todo = todo.filter(n => n.style.fontSize || over(n));
+  todo.forEach(n => { n.style.fontSize = ''; }); todo = todo.filter(over);
+  for (const fs of [15, 14]) { todo.forEach(n => { n.style.fontSize = fs + 'px'; }); todo = todo.filter(over); }
+}
 export function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, dragging, style, rowRef, photo, pic, one, onOne, lazy, win, tag }) {
   const p = BY_ID[id];
   const [off, setOff] = useState(0), [held, setHeld] = useState(false);
@@ -535,8 +603,8 @@ export function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, 
       <div class=${cx('lp', !c && 'full')} onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up}>
         ${full.current && html`${lead}
         <span class="rk">${rank}</span>
-        ${(ROW_PHOTOS || photo || pic) && html`<${Thumb} p=${p} size=${photo ? 64 : pic || 60} />`}
-        <span class="who"><b><span class="nmt"><${MorphName} p=${p} /></span>${!pic && marks()}</b>${pic ? html`<span class="tmline"><${Meta} p=${p} tag=${tag} />${marks()}</span>` : html`<${Meta} p=${p} tag=${tag} />`}</span>
+        ${((ROW_PHOTOS && !rowsFull(s)) || photo || pic) && html`<${Thumb} p=${p} size=${photo ? 64 : pic || 60} />`}
+        <span class="who"><b><span class="nmt" ref=${!photo && !pic ? fitName : null}>${ROW_PHOTOS && !rowsFull(s) && !photo && !pic ? `${p.first[0]}. ${p.last}` : html`<${MorphName} p=${p} />`}</span>${!pic && marks()}</b>${pic ? html`<span class="tmline"><${Meta} p=${p} tag=${tag} />${marks()}</span>` : html`<${Meta} p=${p} tag=${tag} />`}</span>
         ${!c && one && html`<${OneStat} one=${one} onSwipe=${onOne} />`}
         ${!c && trailing}`}
       </div>
@@ -557,8 +625,8 @@ export function sortByPct(ids, keyOf) {
   return ids.map((id, i) => [id, pct[id] ?? 2, i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
 }
 export function sortByStat(ids, { group, key }) {
-  const low = key === 'age' || (SPORTS.baseball.groups[group].lowerBetter || []).includes(key);
-  const val = id => { const p = BY_ID[id]; if (p.group !== group) return null; const v = parseFloat(p.s[key]); return isNaN(v) ? null : v; };
+  const low = key === 'age' || ((SPORTS.baseball.groups[group] || {}).lowerBetter || []).includes(key);
+  const val = id => { const p = BY_ID[id]; if (group !== 'all' && p.group !== group) return null; const v = parseFloat(p.s[key]); return isNaN(v) ? null : v; };
   const has = ids.filter(id => val(id) != null), rest = ids.filter(id => val(id) == null);
   return [...has.map((id, i) => [id, val(id), i]).sort((a, b) => (low ? a[1] - b[1] : b[1] - a[1]) || a[2] - b[2]).map(x => x[0]), ...rest];
 }

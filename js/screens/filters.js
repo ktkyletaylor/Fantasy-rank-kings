@@ -159,10 +159,13 @@ export function FilterSheet({ s, set, ui, onClose, find }) {
       ${find && html`${lineBlock}${rangeRows}<h3 class="fsect">More filters</h3>`}
       ${/* Kyle (Dec 20): the four show/hide switches became four square tiles side by side.
          Kyle (Dec 23): "I miss having a toggle, it's more of a show and hide": each tile shows a small switch, not On/Off. */ ''}
+      ${/* Kyle (Dec 26, "Dig it"): three row views, picked at the top of Filter; replaces the Leaders switch tile. Clear all leaves it.
+         Standard = 2 stats, initial + last name, photo; Stats = 3 stats, full names; Leaders = one stat, big photo. */ ''}
+      ${!find && html`<div class="seg dark frows3">${[['stats', 'Standard'], ['full', 'Stats'], ['photo', 'Leaders']].map(([v, l]) => { const on = (s.rowView === 'full' || s.rowView === 'photo' ? s.rowView : 'stats') === v;
+        return html`<button type="button" class=${cx(on && 'on')} aria-pressed=${on} aria-label=${l + ' view'} onClick=${() => set(S.update(s, x => { x.rowView = v; }))}>${l}</button>`; })}</div>`}
       <div class="ftiles">${[
         ['Keepers', 'lock', !!f.keepers, () => put('keepers', !f.keepers), 'Show keepers'],
-        ['ADP', 'list', !!s.adpCol, () => { set(S.update(s, x => { x.adpCol = !s.adpCol; })); if (!s.adpCol && adpMeta(s.adpSource).sample) ui.toast('ADP column on. Sample numbers for now, not real drafts.'); }, 'Show ADP column'],
-        ['Leaders', 'trophy', !!photoV, () => set(S.update(s, x => { x.rowView = photoV ? 'stats' : 'photo'; })), 'Leader stat view: photo rows with one stat']
+        ['ADP', 'list', !!s.adpCol, () => { set(S.update(s, x => { x.adpCol = !s.adpCol; })); if (!s.adpCol && adpMeta(s.adpSource).sample) ui.toast('ADP column on. Sample numbers for now, not real drafts.'); }, 'Show ADP column']
       ].map(([l, ic, on, fn, al]) => html`<button type="button" role="switch" aria-checked=${on} aria-label=${al} class=${cx('ftile', on && 'on')} onClick=${fn}>
         ${ic === 'star' ? html`<i class="fhl" aria-hidden="true">42</i>` : html`<${Icon} n=${ic} s=${24} />`}<b>${l}</b><span class=${cx('switch', 'ftsw', on && 'on')} aria-hidden="true"><i></i></span></button>`)}</div>
       <${FBlock} open=${open} onTog=${tog} k="age" label="Age" value=${ageVal} isSet=${!!S.ageLabel(f.age)}>
@@ -192,9 +195,9 @@ export function ColsSheet({ s, set, group: g0, rank, onClose }) {
   // tap cycles, so the two always agree. Lists: List / Overall / Position. Rankings: the choices its header has.
   const pros = s.board === 'prospects';
   const rankOpts = rank === 'list' ? [['list', 'List'], ['overall', 'Overall'], ['pos', 'Position']]
-    : rank === 'board' ? (pros ? [['pos', 'Prospect'], ['overall', 'Overall']] : [['overall', 'Overall'], ['pos', 'Position']]) : null;
+    : rank === 'board' ? (pros ? [['pos', 'Prospect'], ['pipe', 'Pipeline'], ['overall', 'Overall']] : [['overall', 'Overall'], ['pos', 'Position']]) : null;
   const rankNow = rank === 'list' ? (['list', 'overall', 'pos'].includes(s.listRankMode) ? s.listRankMode : 'list')
-    : pros ? (s.prospRank === 'overall' ? 'overall' : 'pos') : s.boardRankMode === 'pos' ? 'pos' : 'overall';
+    : pros ? (['overall', 'pipe'].includes(s.prospRank) ? s.prospRank : 'pos') : s.boardRankMode === 'pos' ? 'pos' : 'overall';
   const setRank = v => set(S.update(s, x => { if (rank === 'list') x.listRankMode = v; else if (pros) x.prospRank = v; else x.boardRankMode = v; }));
   const [g, setG] = useState(g0);
   const chosen = s.cols[g];
@@ -215,12 +218,20 @@ export function ColsSheet({ s, set, group: g0, rank, onClose }) {
     <div class="shead"><span></span><b>Categories</b><button class="tbtn" onClick=${close}>Done</button></div>
     ${rankOpts && html`<h3 class="colhd">Rank shown</h3>
     <div class="seg dark colrank">${rankOpts.map(([v, l]) => html`<button class=${cx(rankNow === v && 'on')} aria-pressed=${rankNow === v} onClick=${() => setRank(v)}>${l}</button>`)}</div>`}
+    ${pros && rank === 'board' && html`<h3 class="colhd">Tiers</h3>
+    <div class="seg dark coltiers">${[['mine', 'My tiers'], ['eta', 'ETA']].map(([v, l]) => { const on = (s.prospTiers === 'eta' ? 'eta' : 'mine') === v;
+      return html`<button class=${cx(on && 'on')} aria-pressed=${on} onClick=${() => set(S.update(s, x => { x.prospTiers = v; }))}>${l}</button>`; })}</div>`}
     ${/* Kyle (Dec 24): "if anything it would go here". League format sits with the categories, since both are how the league scores. */ ''}
     ${/* My leagues (Dec 24): how it scores and how it drafts are two settings, saved to the league being viewed. */ ''}
     <h3 class="colhd">Scoring</h3>
     <div class="seg dark colfmt">${S.SCORING.map(([v, l]) => html`<button class=${cx(S.scoringOf(s) === v && 'on')} aria-pressed=${S.scoringOf(s) === v} onClick=${() => set(S.setFormat(s, { scoring: v }))}>${l}</button>`)}</div>
     <h3 class="colhd">Draft</h3>
     <div class="seg dark coldraft">${S.DRAFTS.map(([v, l]) => html`<button class=${cx(S.draftOf(s) === v && 'on')} aria-pressed=${S.draftOf(s) === v} onClick=${() => set(S.setFormat(s, { draft: v }))}>${l}</button>`)}</div>
+    ${/* Kyle (Dec 26, "I would want a toggle for age"): one switch for Age, for hitters and pitchers together. */ ''}
+    <h3 class="colhd">Age</h3>
+    <div class="seg dark colage">${[[true, 'Show'], [false, 'Hide']].map(([v, l]) => { const on = ['hitters', 'pitchers'].some(x => s.cols[x].includes('age')) === v;
+      return html`<button class=${cx(on && 'on')} aria-pressed=${on} onClick=${() => set(S.update(s, x => { ['hitters', 'pitchers'].forEach(gg => {
+        const c = x.cols[gg].filter(k => k !== 'age'); x.cols[gg] = v ? ['age', ...c] : (c.length ? c : x.cols[gg]); }); }))}>${l}</button>`; })}</div>
     <h3 class="colhd">Stat columns</h3>
     <div class="seg dark">${['hitters', 'pitchers'].map(x => html`<button class=${cx(g === x && 'on')} onClick=${() => setG(x)}>${S.boardLabel(x)}</button>`)}</div>
     <div class="card light colsl">${chosen.map((k, i) => html`<div class=${cx('crow', 'on', ro.dragging === i && 'dragging')} key=${g + k} ref=${el => { if (el) ro.refs.current[i] = el; }} style=${ro.styleFor(i)}>

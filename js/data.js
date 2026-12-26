@@ -16,7 +16,7 @@ export const SPORTS = {
           ['AVG', 'avg'], ['OBP', 'obp'], ['SLG', 'slg'], ['OPS', 'ops'], ['wRC+', 'wrc']
         ],
         defaultCols: ['age', 'avg'],
-        compare: ['age', 'r', 'hr', 'rbi', 'sb', 'avg', 'obp', 'slg', 'ops', 'wrc'],
+        compare: ['age', 'r', 'hr', 'rbi', 'sb', 'g', 'ab', 'avg', 'obp', 'slg', 'ops', 'wrc'],
         lowerBetter: ['so']
       },
       pitchers: {
@@ -253,7 +253,7 @@ function normalise(snap) {
       const [age, hand, mlbam] = d, D = '–';
       return isP
         ? { ...base, mlbam, pos: [rankPos], age, bats: '', throws: hand, group: 'pitchers', s: { age, ...Object.fromEntries(['g', 'gs', 'ip', 'w', 'l', 'qs', 'k', 'sv', 'hld', 'svh', 'era', 'whip', 'k9', 'bb9', 'kbb', 'bb', 'hra'].map(k => [k, D])) } }
-        : { ...base, mlbam, pos: [rankPos], age, bats: hand === 'B' ? 'S' : hand, throws: TH[mlbam] || '', group: 'hitters', s: { age, ...Object.fromEntries(['g', 'pa', 'r', 'h', 'hr', 'rbi', 'sb', 'nsb', 'bb', 'so', 'tb', 'xbh', 'b2', 'b3', 'avg', 'obp', 'slg', 'ops', 'wrc'].map(k => [k, D])) } };
+        : { ...base, mlbam, pos: [rankPos], age, bats: hand === 'B' ? 'S' : hand, throws: TH[mlbam] || '', group: 'hitters', s: { age, ...Object.fromEntries(['g', 'pa', 'ab', 'r', 'h', 'hr', 'rbi', 'sb', 'nsb', 'bb', 'so', 'tb', 'xbh', 'b2', 'b3', 'avg', 'obp', 'slg', 'ops', 'wrc'].map(k => [k, D])) } };
     }
     if (isP) {
       const [age, throws, mlbam, g, gs, ip, w, k, bb, sv, era, whip] = d;
@@ -275,9 +275,9 @@ function normalise(snap) {
 
 // Extra counting stats (second FanGraphs pull). A player missing from it shows dashes for these only.
 function batExtra(x, hr, sb) {
-  if (!x) return Object.fromEntries(['pa', 'h', 'nsb', 'bb', 'so', 'tb', 'xbh', 'b2', 'b3'].map(k => [k, '–']));
+  if (!x) return Object.fromEntries(['pa', 'ab', 'h', 'nsb', 'bb', 'so', 'tb', 'xbh', 'b2', 'b3'].map(k => [k, '–']));
   const [pa, ab, h, b2, b3, , bb, so, , cs] = x;
-  return { pa, h, nsb: sb - cs, bb, so, tb: h + b2 + 2 * b3 + 3 * hr, xbh: b2 + b3 + hr, b2, b3 };
+  return { pa, ab, h, nsb: sb - cs, bb, so, tb: h + b2 + 2 * b3 + 3 * hr, xbh: b2 + b3 + hr, b2, b3 };
 }
 function pitExtra(x, gs, sv, bb) {
   if (!x) return { gs, l: '–', qs: '–', hld: '–', svh: '–', bb, hra: '–' };
@@ -292,10 +292,42 @@ async function loadSnapshot() {
 const SNAP = await loadSnapshot();
 export const SOURCES = SNAP.sources;
 // "No. 1 prospect" (in his team, which the row already shows) for list rows, "No. 1 Brewers prospect" (+ Top 100) for the card. null when he has no Pipeline rank.
+// Kyle (Dec 25, "I know they offer up ETA"): MLB Pipeline's ETA year (when the player is expected in the majors), for all of
+// the Top 100, read from mlb.com/milb/prospects/2026/top100 ("Show Full List") on Dec 25, 2026 (raw list:
+// frk-history/top100/eta.txt). Prospects outside the Top 100 have none: leave them out rather than guess. Private use only.
+PIPELINE.eta = {
+  'jesus-made': 2027, 'franklin-arias': 2027, 'leo-de-vries': 2027, 'sebastian-walcott': 2027, 'seth-hernandez': 2028, 'charlie-condon': 2027,
+  'mike-sirota': 2027, 'kade-anderson': 2026, 'josue-de-paula': 2026, 'walker-jenkins': 2026, 'kaelen-culpepper': 2026, 'joshua-baez': 2026,
+  'river-ryan': 2026, 'eli-willits': 2028, 'josuar-gonzalez': 2029, 'rainiel-rodriguez': 2027, 'ryan-sloan': 2027, 'grady-emerson': 2029,
+  'roch-cholowsky': 2027, 'eduardo-quintero': 2028, 'theo-gillen': 2027, 'vahn-lackey': 2028, 'luis-pena': 2028, 'alfredo-duno': 2028,
+  'ethan-salas': 2026, 'emil-morales': 2028, 'ethan-holliday': 2029, 'jojo-parker': 2029, 'luis-hernandez': 2029, 'zyhir-hope': 2027,
+  'caleb-bonemer': 2027, 'jackson-flora': 2028, 'ralphy-velazquez': 2027, 'gage-wood': 2027, 'edward-florentino': 2028, 'christian-zazueta': 2028,
+  'arjun-nimmala': 2028, 'josiah-hartshorn': 2028, 'eric-booth-jr': 2030, 'drew-burress': 2028, 'eric-hartman': 2028, 'cam-caminiti': 2027,
+  'liam-doyle': 2027, 'michael-arroyo': 2026, 'tyler-bremner': 2027, 'jhonny-level': 2028, 'bryce-rainer': 2028, 'anthony-eyanson': 2027,
+  'caden-bodine': 2027, 'thomas-white': 2027, 'travis-sykora': 2028, 'robby-snelling': 2026, 'kendry-chourio': 2029, 'seaver-king': 2027,
+  'roldy-brito': 2028, 'lazaro-montes': 2026, 'marek-houston': 2027, 'jamie-arnold': 2027, 'tate-southisene': 2028, 'aidan-miller': 2027,
+  'felnin-celesten': 2028, 'aiva-arquette': 2028, 'tyler-bell': 2029, 'nathan-flewelling': 2028, 'jacob-lombard': 2030, 'jarlin-susana': 2027,
+  'braylon-doughty': 2028, 'jefferson-rojas': 2027, 'joseph-dzierwa': 2027, 'caden-scarborough': 2028, 'justin-gonzales': 2028, 'kevin-alvarez': 2029,
+  'francisco-renteria': 2030, 'juneiker-caceres': 2029, 'cooper-flemming': 2029, 'angeibel-gomez': 2030, 'cam-cannarella': 2027, 'dax-kilby': 2029,
+  'charles-davalan': 2028, 'leo-bernal': 2026, 'billy-carlson': 2029, 'josh-hammond': 2029, 'jonny-farmelo': 2028, 'demetrio-crisantes': 2027,
+  'josh-adamczewski': 2027, 'josue-briceno': 2027, 'derek-curiel': 2028, 'owen-ayers': 2027, 'murf-gray': 2027, 'nolan-perry': 2027,
+  'gio-rojas': 2029, 'caden-hunter': 2027, 'brady-ebel': 2029, 'ramon-marquez': 2028, 'ike-irish': 2028, 'bryan-rincon': 2028,
+  'taitn-gray': 2029, 'hayden-alvarez': 2029, 'enddy-azocar': 2028, 'xavier-neyens': 2029,
+};
+/** ETA headings for the Prospects board's ETA tiers: one per year, then players with no ETA yet. */
+export const etaGroup = id => { const y = PIPELINE.eta[id]; return y ? `ETA ${y}` : 'No ETA yet'; };
 export const prospectTag = id => { const r = PIPELINE.ranks[id]; return r ? `No. ${r[0]} prospect` : null; };
 export const teamNick = abbr => Object.keys(TEAM_ABBR).find(k => TEAM_ABBR[k] === abbr) || abbr;   // 'BOS' -> 'Red Sox'
 export const PLAYERS = normalise(SNAP);
 export const BY_ID = Object.fromEntries(PLAYERS.map(p => [p.id, p]));
+// Dec 26 (the list said Kade Anderson 21, his card 22): every age comes from the birthday in data/bio.json (the same file and
+// sum the card uses), worked out for today, so rows, the Age filter, 25 and Under and Compare all match the card.
+// A player with no birthday on file keeps the snapshot's age.
+const BIO = await fetch(new URL('../data/bio.json', import.meta.url)).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+export const ageFromBirth = ymd => { const [y, m, d] = ymd.split('-').map(Number), now = new Date();
+  return now.getFullYear() - y - ((now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) ? 1 : 0); };
+PLAYERS.forEach(p => { const b = (p.mlbam && BIO[p.mlbam]) || BIO['@' + p.id]; if (!b || !b[0]) return;
+  const a = ageFromBirth(b[0]); p.age = a; if (p.s) p.s.age = a; });
 // MLB Pipeline's Top 100 order for the prospects in an order (unranked ones after, in their old order), dealt into the
 // prospects' own spots; nobody else moves. Used for the Prospects board's starting order and to undo a Dec 24 swap.
 export const pipelineOrder = order => {

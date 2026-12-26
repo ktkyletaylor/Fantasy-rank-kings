@@ -15,7 +15,11 @@ const day = t => new Date(t).toDateString();
 const pause = n => new Promise(r => setTimeout(r, n));
 
 // Is there anything of the person's own in this state? resetAt: they asked for the starting board themselves.
-const own = s => JSON.stringify([s.order, s.tiers, s.lists, s.keeperTeams || [], s.keeperOf || {}, s.prices || {}, s.leagues || []]);
+// The players the app itself starts Compare with (compare.js startCompare) aren't the person's work: without this, only opening
+// Compare on a page that lost everything would stop their saved board from coming back.
+const lists = s => { const was = Array.isArray(s.compareStart) ? s.compareStart : []; if (!was.length || !Array.isArray(s.lists)) return s.lists;
+  return s.lists.map(l => l && l.id === 'compare' && Array.isArray(l.players) && l.players.length === was.length && l.players.every(id => was.includes(id)) ? { ...l, players: [] } : l); };
+const own = s => JSON.stringify([s.order, s.tiers, lists(s), s.keeperTeams || [], s.keeperOf || {}, s.prices || {}, s.leagues || [], s.statHearts || []]);
 let blank;
 export const hasWork = s => !!s.resetAt || own(s) !== (blank = blank || own(initialState()));
 

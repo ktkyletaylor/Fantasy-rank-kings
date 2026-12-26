@@ -20,6 +20,11 @@ const loadHistory = () => loading || (loading = fetch(new URL('../data/history.j
 let MINORS = null;
 const loadMinors = () => MINORS ? Promise.resolve() : fetch(new URL('../data/minors-2026.json', import.meta.url)).then(r => r.ok ? r.json() : null).then(d => { MINORS = d; }).catch(() => { });
 
+/** Both files, for screens that draw outside the player card (keeper cards). Never rejects. */
+export const loadSeasons = () => Promise.all([DATA ? null : loadHistory(), loadMinors()]);
+/** His 2026 minor league rows as stored in data/minors-2026.json, 'MiLB' = all levels together; null if none. */
+export const minorsOf = p => (MINORS && (p.group === 'pitchers' ? MINORS.pit : MINORS.bat)[p.id]) || null;
+
 const ROWS = {};
 /** A player's MLB seasons, oldest first: [{ y, team, g, ... }]. */
 function seasonsOf(p) {
@@ -118,7 +123,11 @@ export function useSeasonView() {
   return VIEW;
 }
 export const pickYear = y => { VIEW = { kind: 'season', y }; tell(); };
-export const pickKind = kind => { VIEW = kind === 'season' ? START : { kind, y: null }; tell(); return HELP[kind]; };
+export const pickKind = kind => { VIEW = kind === 'season' ? { ...START } : { kind, y: null }; tell(); return HELP[kind]; };   // a picked Season is his choice, not the default
+// Dec 25 (Kyle, on Walcott's card: "When are they gonna get 2026 stats?"): a player with no MLB line opens on his 2026
+// minors line (labelled with the level, e.g. "2026 AA") until a view is picked. No minors line (Sato) keeps the season view.
+export const hasMinors = p => !!(MINORS && (p.group === 'pitchers' ? MINORS.pit : MINORS.bat)[p.id]);
+export const viewFor = (p, view) => view === START && p.prospect && hasMinors(p) ? { kind: 'minors', y: null } : view;
 
 const span = rows => rows.length < 2 ? String(rows[0].y) : `${rows[0].y}–${rows[rows.length - 1].y}`;
 /** What the card shows for a view: vals (key -> text), years (key -> season, Career bests only), label for the season menu, and its seasons. */
@@ -161,7 +170,7 @@ export function seasonTable(p) {
   const rows = seasonsOf(p);
   if (!rows.length) return { state: 'none' };
   return {
-    rows: rows.map(r => ({ y: r.y, team: r.team, vals: { ...lineOf(p, [r]), ...(r.y === NOW ? p.s : {}) } })),   // this season is the app's own line, as on the boards
+    rows: rows.map(r => ({ y: r.y, team: r.team, vals: { ...lineOf(p, [r]), ...(r.y === NOW ? Object.fromEntries(Object.entries(p.s).filter(x => x[1] !== D)) : {}) } })),   // this season is the app's own line, as on the boards
     career: lineOf(p, rows), best: bests(p, rows).years, relief: p.group === 'pitchers' && sum(rows, 'gs') * 2 < sum(rows, 'g')
   };
 }

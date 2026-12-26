@@ -45,3 +45,12 @@
 .abkw{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid var(--line)}
 .abkw b,.card.light .abkw b{border:0;flex:none;align-self:auto;padding:0;display:block}
 .abkw small{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Kyle (Dec 26, "Center rank and adjustment arrow"): the arrow sits right over the number (the rank column's own padding),
+   and number + arrow are centred in the row as a pair: the number moves down (up arrow) or up (down arrow) to make room. */
+.rtable .prow:not(.photo):not(.pic) .lp .rk>.rkarr{left:calc(6px - 2px * var(--tp,0))}
+.rtable .rmain>.lp .rk{transition:padding-top var(--m-fast) var(--e-move),padding-bottom var(--m-fast) var(--e-move)}
+.rtable .rmain>.lp .rk:has(>.rkarr.up){padding-top:12px}
+.rtable .rmain>.lp .rk:has(>.rkarr.dn){padding-bottom:12px}
+.rtable .rmain>.lp .rk:not(:has(.rkp))>.rkarr.up{bottom:calc(50% + 4px)}
+.rtable .rmain>.lp .rk:not(:has(.rkp))>.rkarr.dn{top:calc(50% + 6px)}

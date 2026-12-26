@@ -6,9 +6,9 @@
 import { html, render, Component, useState, useEffect, useLayoutEffect, useRef, useMemo } from './vendor/preact-htm.js';
 import { Icon } from './icons.js';
 import { BY_ID } from './data.js';
-import { Onboarding, Wizard, TIPS, tipSeen, tipDue, markTip, tipsAuto, armTips, applyStart } from './tour.js';
+import { Onboarding, Wizard, TIPS, tipSeen, tipDue, markTip, tipsAuto, armTips, applyStart, noteTipActions } from './tour.js';
 import { AccountFlow } from './account.js';
-import { ms } from './motion.js';
+import { ms, cb, motion } from './motion.js';
 import { PriceSheet } from './auction.js';
 import { glideTop } from './moments.js';
 import { nm, cx, PHOTO_REV, Sheet, Confirm, reduceMotion } from './screens/shared.js';
@@ -20,13 +20,14 @@ import { FilterSheet, ColsSheet } from './screens/filters.js';
 import { AdpSheet, PlayerCard } from './screens/card.js';
 import { Lists, ListDetail, NewListSheet, PickSheet, AddToSheet } from './screens/lists.js';
 import { ShareSheet } from './screens/share.js';
-import { AutoBackups, RestoreSheet, FeedbackSheet, Previews, TeamColors, Profile } from './screens/profile.js';
+import { AutoBackups, RestoreSheet, FeedbackSheet, SettingsPage, TeamColors, Profile } from './screens/profile.js';
 import { FindColsSheet, Find } from './screens/find.js';
 import { MotionLab } from './screens/motionlab.js';
+import { Hearts } from './screens/hearts.js';
 import { KeeperCards, KeeperSheet, KeeperTeams } from './screens/keepers.js';
 import { LeagueSetup, LeagueSheet } from './screens/leagues.js';
-import { CompareHome, Duel } from './screens/compare.js';
-import { edgeBack, morphRef } from './screens/gestures.js';
+import { CompareHome, Duel, startCompare, morphRef } from './screens/compare.js';
+import { edgeBack } from './screens/gestures.js';
 import * as S from './store.js';
 import * as E from './engine.js';
 import * as B from './backup.js';
@@ -44,25 +45,15 @@ function TabIcon({ k, i, n }) {
     if (!el || reduceMotion()) return;
     if (k === 'rankings') { el.classList.remove('grow'); el.getBoundingClientRect(); el.classList.add('grow'); return; }
     if (k !== 'compare' || !n) return;
-    const R = el.querySelectorAll('rect'), D = Math.max(260, ms('base')), hold = 90, T = D * 2 + hold;
-    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-    const put = h => { // h = left top height (15 -> 6); right mirrors it
-      R[0].setAttribute('height', h); R[1].setAttribute('y', 4 + h + 3); R[1].setAttribute('height', 21 - h);
-      const r = 21 - h; R[2].setAttribute('height', r); R[3].setAttribute('y', 4 + r + 3); R[3].setAttribute('height', 21 - r);
-    };
-    let raf, t0 = performance.now();
-    const step = now => {
-      const t = now - t0, q = t < D ? ease(t / D) : t < D + hold ? 1 : t < T ? 1 - ease((t - D - hold) / D) : 0;
-      put(15 - 9 * q);
-      if (t < T) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => { cancelAnimationFrame(raf); put(15); };
+    // Kyle (Dec 26): two rectangles side by side, with "a full swipe" on a tap. The halves swipe opposite ways, like the duel, and
+    // new ones follow them in; halfway through it is the old staggered icon, and it lands as two rectangles again.
+    const A = [...el.querySelectorAll('g')].map((g, j) => g.animate([{ transform: 'translateY(0px)' }, { transform: `translateY(${j ? -27 : 27}px)` }], { duration: Math.max(420, ms('slow')), delay: j * 50, easing: cb(motion().move) }));
+    return () => A.forEach(x => x.cancel());
   }, [n]);
   if (k === 'rankings') return html`<svg ref=${ref} class="ic tbrk" width="30" height="30" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
     <rect x="2" y="4" width="9" height="24" style="--d:2" /><rect x="11" y="12" width="9" height="16" style="--d:1" /><rect x="20" y="20" width="9" height="8" style="--d:0" /></svg>`;
   if (k === 'compare') return html`<svg ref=${ref} class="ic tbcmp" width="30" height="30" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-    <rect x="4" y="4" width="10" height="15" /><rect x="4" y="22" width="10" height="6" /><rect x="18" y="4" width="10" height="6" /><rect x="18" y="13" width="10" height="15" /></svg>`;
+    <svg x="4" y="4" width="24" height="24" viewBox="0 0 24 24"><g><rect y="-27" width="10.5" height="24" /><rect width="10.5" height="24" /></g><g><rect x="13.5" width="10.5" height="24" /><rect x="13.5" y="27" width="10.5" height="24" /></g></svg></svg>`;
   return html`<${Icon} n=${i} s=${30} />`;
 }
 
@@ -135,8 +126,12 @@ function App({ boot }) {
     const ix = k => TABS.findIndex(x => x[0] === k), D = ms('base');
     if (!reduceMotion() && D > 30) { const n = Date.now(); setLeave({ k: old, d: ix(t) > ix(old) ? 1 : -1, n }); setTimeout(() => setLeave(x => x && x.n === n ? null : x), D + 40); }
     else setLeave(null);
+    if (t === 'compare') openCompare();
     setTab(t);
   };
+  // Compare opens with the top six hitters when nobody is in it (startCompare).
+  const openCompare = () => { const n = startCompare(sRef.current); if (n !== sRef.current) set(n); };
+  useLayoutEffect(() => { if (tab === 'compare' && !back) openCompare(); }, []);
   useLayoutEffect(() => {
     const st = stageRef.current; if (!st) return;
     const scr = [...st.querySelectorAll(':scope>.screen')];
@@ -203,6 +198,8 @@ function App({ boot }) {
     }
   };
 
+  // Kyle (Dec 25): a tip is finished once you've done what it teaches (tour.js noteTipActions watches for it).
+  const sWas = useRef(s); useEffect(() => { noteTipActions(sWas.current, s); sWas.current = s; }, [s]);
   // After an onboarding run, each feature's wizard shows the first time its tab opens (Figma 4.0 / 5.0 / 6.0 / 7.0 wizards).
   useEffect(() => {
     if (tour || acct || stack.length || !tipsAuto() || tipSeen(tab) || tab === 'compare' || !TIPS.some(t => t[0] === tab)) return;   // Kyle (Dec 22): Compare teaches inside the first duel (DuelHint) instead
@@ -223,20 +220,21 @@ function App({ boot }) {
   const fullscreen = top && top.type === 'duel';
   const cardup = stack.length > 0 && stack[stack.length - 1].type === 'player';   // Kyle: no tab bar on a player card; the card slides over it
 
-  const inlist = stack.some(x => x.type === 'list');   // Kyle (Dec 20): no tab bar inside a list; it slides away
-  return html`<div class=${cx('app', s.cardStyle === 'white' && 'cardwhite', tour && (!tour.leaving || tour.under) && 'touring', night && 'night', board && 'board', cardup && 'cardup', top && top.type === 'player' && 'cardin', inlist && 'inlist')}>
+  const inlist = stack.some(x => x.type === 'list' || x.type === 'hearts');   // Kyle (Dec 20): no tab bar inside a list; it slides away
+  return html`<div class=${cx('app', (s.cardStyle || 'white') === 'white' && 'cardwhite'   /* Kyle (Dec 25): white cards are the default; Team color stays in Profile */, tour && (!tour.leaving || tour.under) && 'touring', night && 'night', board && 'board', cardup && 'cardup', top && top.type === 'player' && 'cardin', inlist && 'inlist')}>
     <div class="stage" ref=${stageRef}>
       ${TABS.map(([k]) => k === tab ? (board0 || html`<${base} key=${tab} ...${props} />`) : leaving && k === leave.k ? leaving : null)}
-      ${stack.map((v, i) => html`<div class=${cx('pushed', v.type === 'duel' && 'up', v.type === 'player' && 'card', v.from && v.from.hero && 'morph', v.leaving && 'leaving')} key=${v.type + (v.id || v.k || i)} style=${`z-index:${10 + i}`}
+      ${stack.map((v, i) => html`<div class=${cx('pushed', v.type === 'duel' && 'up', v.type === 'player' && 'card', v.from && v.from.hero && 'morph', v.leaving && 'leaving')} key=${v.type + (v.n || v.id || v.k || i)} style=${`z-index:${10 + i}`}
         ref=${v.type === 'duel' ? el => morphRef(el, v) : v.type !== 'player' ? el => edgeBack(el, ui) : null}
         onClick=${v.type === 'player' ? e => { if (e.target === e.currentTarget && !v.leaving) ui.pop(); } : null}>
         ${v.type === 'player' && html`<${PlayerCard} ...${props} id=${v.id} seq=${v.seq} />`}
         ${v.type === 'list' && html`<${ListDetail} ...${props} id=${v.id} />`}
         ${v.type === 'duel' && html`<${Duel} ...${props} group=${v.group} ids=${v.ids} from=${v.from} kept=${v.kept} />`}
+        ${v.type === 'hearts' && html`<${Hearts} ...${props} />`}
         ${v.type === 'motion' && html`<${MotionLab} ...${props} />`}
-        ${v.type === 'keepteams' && html`<${KeeperTeams} ...${props} />`}
+        ${v.type === 'keepteams' && html`<${KeeperTeams} ...${props} lid=${v.lid} />`}
         ${v.type === 'teamcolors' && html`<${TeamColors} ...${props} />`}
-        ${v.type === 'previews' && html`<${Previews} ...${props} />`}
+        ${v.type === 'settings' && html`<${SettingsPage} ...${props} page=${v.page} />`}
       </div>`)}
     </div>
     ${!fullscreen && html`<nav class="tabbar" aria-label="Main">${TABS.map(([k, l, i]) => html`
@@ -314,7 +312,7 @@ class Guard extends Component {
     const say = t => this.setState({ note: t });
     const fresh = () => {   // rankings, tiers, lists and keepers stay; view settings and a Compare set in progress go
       const s = S.load({ saved: true }), b = S.initialState();
-      for (const k of ['name', 'order', 'tiers', 'tierSys', 'lists', 'keeperTeams', 'keeperOf', 'prices', 'teamColors', 'rankedCount', 'crowned', 'settled', 'newsLinks', 'format', 'scoring', 'leagues', 'activeLeague']) if (s[k] !== undefined) b[k] = s[k];
+      for (const k of ['name', 'order', 'tiers', 'tierSys', 'lists', 'statHearts', 'keeperTeams', 'keeperOf', 'prices', 'teamColors', 'rankedCount', 'crowned', 'settled', 'newsLinks', 'format', 'scoring', 'leagues', 'activeLeague']) if (s[k] !== undefined) b[k] = s[k];
       B.autoBackup('reset'); E.dropAllSets(); S.save(b); location.reload();
     };
     return html`<div class="app"><div class="screen"><div class="scroll body" role="alert" style="padding:calc(var(--sat, 0px) + 72px) 24px 24px">

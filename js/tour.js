@@ -29,13 +29,33 @@ export const TIPS = [
   ['compare', 'Compare', 'Swipe to rank', 'compare'],
   ['find', 'Find', 'Search and select players', 'find'],
 ];
-export const tipSeen = id => !!T.seen[id];
-// Kyle (Dec 22): a tip tied to an action (not a tab) shows once, the first time, while tips are on: e.g. the tier tip on the first + Add tier.
-export const tipDue = id => T.auto && !T.seen[id];
-export const markTip = id => { T.seen[id] = 1; saveT(); };
+// Kyle (Dec 25): "The guides, wizards, and nudges should only be the first one you see them, assuming you were able to
+// execute on that action." A tip is finished for good (T.done) once its action is done, before or after it showed. Seen
+// but not done: it rests for the rest of this visit (SHOWN) and comes back the next time the app opens.
+// Tips seen before this rule are counted as done, so nobody gets them all again.
+if (!T.done) { T.done = { ...T.seen }; saveT(); }
+const SHOWN = new Set();
+export const tipSeen = id => !!T.done[id] || SHOWN.has(id);
+// Kyle (Dec 22): a tip tied to an action (not a tab) shows the first time, while tips are on: e.g. the tier tip on the first + Add tier.
+export const tipDue = id => T.auto && !tipSeen(id);
+export const markTip = id => { SHOWN.add(id); T.seen[id] = 1; saveT(); };
+export const doneTip = id => { if (!T.done[id]) { T.done[id] = 1; saveT(); } };
+// Watches the saved state for each tip's action. Called by the App on every change.
+const cnt = (s, id) => (s.lists || []).find(l => l.id === id)?.players?.length || 0;
+const own = s => (s.lists || []).filter(l => !l.system && l.id !== 'compare').length;
+const tierKey = s => JSON.stringify(s.tiers || {});
+export function noteTipActions(a, b) {
+  if (!a || !b || a === b) return;
+  if (cnt(b, 'target') > cnt(a, 'target')) doneTip('rankings');                     // Target a Player
+  if (own(b) > own(a)) doneTip('lists');                                             // Create Custom Lists
+  if ((b.filters?.ranges || []).length > (a.filters?.ranges || []).length) doneTip('find');   // Find Players: a stat line
+  if ((b.rankedCount || 0) > (a.rankedCount || 0)) { doneTip('duel2'); doneTip('compare'); }  // the first Compare call
+  // the tier tip shows right after the first + Add tier, so only a tier change after seeing it counts
+  if (T.seen.tier && tierKey(b) !== tierKey(a)) doneTip('tier');
+}
 // Tips pop up on a tab's first visit only after an onboarding run (the "new user" experience).
 export const tipsAuto = () => T.auto;
-export const armTips = () => { T = { seen: {}, auto: true }; saveT(); try { localStorage.removeItem('frk:cardhint:v1'); } catch (e) { } };   // the player card swipe hint comes back too
+export const armTips = () => { T = { seen: {}, done: {}, auto: true }; SHOWN.clear(); saveT(); try { localStorage.removeItem('frk:cardhint:v1'); } catch (e) { } };   // the player card swipe hint comes back too
 export const setTipsAuto = on => { T.auto = on; saveT(); };
 
 // ---------------------------------------------------------------- sideways pager (swipe or tap a dot)
@@ -146,7 +166,7 @@ const SLIDES = [
   ['Compare Players', 'Who would you rather have? Swipe to rank head to head, or poll your friends.', 'duel'],
   ['Whose rankings do you align with most?', 'Pick where you start. You can move anyone from there.', 'align'],
 ];
-const WELCOME_LAST = ['Whose rankings do you align with most?', 'You’re one of the first to try it. Your rankings save on this phone. Tell us what you think in Profile › Send feedback.'];
+const WELCOME_LAST = ['Whose rankings do you align with most?', 'You’re one of the first to try it. Your rankings save on this phone. Tell us what you think in Profile › Help.'];
 // Kyle (Dec 22): the last step really picks. Rank Kings is the real list; Yahoo, ESPN and the writer are made-up
 // SAMPLE orders ("fake it for now"), marked Sample so nobody takes them for the real ones. Picking one starts the app on
 // it, but never over rankings someone has already changed (a replay from Profile keeps their work).
@@ -250,7 +270,7 @@ export function Onboarding({ s, leaving, onDone, welcome }) {
       if (z && zl && !t) { const L = l.offsetWidth * 3.4, hx = o.offsetWidth / 2 + L * (59.6757 / 159 - .5), hy = o.offsetHeight / 2 + L * (33.5743 / 159 - .5), mr = L * 6.09 / 159 - .4;
         Object.assign(zl.style, { width: L + 'px', height: L + 'px', left: o.offsetWidth / 2 - L / 2 + 'px', top: o.offsetHeight / 2 - L / 2 + 'px' });
         z.style.webkitMaskImage = z.style.maskImage = `radial-gradient(circle at ${hx}px ${hy}px, #0000 ${mr}px, #000 ${mr + .6}px)`; }
-      if (!t) t = setTimeout(() => ms('base') > 1 ? run() : setSp(false), (welcome ? 0 : ms('slow')) + 2300); };
+      if (!t) t = setTimeout(() => ms('base') > 1 ? run() : setSp(false), (welcome ? 0 : ms('slow')) + 3600); };   // Kyle (Dec 26): "make the splash hit a little longer" (was 2300)
     fit(); const ro = new ResizeObserver(fit); ro.observe(o); return () => { gone = true; ro.disconnect(); clearTimeout(t); cancelAnimationFrame(raf); }; }, []);
   useEffect(() => { const el = stage.current; if (!el) return;
     const fit = () => { const cs = getComputedStyle(el); setPw(Math.round(el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))); };

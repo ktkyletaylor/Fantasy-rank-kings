@@ -4,7 +4,7 @@ import { Icon } from '../icons.js';
 import { TEAM_NAME, SPORTS, BY_ID, LEAGUE } from '../data.js';
 import { PREDICT_SEASON } from '../sharecard.js';
 import { IMG, nm, posLabel, cx, PHOTOS, silOf, Sheet } from './shared.js';
-import { CARD_STAT_ORDER } from './card.js';
+import { CARD_STAT_ORDER, bioOf } from './card.js';
 import { ms } from '../motion.js';
 import { Logo } from './leagues.js';
 import * as S from '../store.js';
@@ -24,7 +24,7 @@ export function KeeperCards({ s, ui, team, ids, onClose }) {
     let stop = null, gone = false; const back = document.activeElement;
     const card = id => { const p = BY_ID[id], g = SPORTS.baseball.groups[p.group], ord = CARD_STAT_ORDER[p.group] || [];
       const keys = [...ord.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !ord.includes(x[1]) && x[1] !== 'age')];
-      return { first: p.first, last: p.last, team: p.team, club: TEAM_NAME[p.team] || p.team, color: S.teamColor(p.team), pos: p.pos, age: p.age, rank: S.overallRank(s, id), na: !!s.keeperOf?.[id]?.na,
+      return { id, bio: bioOf(p), first: p.first, last: p.last, team: p.team, club: TEAM_NAME[p.team] || p.team, color: S.teamColor(p.team), pos: p.pos, age: p.age, rank: S.overallRank(s, id), na: !!s.keeperOf?.[id]?.na,
         src: PHOTOS[id] || (p.img ? IMG(id) : silOf(p)), stats: parseFloat(p.s.g) >= 0 ? keys.map(([l, k]) => [l, p.s[k] ?? '–']) : null }; };
     const cards = ids.map(card), svg = [...ics.current.children].map(x => x.outerHTML);
     import('../keepercards.js').then(m => m.mountKeeperCards(ref.current, {
@@ -69,7 +69,11 @@ export function KeeperSheet({ s: s0, set: set0, ui, ids, lid, onClose }) {
   </${Sheet}>`;
 }
 
-export function KeeperTeams({ s, set, ui }) {
+// lid: the league to show (Kyle, Dec 25: keeper teams live inside each league). One that isn't being viewed is changed in place:
+// it is switched to only for the change, and the league being viewed comes straight back.
+export function KeeperTeams({ s: s0, set: set0, ui, lid }) {
+  const away = lid && s0.activeLeague && lid !== s0.activeLeague && (s0.leagues || []).some(l => l.id === lid);
+  const s = away ? S.switchLeague(s0, lid) : s0, set = away ? ns => set0(S.switchLeague(ns, s0.activeLeague)) : set0;
   const [name, setName] = useState('');
   const teams = s.keeperTeams || [];
   const add = () => { const n = name.trim(); if (!n) return; set(S.addKeeperTeam(s, n)[0]); setName(''); };

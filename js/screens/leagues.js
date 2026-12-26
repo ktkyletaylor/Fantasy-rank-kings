@@ -77,6 +77,9 @@ export function LeagueSetup({ s, set, ui, job, onClose, onDone }) {
   const save = () => leave(() => { KEPT = null; const [ns, id] = S.saveLeague(s, draft); set(ns); onDone(id, ns.leagues.find(l => l.id === id)); });
   const remove = () => leave(() => { B.autoBackup('rmleague'); set(S.removeLeague(s, job.edit)); ui.toast(`${draft.name} removed`, '', { label: 'Undo', run: () => set(s) }); });
 
+  // Keeper teams (Kyle, Dec 25: inside each league) opens over Profile; anything changed here first is saved on the way.
+  const kept = Object.keys(draft.keeperOf).length;
+  const keepTeams = () => leave(() => { set(S.saveLeague(s, draft)[0]); ui.push({ type: 'keepteams', k: 'keepteams', lid: job.edit }); });
   const views = S.leagueViews(s), other = !editing && views.length ? S.leagueView(s, S.activeLeague(s) || s.leagues[0]) : null;
   const toggleCat = (side, c) => { const has = draft[side].includes(c); if (has && draft[side].length === 1) return ui.toast('A league needs at least one category here'); put(d => { d[side] = has ? d[side].filter(x => x !== c) : [...d[side], c]; }); };
   const lastKept = draft.teams.reduce((m, t, i) => Object.values(draft.keeperOf).some(k => k.team === t.id) ? i + 1 : m, 0);
@@ -129,7 +132,8 @@ export function LeagueSetup({ s, set, ui, job, onClose, onDone }) {
       <div class="lg-panel">${draft.teams.map((t, i) => (i || !mineKnown) && html`<label class="lg-f slim" key=${t.id}><i>${i + 1}</i><input id=${'tm' + i} aria-label=${`Team ${i + 1} name`} value=${t.name} placeholder=${`Team ${i + 1}`} autocomplete="off" maxlength="40" onInput=${e => put(d => { d.teams[i].name = e.target.value; })} /></label>`)}</div>`,
     review: () => html`<div class="lg-panel lg-check"><${LogoPicker} l=${draft} put=${put} toast=${ui.toast} />
         ${row('Name', draft.name.trim() || 'Not named', 'basics')}${row('Site', S.hostName(draft.host) || 'Not set', 'basics')}${row('Teams', draft.teams.length, 'basics')}${row('Your team', mineKnown ? S.teamLabel(draft.teams[0], 0) : 'Not picked', 'teams')}
-        ${row('Scoring', S.catsText(draft), 'scoring')}${row('Draft', draft.draft, 'scoring')}${row('League type', S.keepText(draft), 'basics')}</div>
+        ${row('Scoring', S.catsText(draft), 'scoring')}${row('Draft', draft.draft, 'scoring')}${row('League type', S.keepText(draft), 'basics')}
+        ${draft.keep.on && html`<button id="lgKeepTeams" class="lg-row" onClick=${keepTeams}><b>Keeper teams</b><span>${kept} ${kept === 1 ? 'keeper' : 'keepers'}</span><${Icon} n="chevr" s=${24} cls="mute" /></button>`}</div>
       <button class="lg-text" onClick=${() => sure ? remove() : setSure(true)}>${sure ? 'Tap again to remove it and its keepers' : 'Remove this league'}</button>`
   };
   return html`<div class=${cx('lgset', shown && !leaving && 'in')} ref=${box} role="dialog" aria-label=${editing ? 'Edit league' : 'League setup'}>
@@ -152,7 +156,7 @@ export function MyLeagues({ s, ui }) {
   return html`<h3 class="sect">My leagues</h3>
     <div class="card flush" id="myLeagues">${ls.map(l => html`<button class="lrow lg-l" key=${l.id} onClick=${() => ui.league({ edit: l.id })}><${Logo} l=${l} s=${40} /><${Two} l=${l} />${many && l.id === s.activeLeague && html`<span class="cnt">Showing</span>`}<${Icon} n="chevr" s=${24} cls="mute" /></button>`)}
       <button class="lrow addlist lg-l" onClick=${() => ui.league({})}><span class="lg-plus"><${Icon} n="plusc" s=${28} /></span><b>${ls.length ? 'Add a league' : 'Set up a league'}</b></button></div>
-    <p class="hint left lg-note">${ls.length ? 'Each league has its own teams, keepers, scoring, draft and prices. Your rankings, targets, avoids and lists are shared.' : 'You don’t need a league to rank players. Set one up when you want keepers and your own scoring.'}</p>`;
+    <p class="hint left lg-note">${ls.length ? 'Tap a league for its teams, keepers and scoring.' : 'You don’t need a league to rank players. Set one up when you want keepers and your own scoring.'}</p>`;
 }
 // Kyle: which league is showing, and the way to change it, is its logo among the header icons, so it takes no extra row.
 export const LeagueBtn = ({ s, ui }) => { const l = S.activeLeague(s);

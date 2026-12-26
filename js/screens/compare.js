@@ -145,6 +145,18 @@ function TrashCircle({ trash }) {
 }
 const PIC = 42;                                           // photo width in the Compare list: the most that still leaves room for the longest name in full
 
+// Kyle (Dec 24): "Let's start the compare with the first 6 hitters." "By default." Opening Compare with nobody in it starts it
+// with the top of your own hitters board. compareStart = the players the app put there; until you change them they follow your
+// rankings, and claudecopy.js doesn't count them as your own work. Anyone you added yourself is never touched.
+export function startCompare(s) {
+  const has = S.listById(s, 'compare').players, was = Array.isArray(s.compareStart) ? s.compareStart : [];
+  const ours = has.length === was.length && has.every(id => was.includes(id));
+  if (has.length && (!ours || E.keptSet('hitters', has, id => !!BY_ID[id]))) return s;
+  const top = S.boardIds(s, 'hitters').slice(0, SET_SIZE);
+  if (top.length < 2 || (has.length === top.length && top.every(id => has.includes(id)))) return s;
+  return S.update(s, x => { S.listById(x, 'compare').players = top.slice(); x.compareStart = top; x.suggested = { ...x.suggested, hitters: top }; if (!has.length) x.compareGroup = 'hitters'; });
+}
+
 export function CompareHome({ s, set, ui }) {
   const g = s.compareGroup;
   const [edit, setEdit] = useState(false);
@@ -166,7 +178,11 @@ export function CompareHome({ s, set, ui }) {
   // Kyle (Dec 19): a strong pull down on Compare starts ranking (same resistance and tick as the boards' pull).
   const tblRef = useRef(null), idsRef = useRef(ids); idsRef.current = ids;
   // Kyle (744272a3): the duel grows out of the hero, so the first two players carry straight into it.
-  const heroFrom = () => { const h = scr.current && scr.current.querySelector('.chero'); return h ? { hero: true } : undefined; };
+  const heroFrom = () => { const h = scr.current && scr.current.querySelector('.chero'); if (!h) return undefined;
+    // The tab bar is taken off the page the moment the duel opens, so a copy of it is kept to slide away (openDuel).
+    const nav = document.querySelector('nav.tabbar'), tabs = nav && document.createElement('div');
+    if (tabs) { tabs.className = 'tabbar'; tabs.setAttribute('aria-hidden', 'true'); tabs.inert = true; tabs.append(...nav.cloneNode(true).childNodes); }
+    return { hero: true, tabs }; };
   // Kyle (Dec 21): swipe the hero sideways to change group (hitters, pitchers, more later). The pair follows the finger,
   // slides out, and the other group's pair slides in from the far side. The tabs above do the same slide.
   const GROUPS = ['hitters', 'pitchers'];
@@ -316,17 +332,17 @@ function DSpots({ sess, onOpen, full }) {   // Kyle (Dec 23): tap the row for Co
 const DUELTIP = 'duel2';
 const DUEL_LINES = [['Swipe up the one you’d rather have', 'Swipe down to drop a player'],
   ['Drag the middle bar for more stats', 'Both players’ stats move with it'], ['Spots fill as ranks lock in', 'Tap them to see the details']];
-function DuelHint({ arena, pill, setDrag, onDone, calls }) {
+function DuelHint({ arena, pill, setDrag, onDone, calls, wait }) {
   const [step, setStep] = useState(0), [on, setOn] = useState(false), [box, setBox] = useState(null);
   const fRef = useRef(null), c0 = useRef(calls), stepRef = useRef(0);
   const done = () => { setOn(false); setTimeout(onDone, ms('base') + 60); };
   const next = () => { if (stepRef.current >= DUEL_LINES.length - 1) return done(); stepRef.current += 1; setStep(stepRef.current); };
-  useEffect(() => { markTip(DUELTIP); const t = setTimeout(() => setOn(true), 450); return () => clearTimeout(t); }, []);
+  useEffect(() => { markTip(DUELTIP); const t = setTimeout(() => setOn(true), wait); return () => clearTimeout(t); }, []);
   useEffect(() => { if (calls > c0.current) { c0.current = calls; next(); } }, [calls]);   // a call (pick, Skip or Toss-up) finishes the current tip
   useEffect(() => {   // the line sits exactly over the spots row
     const ar = arena.current, root = ar && ar.parentElement, sp = root && root.querySelector('.dspots'); if (!sp) return;
     const fit = () => { const a = root.getBoundingClientRect(), b = sp.getBoundingClientRect(); setBox({ top: b.top - a.top, h: b.height }); };
-    fit(); const t = setTimeout(fit, ms('slow') + 100); addEventListener('resize', fit); return () => { clearTimeout(t); removeEventListener('resize', fit); };
+    fit(); const t = setTimeout(fit, Math.max(ms('slow') + 100, wait - 60)); addEventListener('resize', fit); return () => { clearTimeout(t); removeEventListener('resize', fit); };
   }, []);
   useEffect(() => {
     if (step !== 1 || !pill.current) return; const el = pill.current;
@@ -353,7 +369,7 @@ function DuelHint({ arena, pill, setDrag, onDone, calls }) {
         el.scrollTop = y;
         finger(r.left + r.width / 2, r.top + r.height / 2 + 50 - y * .6, p < .06 || (p > .46 && p < .56) || p > .94 ? 0 : 1);
       } else if (live && step === 0) {
-        const r = ar.getBoundingClientRect(), dy = Math.round(-Math.min(130, r.height * .18) * (ramp(p, .12, .45) - ramp(p, .58, .88)));
+        const r = ar.getBoundingClientRect(), dy = Math.round(-124 * (ramp(p, .12, .45) - ramp(p, .58, .88)));
         if (dy !== lastDy) { lastDy = dy; setDrag({ side: dy ? 'left' : null, dy }); }
         finger(r.left + r.width / 4, r.bottom - r.height * .16 + dy, p < .06 || p > .92 ? 0 : 1);
       } else { finger(rr.left + rr.width / 2, rr.bottom, 0); if (!live && step === 2) { done(); return; } }
@@ -421,7 +437,6 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
       const rows = Math.max(3, Math.min(g.compare.length, Math.floor((a.clientHeight - top - portrait) / RH)));
       a.style.setProperty('--rows', rows);
       a.style.setProperty('--ptop', top + 'px');
-      if (pwRef.current && pwRef.current.offsetHeight) setPwH(pwRef.current.offsetHeight);   // the green line around the bar follows its new height
     };
     fit();
     const ro2 = new ResizeObserver(fit); ro2.observe(a);
@@ -444,7 +459,12 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
   // Each half is a lane: one strip holding the player on screen and, exactly one screen above, the player who comes next if
   // this one loses. The finger moves the strip itself (no redraw while dragging), so the next player is always attached
   // behind the one leaving. Letting go carries on from the finger's own speed, and only once the strip has landed is the call made.
-  const OTHER = { left: 'right', right: 'left' }, COMMIT = 80;   // px: past this, letting go makes the call (the label is full size there)
+  const OTHER = { left: 'right', right: 'left' }, COMMIT = 120, WEIGHT = .7;
+  // Kyle (Dec 26): "I want it to feel like you are dragging the player up or down and past a certain threshold to then whip in the
+  // next option", then "Make drag longer and have to wait til I let go." COMMIT = finger px (120 is his number). Past
+  // it there is a buzz; letting go makes the call, dragging back first takes it back. WEIGHT = how much of the finger's travel a player follows.
+  // "The guy not getting pulled should stay put. Until he full swipe and commit": while dragging only the pulled side moves.
+  const pull = d => WEIGHT * (d <= COMMIT ? d : COMMIT + (d - COMMIT) * .35);
   const lanes = useRef({}), off = useRef({ left: 0, right: 0 }), anims = useRef([]), armed = useRef(false), finish = useRef(null);
   const [go, setGo] = useState(null);                    // a call being played: { next, ns, hist, dir, mode, up, down, v }
   // w won, so the other side sinks and always gets someone new. The winner stays if the next question still has them;
@@ -464,50 +484,85 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
     return { left: o('left'), right: o('right') };
   }, [sess, cur, lock]);
 
-  const cues = sd => { const el = lanes.current[sd]; return el ? { up: el.querySelector('.panel.cur>.cue') } : {}; };
-  const setCue = (el, p, dur = 0) => { if (!el) return; el.style.transition = dur ? `transform ${dur}ms var(--e-move)` : 'none'; el.style.transform = `scale(${p})`; };
-  const setOff = (sd, y) => { off.current[sd] = y; const el = lanes.current[sd]; if (el) el.style.transform = y ? `translate3d(0,${y}px,0)` : ''; };
-  const halt = () => { anims.current.forEach(a => a.cancel()); anims.current = []; };
+  // The words and arrow (Kyle: "a simple fade in of the text"; the arrow by the name moved here) fade in over the second half of the pull, solid at the mark.
+  const words = sd => { const el = lanes.current[sd]; return el ? [el.querySelector('.panel.cur>.mvup'), el.querySelector('.dcurt>.mvdn')] : []; };
+  const show = (sd, up, down) => words(sd).forEach((w, i) => { if (w) w.style.opacity = (i ? down : up) || ''; });
+  const fadeOut = (sd, D) => words(sd).forEach(w => { const o = w && +getComputedStyle(w).opacity; if (o) keepAnim(sd, w.animate([{ opacity: o }, { opacity: 0 }], { duration: Math.max(1, D), easing: 'linear', fill: 'forwards' })); });
+  const keepAnim = (sd, a) => { a.side = sd; anims.current.push(a); };   // each side can be caught on its own while the other finishes
+  // Kyle (Dec 26, on "Move down"): "Don't love how it animated in. And you barely see it." So it works like "Move up": it stands
+  // still at the top of his side while he slides off it. .dcurt is his own colour above his name; its lower edge moves with him and
+  // uncovers the words. The next player waits out of sight (held back by as much as the lane has moved) and whips in on release.
+  const kids = sd => { const el = lanes.current[sd]; return el ? [el.querySelector(':scope>.panel.next'), el.querySelector('.dcurt>.mvdn')] : []; };
+  const setOff = (sd, y) => { off.current[sd] = y; const el = lanes.current[sd]; if (!el) return; el.style.transform = y ? `translate3d(0,${y}px,0)` : ''; kids(sd).forEach(k => { if (k) k.style.translate = y > 0 ? `0 ${-y}px` : ''; }); };
+  // Kyle (Dec 26): "As I pull a player up should I be pulling his image up, but the drawer stays pinned down and as he slides
+  // up. It reveals a move up. To make it feel like you are flicking him up." Only his photo follows the finger; the panel stays, and "Move up" is what he was standing in front of.
+  const pic = useRef({ left: 0, right: 0 });             // how far each photo is pulled up, px
+  // Later that day: "Make it feel heavier. Not go up so much. Come back down hard. Like you drop it from 56-64 pixels." So he
+  // lags the finger, is 62px up at the mark and never gets past 64, and letting go is a fall, not an ease.
+  const LIFT = 62, lift = d => Math.min(64, d * LIFT / COMMIT);
+  const picEl = sd => { const p = lanes.current[sd] && lanes.current[sd].querySelector('.panel.cur'); return p && p.querySelector('.cutout'); };
+  const setPic = (sd, y) => {
+    const im = picEl(sd); pic.current[sd] = y; if (im) im.style.translate = y ? `0 ${-y}px` : '';
+  };
+  // Let go: he falls back over the words, speeding up all the way, and lands with a thud (a small squash, one low bounce, a
+  // buzz). up = the call is made: a quick flick that let go low is carried up to the full height first, so every call lands hard.
+  const thud = useRef(0);
+  const dropPic = (sd, up) => {
+    const y = pic.current[sd], im = picEl(sd); if (!im || !y) return;
+    const top = up ? Math.max(y, 60) : y, k = Math.min(1, ms('slow') / 545), a = top > y + 1 ? 90 * k : 0, b = 175 * k * Math.sqrt(top / 60), c = 130 * k * Math.sqrt(top / 60), all = a + b + c, fall = 'cubic-bezier(.5,0,.95,.55)';
+    const at = (px, sq, ms, easing) => ({ translate: `0 ${-px}px`, scale: `1 ${sq}`, offset: Math.min(1, ms / all), easing });
+    fadeOut(sd, a + b);   // gone by the time he is back in front of it
+    im.style.transformOrigin = '50% 100%';
+    keepAnim(sd, im.animate([at(y, 1, 0, 'cubic-bezier(.2,.7,.4,1)'), ...(a ? [at(top, 1, a, fall)] : []), at(0, 1 - .05 * top / 60, a + b, 'cubic-bezier(.1,.6,.5,1)'), at(4 * top / 60, 1, a + b + c * .45, 'cubic-bezier(.5,0,.9,.5)'), at(0, 1, all, 'linear')].map((f, i) => i || a ? f : { ...f, easing: fall }), { duration: all, fill: 'forwards' }));
+    clearTimeout(thud.current); if (k > .1 && top > 20) thud.current = setTimeout(() => haptic(up ? 22 : 12), a + b);
+  };
+  const halt = sd => { const mine = a => !sd || !a.side || a.side === sd; anims.current.filter(mine).forEach(a => a.cancel()); anims.current = anims.current.filter(a => !mine(a)); };
   const applyDrag = (side, dy) => {
-    const l = dy < 0 ? OTHER[side] : side, d = side ? Math.abs(dy) : 0;
-    for (const sd of ['left', 'right']) {
-      const down = d > 0 && sd === l, c = cues(sd), p = sstep((d - 10) / (COMMIT - 10));
-      if (off.current[sd] !== (down ? d : 0)) setOff(sd, down ? d : 0);
-      setCue(c.up, d > 0 && !down ? p : 0);
+    const d = side ? Math.abs(dy) : 0, seen = sstep((d / COMMIT - .5) * 2);
+    for (const sd of side ? [side] : ['left', 'right']) {   // the other side stays put
+      const o = dy > 0 && side ? pull(d) : 0, y = dy < 0 && side ? lift(d) : 0;
+      if (off.current[sd] !== o) setOff(sd, o);
+      if (y || pic.current[sd]) setPic(sd, y);
+      show(sd, dy < 0 ? seen : 0, dy > 0 ? seen : 0);
     }
     if (d >= COMMIT !== armed.current) { armed.current = d >= COMMIT; if (gs.current.on) haptic(armed.current ? 12 : 6); }
   };
-  const demoDrag = x => { if (!busy.current && !gs.current.side) applyDrag(x.side, x.dy); };   // the first-time tip shows the same move
+  const demo = useRef(null);
+  const demoDrag = x => { if (!busy.current && !gs.current.side) { demo.current = x.side; applyDrag(x.side, x.dy); } };   // the first-time tip shows the same move
   // Slide a lane from where it is. v = the finger's speed (px/ms): the curve starts at that speed and eases to a stop.
-  const slide = (sd, to, D, v = 0) => {
+  const slide = (sd, to, D, v = 0, whip = false) => {
     const el = lanes.current[sd], from = off.current[sd]; if (!el || from === to) return;
     const k = Math.max(0, Math.min(2.6, v * D / Math.max(1, Math.abs(to - from))));
-    anims.current.push(el.animate([{ transform: `translate3d(0,${from}px,0)` }, { transform: `translate3d(0,${to}px,0)` }], { duration: D, easing: cb([.32, +(.32 * k).toFixed(3), .36, 1]), fill: 'forwards' }));
+    keepAnim(sd, el.animate([{ transform: `translate3d(0,${from}px,0)` }, { transform: `translate3d(0,${to}px,0)` }], { duration: D, easing: cb(whip ? [.18, .72, .2, 1] : [.32, +(.32 * k).toFixed(3), .36, 1]), fill: 'forwards' }));
+    // Eased back: the words and the one waiting keep still on screen. Sent away: the one waiting catches up and lands with the lane.
+    const ease = to ? cb([.2, .8, .3, 1]) : cb([.32, +(.32 * k).toFixed(3), .36, 1]);
+    if (from > 0) kids(sd).forEach((n, i) => { if (n && !(to && i)) keepAnim(sd, n.animate([{ translate: `0 ${-from}px` }, { translate: '0 0px' }], { duration: to ? D * .5 : D, easing: ease, fill: 'forwards' })); });
   };
-  const settle = () => {                                 // let go early: everything eases back
+  const settle = sd => {                                 // let go early: he eases back
     const D = ms('base'); armed.current = false;
-    for (const sd of ['left', 'right']) { slide(sd, 0, D); const c = cues(sd); setCue(c.up, 0, D * .7); }
+    if (off.current[sd]) fadeOut(sd, D * .6); slide(sd, 0, D); dropPic(sd);
   };
-  // Catch a lane that is still easing back: carry on from exactly where it is.
-  const grab = () => {
-    for (const sd of ['left', 'right']) { const el = lanes.current[sd]; if (!el) continue; const y = anims.current.length ? new DOMMatrix(getComputedStyle(el).transform).m42 : off.current[sd]; off.current[sd] = y; }
-    halt(); for (const sd of ['left', 'right']) setOff(sd, off.current[sd]);
+  // Catch a side that is still easing back: carry on from exactly where it is. side = only that one; the other finishes by itself.
+  const grab = side => {
+    const at = (side ? [side] : ['left', 'right']).filter(sd => lanes.current[sd]).map(sd => {
+      const im = picEl(sd), busyNow = anims.current.some(a => a.side === sd);
+      return { sd, y: busyNow ? new DOMMatrix(getComputedStyle(lanes.current[sd]).transform).m42 : off.current[sd],
+        up: im && pic.current[sd] && busyNow ? Math.max(0, -parseFloat(getComputedStyle(im).translate.split(' ')[1]) || 0) : pic.current[sd],
+        seen: words(sd).map(w => w ? +getComputedStyle(w).opacity : 0) }; });
+    clearTimeout(thud.current); halt(side); for (const { sd, y, up, seen } of at) { setOff(sd, y); setPic(sd, up); show(sd, ...seen); }
   };
   // A touch during the finish hurries it along, so it never holds up a fast swiper.
   const hurry = () => { const f = finish.current; if (!f) return; if (f.skip) return f.skip(); f.fast = true; if (f.start) f.start(); else anims.current.forEach(a => a.updatePlaybackRate(2.6)); };
   const play = x => { if (busy.current) return; busy.current = true; grab(); setHold(null); setGo(x); };
   useLayoutEffect(() => {
     if (!go || !arena.current) return;
-    const H = arena.current.clientHeight, { ns, dir, up, down, v } = go;
+    const H = arena.current.clientHeight, { ns, dir, up, down, v, whip } = go;
     const moves = ['left', 'right'].filter(sd => ns[sd] !== cur[sd] || E.done(go.next));
     const rem = Math.max(...moves.map(sd => H - Math.abs(off.current[sd])), 1), still = ms('slow') <= 1;
-    let D = ms('slow') * (.6 + .4 * rem / H); if (v > 0) D = Math.max(D * .6, Math.min(D, 2.4 * rem / v)); if (still) D = 1; else if (E.done(go.next)) D = Math.min(D, ms('slow') * .85);
+    let D = ms('slow') * (.6 + .4 * rem / H); if (v > 0) D = Math.max(D * .6, Math.min(D, 2.4 * rem / v)); if (whip) D = ms('slow') * .64; if (still) D = 1; else if (E.done(go.next)) D = Math.min(D, ms('slow') * .85);
     for (const sd of ['left', 'right']) {
-      const goes = moves.includes(sd), c = cues(sd);
-      slide(sd, goes ? dir * H : 0, D, sd === down ? v : 0);
-      if (up === sd && goes) setCue(c.up, 0, D * .3);
-      else if (up === sd) { setCue(c.up, 1, D * .3); if (!goes) setTimeout(() => setCue(cues(sd).up, 0, D * .4), D * .5); }   // the arrow on the one who stays goes before the next player lands
-      else if (down !== sd) setCue(c.up, 0, D * .3);
+      const goes = moves.includes(sd);
+      slide(sd, goes ? dir * H : 0, D, sd === down ? v : 0, whip); if (!pic.current[sd]) fadeOut(sd, D * .35); dropPic(sd, up === sd);
     }
     const land = () => { setHist(go.hist); setSess(go.next); setCur(ns); setLock(go.lock || null); setGo(null); setFull(null); };
     if (E.done(go.next) && !still) {                     // the last call: see `full` above
@@ -530,13 +585,17 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
       t = setTimeout(() => { setFull(go.next); requestAnimationFrame(() => requestAnimationFrame(() => { if (!over) copy(); })); t = setTimeout(hand, ms('fast') * .6); }, D);
       return () => { over = true; clearTimeout(t); finish.current = null; };
     }
-    const t = setTimeout(land, D);
-    return () => clearTimeout(t);
+    // Pulled down there is no photo to fall, so the one who whips in lands with the buzz.
+    const t = setTimeout(land, D), b = whip && !still && !pic.current[up] ? setTimeout(() => haptic(22), D * .55) : 0;
+    return () => { clearTimeout(t); clearTimeout(b); };
   }, [go]);
   // Landed: the player who slid in is now the one on screen, at the same spot, so nothing moves here.
   useLayoutEffect(() => {
-    halt(); setOff('left', 0); setOff('right', 0); armed.current = false; busy.current = !!lock;
-    if (arena.current) arena.current.querySelectorAll('.cue').forEach(c => { c.style.transition = 'none'; c.style.transform = ''; });
+    halt(); setOff('left', 0); setOff('right', 0); setPic('left', 0); setPic('right', 0); armed.current = false; busy.current = !!lock;
+    if (arena.current) {
+      arena.current.querySelectorAll('.dlane>.panel').forEach(p => { p.style.translate = ''; });
+      arena.current.querySelectorAll('.mvup,.mvdn').forEach(e => { e.style.opacity = ''; });
+    }
   }, [cur]);
   // A copy of a player's cutout that travels between his panel and spot n. up = from the spot to the panel (Undo).
   const flyFace = (sd, n, D, up) => {
@@ -598,9 +657,9 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
     const next = E.skip(sess), sd = candSide;
     play({ next, ...layoutAfter(next, OTHER[sd]), hist: [...hist, { sess, candSide }], dir: 1, mode: 'skip', down: sd, v: 0 });
   };
-  function decide(side, mode = 'pick', v = 0) {
+  function decide(side, mode = 'pick', v = 0, whip = false) {
     if (busy.current || E.done(sess)) return;
-    play({ ...out[OTHER[side]], hist: [...hist, { sess, candSide }], dir: 1, mode, up: side, down: OTHER[side], v });
+    play({ ...out[OTHER[side]], hist: [...hist, { sess, candSide }], dir: 1, mode, up: side, down: OTHER[side], v, whip });
   }
   // Undo plays the same move backwards: the players rise away and the ones before them come back up from below.
   const undo = () => {
@@ -612,9 +671,8 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
 
   // Swipe a whole side up (rank higher) or down (rank lower).
   const gs = useRef({});
-  // Kyle (Dec 21): set progress = a green line that fills around the middle stat pill (replaces the top strip).
-  const pwRef = useRef(null), [pwH, setPwH] = useState(0);
-  useLayoutEffect(() => { const h = pwRef.current ? pwRef.current.offsetHeight : 0; if (h && Math.abs(h - pwH) > 1) setPwH(h); });
+  // Kyle (Dec 24): the green progress line around the stats is gone; the numbered spots show how far along the set is.
+  const pwRef = useRef(null);
   // Kyle (Dec 21): press and hold a face to tag that player (Avoid / Target / Add) without leaving the duel.
   const [hold, setHold] = useState(null);
   const holdT = useRef(0);
@@ -647,9 +705,10 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
     if (!st.on && Math.hypot(e.clientX - st.x, dy) > 8) clearTimeout(holdT.current);
     if (!st.on) {
       if (Math.abs(dy) <= 8) return;
-      st.on = true; e.currentTarget.setPointerCapture(st.id); grab();
+      st.on = true; e.currentTarget.setPointerCapture(st.id); grab(st.side);
       st.y += Math.sign(dy) * 8;                         // start from zero, not 8px in
-      st.base = off.current[st.side] || -off.current[OTHER[st.side]] || 0;
+      if (demo.current) { applyDrag(demo.current, 0); demo.current = null; }   // the tip was showing the move: that side goes back to rest first
+      st.base = off.current[st.side] ? off.current[st.side] / WEIGHT : -pic.current[st.side] * COMMIT / LIFT;
     }
     const dt = e.timeStamp - st.lt; if (dt > 0) { st.v = .6 * (e.clientY - st.ly) / dt + .4 * st.v; st.ly = e.clientY; st.lt = e.timeStamp; }
     st.d = st.base + e.clientY - st.y;
@@ -665,8 +724,8 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
     if (!st.side || st.held || !st.on || busy.current) return;
     // Past the mark, or a clear flick, makes the call; heading back the other way takes it back.
     const sg = Math.sign(st.d), d = Math.abs(st.d), v = e.timeStamp - st.lt > 70 ? 0 : st.v * sg;
-    if (e.type === 'pointerup' && v > -.3 && (d >= COMMIT || (d > 24 && v > .5))) decide(sg < 0 ? st.side : OTHER[st.side], 'pick', Math.max(0, v));
-    else settle();
+    if (e.type === 'pointerup' && v > -.3 && (d >= COMMIT || (d > 40 && v > .9))) decide(sg < 0 ? st.side : OTHER[st.side], 'pick', Math.max(0, v), true);
+    else settle(st.side);
   };
   useEffect(() => {
     const k = e => {
@@ -696,9 +755,9 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
     return html`<div class=${cx('panel', side, role)} key=${id} aria-hidden=${ghost ? 'true' : null} style=${`--tc:${S.teamColor(p.team)}`}>
       <div class="pname"><small>${p.first}</small><b style=${`font-size:${p.last.length > 11 ? 17 : p.last.length > 8 ? 19 : 22}px`}>${p.last}</b><span>${p.team}<i class="sp"></i>${posLabel(p)}</span></div>
       <div class="pvals"><div class="pvin">${g.compare.map(k => html`<span class=${hl(k, side, pair)}><em>${p.s[k]}</em></span>`)}</div></div>
+      ${!ghost && html`<div class="mvup" aria-hidden="true"><svg viewBox="0 0 14 12"><path d="M7 1 13 11H1Z" /></svg>Move up</div>`}
       <${Portrait} p=${p} />
       <div class="pull"></div>
-      ${mode !== 'skip' && html`<i class="cue up" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5 21 19H3Z" /></svg></i>`}
       ${!ghost && hold && hold.side === side && hold.id === id && html`<div class="dhold" onPointerDown=${e => e.stopPropagation()}>
         <button class=${cx('ra', S.inList(s, 'avoid', id) && 'on avd')} aria-label="Avoid" onClick=${() => { acts.avoid(id); setHold(null); }}><${Icon} n="avoid" s=${28} /><small>Avoid</small></button>
         <button class=${cx('ra', S.inList(s, 'target', id) && 'on tgt')} aria-label="Target" onClick=${() => { acts.target(id); setHold(null); }}><${Icon} n="target" s=${28} /><small>Target</small></button>
@@ -717,16 +776,16 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
       ${['left', 'right'].map(sd => {
         const o = go && (go.ns[sd] !== cur[sd] || E.done(go.next)) ? go : out[sd];
         return html`<div class=${cx('dlane', sd)} key=${sd} ref=${el => { lanes.current[sd] = el; }} onPointerDown=${e => pdown(sd, e)} onPointerMove=${pmove} onPointerUp=${pup} onPointerCancel=${pup} onWheel=${onPanelWheel}>
-          ${panel(cur[sd], sd, 'cur', cur)}${panel(o.ns[sd], sd, o === go && go.dir < 0 ? 'back' : 'next', o.ns)}</div>`; })}
+          ${panel(cur[sd], sd, 'cur', cur)}${BY_ID[cur[sd]] && html`<div class="dcurt" key="curt" aria-hidden="true" style=${`--tc:${S.teamColor(BY_ID[cur[sd]].team)}`}><div class="mvdn">Move down<svg viewBox="0 0 14 12"><path d="M7 11 1 1H13Z" /></svg></div></div>`}${panel(o.ns[sd], sd, o === go && go.dir < 0 ? 'back' : 'next', o.ns)}</div>`; })}
       <div class="dbar" role="progressbar" aria-label="Set progress" aria-valuemin="0" aria-valuemax=${sess.total} aria-valuenow=${progress}><i style=${`width:${100 * progress / Math.max(1, sess.total)}%`}></i></div>
       <div class="dtop">
         <button class="dbtn" aria-label="Undo" disabled=${!hist.length} onClick=${undo}><${Icon} n="undo" s=${18} /></button>
         <div class="dmid">
-          <button class=${cx('dbtn', s.highlight && 'on')} aria-label="Highlight category leaders" title="Highlight leaders" onClick=${() => set(S.update(s, x => { x.highlight = !x.highlight; }))}><${Icon} n="sparkle" s=${17} /></button>
+          <button class=${cx('dbtn', 'dstar', s.highlight && 'lit')} aria-pressed=${!!s.highlight} aria-label="Highlight category leaders" title="Highlight leaders" onClick=${() => set(S.update(s, x => { x.highlight = !x.highlight; }))}><${Icon} n="leadstar" s=${32} /></button>
         </div>
         <button class="dbtn xclose" aria-label="Close Compare" onClick=${leave}><${Icon} n="close" s=${30} /></button>
       </div>
-      <div class="pillwrap" ref=${pwRef}>${pwH > 0 && html`<svg class="pring" viewBox=${`0 0 42 ${pwH}`} aria-hidden="true"><rect class="bg" x="1.5" y="1.5" width="39" height=${pwH - 3} rx="19.5" pathLength="100" /><rect class="fg" x="1.5" y="1.5" width="39" height=${pwH - 3} rx="19.5" pathLength="100" style=${`stroke-dasharray:${(100 * progress / Math.max(1, sess.total)).toFixed(2)} 100`} /></svg>`}<i class="ptri up"><${Icon} n="up" s=${24} /></i>
+      <div class="pillwrap" ref=${pwRef}><i class="ptri up"><${Icon} n="up" s=${24} /></i>
         <div class="pill" ref=${pill} onScroll=${onPill} aria-label="Stat categories">${g.compare.map(k => html`<span>${statLabel(group, k)}</span>`)}</div>
         <i class="ptri down"><${Icon} n="down" s=${24} /></i></div>
     </div>
@@ -736,7 +795,7 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
       <button class="dact ask" onClick=${() => { if (BY_ID[cur.left] && BY_ID[cur.right]) ui.sheet({ type: 'share', poll: true, ids: [cur.left, cur.right] }); }} aria-label="Ask friends: share these two as a poll"><${Icon} n="share" s=${22} />Ask</button>
       <button class="dact" onClick=${tossUp} aria-label="Too close to call: keep your current order">Toss-up</button>
     </div>
-    ${tip && html`<${DuelHint} arena=${arena} pill=${pill} setDrag=${demoDrag} calls=${sess.asked} onDone=${() => setTip(false)} />`}
+    ${tip && html`<${DuelHint} arena=${arena} pill=${pill} setDrag=${demoDrag} calls=${sess.asked} wait=${from && from.hero ? opening() + 160 : 450} onDone=${() => setTip(false)} />`}
     ${manage && html`<${Sheet} full title="Compare details" onClose=${() => setManage(false)}>${close => html`
       <div class="shead light"><span></span><b>${typeof from === 'string' ? from : S.boardLabel(group)} · ${sess.asked} calls</b><button class="tbtn" onClick=${close}>Done</button></div>
       <div class="scroll pick">
@@ -752,6 +811,107 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
   </div>`;
 }
 
+// ---------------------------------------------------------------- into the duel and back
+// Kyle (Dec 26): "a smoother transition to go into the compare. Maybe kind of like a continuation of the random animation,
+// but it grows and lands in the full compare mode as well the elements transition out." The two halves of the hero spin
+// through the faces of the set while the hero grows to the whole screen, and stop on the first matchup. The edges of the
+// growing box push the page away: what is above it goes up, what is below it goes down. The duel's own pieces (middle bar,
+// top buttons, spots, bottom bar) slide in from the edges near the end. Leaving plays it the other way, without the spin.
+// The faces roll down the way the next player always comes in: the real panel is the top of the strip, so nothing is swapped at the end.
+const opening = () => ms('slow') * 1.6 + ms('fast') * .4;
+const page = () => { const h = document.querySelector('.stage>.screen .chero'); return h && { hero: h, scr: h.closest('.screen') }; };
+// Everything on the Compare page around the hero, split by the side it leaves on.
+function around({ hero, scr }) {
+  const list = hero.closest('.scroll'), main = hero.closest('.cmain'), kids = [...scr.children], at = kids.indexOf(list), rows = [...list.children];
+  return { up: kids.slice(0, at).filter(e => !e.matches('.pullhint')), down: [...rows.slice(rows.indexOf(main) + 1), ...kids.slice(at + 1)] };
+}
+// A copy of one player's half of the hero, for the spin. Only players with a photo are used.
+function faceCell(id) {
+  const d = document.createElement('div'), im = new Image(); d.style.setProperty('--tc', S.teamColor(BY_ID[id].team));
+  im.alt = ''; im.decoding = 'sync'; im.src = PHOTOS[id] || IMG(id);
+  if (PHOTOS[id]) { const w = document.createElement('div'); w.className = 'cutout ownwrap'; im.className = 'own'; w.append(im); d.append(w); } else { im.className = 'cutout'; d.append(im); }
+  return d;
+}
+export function morphRef(el, v) {
+  if (!el || !(v.from && v.from.hero)) return;
+  if (!el._mIn) { el._mIn = true; if (ms('base') > 1) openDuel(el, v); }
+  else if (v.leaving && !el._mOut) { el._mOut = true; queueMicrotask(() => closeDuel(el)); }   // after this redraw, so the tab bar is back on the page
+}
+const inView = (H, E) => H.bottom > E.top && H.top < E.bottom;
+const boxOf = (H, E) => `inset(${Math.max(0, H.top - E.top)}px ${Math.max(0, E.right - H.right)}px ${Math.max(0, E.bottom - H.bottom)}px ${Math.max(0, H.left - E.left)}px)`, OPENBOX = 'inset(0px 0px 0px 0px)';
+// The duel's own pieces and where each one waits off screen.
+function pieces(el, H) {
+  const q = s => el.querySelector(s), spots = q('.dspots'), dock = q('.dock'), low = (spots ? spots.offsetHeight : 0) + (dock ? dock.offsetHeight : 0);
+  const [undo, mid, x] = q('.dtop') ? q('.dtop').children : [];
+  return { bar: [[spots, `translateY(${low}px)`], [dock, `translateY(${low}px)`]],
+    rest: [[undo, 'translateY(-110px)'], [x, 'translateY(-110px)'], [mid, 'translate(-50%,-110px)', 'translate(-50%,0)']] };
+}
+// Play, the two dots, the refresh icon and the Continue label sit on the hero, which the duel covers: copies on top of it shrink away, or grow back in.
+function controls(el, pg, H, E, play) {
+  const lay = document.createElement('div'); lay.className = 'dopen chero'; lay.style.cssText = `left:${H.left - E.left}px;top:${H.top - E.top}px;width:${H.width}px;height:${H.height}px`;
+  pg.hero.closest('.cmain').querySelectorAll('.cplay,.cdots,.cnew,.ckept').forEach(n => { const c = n.cloneNode(true), base = getComputedStyle(n).transform.replace('none', ''); lay.append(c); play(c, base + ' scale(1)', base + ' scale(0)'); });
+  el.append(lay); return lay;
+}
+// Kyle (Dec 26): "Have the stat scroll wheel stay centered from the start", then "grow from within itself center mask reveal".
+// It never moves or scales: a mask opens from its own center, to a dot as wide as the wheel and then up and down. Leaving closes it.
+const WHEEL = [{ clipPath: 'inset(50% 50% 50% 50% round 21px)' }, { clipPath: 'inset(calc(50% - 21px) 0% calc(50% - 21px) 0% round 21px)', offset: .3 }, { clipPath: 'inset(0% 0% 0% 0% round 21px)' }];
+function openDuel(el, v) {
+  const slideUp = () => el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: ms('slow'), easing: cb(motion().enter) });
+  const pg = page(), arena = el.querySelector('.arena'), lanes = [...el.querySelectorAll('.dlane')]; if (!pg || !arena || lanes.length < 2) return slideUp();
+  const H = pg.hero.getBoundingClientRect(), E = el.getBoundingClientRect(), R = arena.getBoundingClientRect(); if (!inView(H, E)) return slideUp();
+  const { enter, move } = motion(), A = [], bin = [], G = ms('slow') * 1.25, T = opening(), D = ms('slow') * 1.6;
+  const add = (e, from, to, dur, delay = 0, ease = move) => { if (e) A.push(e.animate([from, to], { duration: dur, delay, easing: cb(ease), fill: 'both' })); };
+  const tr = (e, a, b, ...r) => add(e, { transform: a }, { transform: b }, ...r);
+  add(el, { clipPath: boxOf(H, E) }, { clipPath: OPENBOX }, G);
+  const { up, down } = around(pg), dyU = Math.min(0, E.top - H.top), dyD = Math.max(0, E.bottom - H.bottom);
+  up.forEach(e => tr(e, 'none', `translateY(${dyU}px)`, G)); down.forEach(e => tr(e, 'none', `translateY(${dyD}px)`, G));
+  const tabs = v.from.tabs; if (tabs) { el.closest('.app').append(tabs); bin.push(tabs); tr(tabs, 'none', `translateY(${dyD}px)`, G); }
+  bin.push(controls(el, pg, H, E, (c, on, off) => tr(c, on, off, ms('fast'), 0, motion().exit)));
+  const w = el.querySelector('.pillwrap'); if (w) A.push(w.animate(WHEEL, { duration: ms('slow'), delay: ms('fast') * .5, easing: cb(move), fill: 'both' }));
+  // The strips. Below the real panel (as tall as the arena) hang the hero's halves: a few faces from the set, then the one showing now.
+  const showing = [...pg.hero.querySelectorAll('.cpair>div')], pool = v.ids.filter(id => PHOTOS[id] || BY_ID[id].img), W = R.height, P = H.height;
+  const spin = !v.kept && pool.length > 2;
+  const cut = el.querySelector('.panel.cur .cutout'), dy = cut ? H.bottom - cut.getBoundingClientRect().bottom : 0;   // a set picked up again: no spin, the bar follows the faces
+  lanes.forEach((ln, k) => {
+    if (!spin) return settle(ln, H, (e, a, b) => tr(e, b, a, G));
+    const cur = ln.querySelector('.panel.cur .pname b'), reel = document.createElement('div'); reel.className = 'dreel'; reel.style.setProperty('--p', P + 'px');
+    // Neighbours are never the same face, on a strip or side by side.
+    const faces = Array.from({ length: 3 + k }, (_, i) => pool[(i * 2 + 2 + k * 3) % pool.length]).filter((id, i, a) => id !== a[i - 1]);
+    reel.append(...faces.map(faceCell), showing[k].cloneNode(true)); ln.append(reel); bin.push(reel);
+    tr(ln, `translate3d(0,${H.top - R.top - W - P * faces.length}px,0)`, 'translate3d(0,0,0)', D + k * (T - D), 0, [.4, 0, .14, 1]);
+  });
+  const p = pieces(el, W);
+  p.bar.forEach(([e, off]) => spin ? tr(e, off, 'none', T - G * .5, G * .5, enter) : tr(e, `translateY(${dy}px)`, 'none', G)); p.rest.forEach(([e, off, on = 'none'], i) => tr(e, off, on, T * .5, T * .5, enter));
+  // A tap skips to the end. The glass also keeps early taps off buttons that are still arriving.
+  let over = false; const g = guard(el.closest('.app'), () => end()); g.style.zIndex = 99;
+  const end = () => { if (over) return; over = true; A.forEach(a => a.cancel()); bin.forEach(n => n.remove()); haptic(); g.done(); };
+  Promise.all(A.map(a => a.finished)).then(end, () => {}); setTimeout(end, T + 400);
+}
+// The hero's look for one lane: its face standing on the hero's lower edge at the hero's size, its names and stats gone up.
+function settle(ln, H, tr) {
+  const cut = ln.querySelector('.panel.cur .cutout'); if (!cut) return;
+  const c = cut.getBoundingClientRect(); tr(ln, 'translate3d(0,0,0)', `translate3d(0,${H.bottom - c.bottom}px,0)`);
+  cut.style.transformOrigin = '50% 100%'; tr(cut, 'translateX(-50%)', `translateX(-50%) scale(${178 / Math.max(1, cut.offsetHeight)})`);
+  tr(ln.querySelector('.panel.cur .pvals'), 'none', 'translateY(-240px)');
+}
+function closeDuel(el) {
+  const D = ms('base'), o = { duration: D, easing: cb(motion().exit), fill: 'forwards' }, tr = (e, a, b) => e && e.animate([{ transform: a }, { transform: b }], o);
+  const pg = page(), E = el.getBoundingClientRect(), H = pg && pg.hero.getBoundingClientRect(), nav = document.querySelector('nav.tabbar');
+  if (!pg || !inView(H, E)) { tr(el, 'none', 'translateY(100%)'); return; }
+  const { up, down } = around(pg), dyU = Math.min(0, E.top - H.top), dyD = Math.max(0, E.bottom - H.bottom), back = (e, dy) => e && e.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: D, easing: cb(motion().exit), fill: 'backwards' });
+  up.forEach(e => back(e, dyU)); down.forEach(e => back(e, dyD)); back(nav, dyD);
+  const arena = el.querySelector('.arena');
+  if (!arena) {                                          // from the finished list: it closes down into the hero as one piece
+    const dy = H.bottom - E.bottom; el.animate([{ transform: 'translateY(0px)', clipPath: OPENBOX }, { transform: `translateY(${dy}px)`, clipPath: `inset(${Math.max(0, H.top - dy - E.top)}px 0px 0px 0px)` }], o); return; }
+  el.animate([{ clipPath: OPENBOX }, { clipPath: boxOf(H, E) }], o);
+  // The spots and the bottom bar stay right under the faces, so the list closes over them with no gap.
+  const cut = el.querySelector('.panel.cur .cutout'), dy = cut ? H.bottom - cut.getBoundingClientRect().bottom : 0;
+  el.querySelectorAll('.dlane').forEach(ln => settle(ln, H, tr));
+  const p = pieces(el, arena.clientHeight); p.bar.forEach(([e]) => tr(e, 'none', `translateY(${dy}px)`)); p.rest.forEach(([e, off, on = 'none']) => tr(e, on, off));
+  const w = el.querySelector('.pillwrap'); if (w) w.animate(WHEEL, { duration: D - ms('fast') * .4, easing: cb(motion().move), fill: 'both', direction: 'reverse' });
+  controls(el, pg, H, E, (c, on, off) => c.animate([{ transform: off }, { transform: on }], { duration: ms('fast'), delay: D - ms('fast'), easing: cb(motion().enter), fill: 'both' }));
+}
+
 // A sheet of glass over the results while they arrive, and a moment longer, so a tap or swipe meant for the duel can't
 // press a button that has just turned up under the finger. A touch on it calls onTap (skip to the end).
 function guard(root, onTap, hold = 450) {
@@ -759,49 +919,32 @@ function guard(root, onTap, hold = 450) {
   if (onTap) g.addEventListener('pointerdown', onTap);
   g.done = () => setTimeout(() => g.remove(), hold); if (!onTap) g.done(); return g;
 }
-// The move from the duel to the list, and back again for Undo (Kyle, Dec 23): each face leaves its numbered spot and
-// travels to its row while the row slides in to meet it, the title drops in and the buttons come up where the bar was.
-// Transforms only, and the faces are copies made while the row was full, so nothing has to load on the way.
+// The move from the duel to the list, and back again for Undo. Kyle (Dec 26): "Not so sure I love the movement of the circles
+// going from horizontal and moving to the vertical." So nothing travels between the two any more: the numbered row and the
+// buttons drop away as one piece, and the rows come up one after another, first place first, like a suggested set does.
 function flight(root, t, back, done) {
-  const { el } = t, tbl = root.querySelector('.rflist'), rows = [...tbl.querySelectorAll('.prow')], W = root.clientWidth, o = root.getBoundingClientRect();
+  const { el } = t, tbl = root.querySelector('.rflist'), rows = [...tbl.querySelectorAll('.prow')], o = root.getBoundingClientRect();
   root.append(el);
-  const D = ms('base') * 1.2, GAP = ms('fast') * .14, T = D + GAP * rows.length + ms('fast') * .6, A = [];
+  const D = ms('base') * 1.15, GAP = ms('fast') * .24, IN = ms('fast') * .8, T = IN + D + GAP * rows.length, A = [];
   const { enter, exit } = motion();
   const add = (e, from, to, delay = 0, dur = D, ease = enter) => { if (e) A.push(e.animate([{ transform: from }, { transform: to }], { duration: dur, delay, endDelay: Math.max(0, T - delay - dur), easing: cb(ease), fill: 'both' })); };
   const flip = (e, r) => { if (!e || !r) return; const q = e.getBoundingClientRect(); add(e, `translate(${r.left + r.width / 2 - q.left - q.width / 2}px,${r.top + r.height / 2 - q.top - q.height / 2}px) scale(${r.width / q.width})`, 'none'); };
   flip(root.querySelector('.rfu'), t.undo); flip(root.querySelector('.rfx'), t.x);
-  if (!t.faces) t.faces = new Map();
-  const spots = [...el.querySelectorAll('.dspot')], order = [...spots.keys()].map(i => (t.ids || (t.ids = rows.map(r => r.dataset.pid)))[i]);
-  const jobs = rows.map((row, i) => {                    // measure everything first, then move
-    const n = order.indexOf(row.dataset.pid), sp = spots[n], th = row.querySelector('.thumb'); if (!sp || !th) return { row, i };
-    return { row, i, id: row.dataset.pid, sp, a: sp.querySelector('b').getBoundingClientRect(), b: th.getBoundingClientRect() };
-  });
+  const box = tbl.getBoundingClientRect(), under = o.bottom - box.top + 10, list = [tbl.querySelector('.colhead'), ...rows, tbl.querySelector('.updates')].filter(Boolean);
+  const tops = list.map(e => e.getBoundingClientRect().top - box.top);   // measure everything first, then move
   tbl.classList.add('flying');
-  jobs.forEach(({ row, i, id, sp, a, b }) => {
-    const at = GAP * i;
-    add(row, `translateX(${W}px)`, 'none', at); add(row.querySelector('.rk'), `translateX(${-W - 60}px)`, 'none', at);   // the number comes in from the left edge, so it never crosses the face
-    if (!sp) return;
-    let f = t.faces.get(id); if (!f) { const d = sp.querySelector('.dsp'); if (!d) return; f = document.createElement('div'); f.className = 'sfly'; f.append(d); t.faces.set(id, f); }
-    f.style.left = a.left - o.left + 'px'; f.style.top = a.top - o.top + 'px'; el.append(f);
-    add(f, 'none', `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${b.width / a.width})`, at, D, [.32, .1, .2, 1]);
-  });
-  add(tbl.querySelector('.colhead'), `translateX(${W}px)`, 'none'); add(tbl.querySelector('.updates'), `translateX(${W}px)`, 'none', GAP * rows.length);
-  add(root.querySelector('.lhead'), 'translateY(-130%)', 'none', GAP * 2);
-  add([...root.querySelectorAll('.hicons>*')].find(e => !e.matches('.rfu,.rfx')), 'translateY(-100px)', 'none', GAP * 2);
-  for (const e of el.querySelectorAll('.dspots,.dock')) add(e, 'none', `translateY(${o.bottom - spots[0].getBoundingClientRect().top + 20}px)`, 0, D * .8, exit);
-  const btns = root.querySelector('.ractions2'); add(btns, `translateY(${btns.offsetHeight + 10}px)`, 'none', T - D * .85, D * .85);
+  list.forEach((e, i) => add(e, `translateY(${Math.max(80, under - tops[i])}px)`, 'none', IN + GAP * Math.max(0, i - 1)));
+  add(root.querySelector('.lhead'), 'translateY(-130%)', 'none', IN);
+  add([...root.querySelectorAll('.hicons>*')].find(e => !e.matches('.rfu,.rfx')), 'translateY(-100px)', 'none', IN);
+  const bar = [...el.querySelectorAll('.dspots,.dock')], down = bar.length ? o.bottom - bar[0].getBoundingClientRect().top + 20 : 0;
+  bar.forEach(e => add(e, 'none', `translateY(${down}px)`, 0, D * .75, exit));
+  const btns = root.querySelector('.ractions2'); add(btns, `translateY(${btns.offsetHeight + 10}px)`, 'none', T - D);
   if (back) A.forEach(a => a.reverse());
   let over = false; const g = guard(root, () => end());
   const end = () => {
     if (over) return; over = true; g.done();
     if (back) { done(); return; }
-    // The list's own photos take over only once they are ready to paint.
-    A.forEach(a => a.finish());
-    const imgs = [...tbl.querySelectorAll('.thumb img')].map(im => im.decode ? im.decode().catch(() => {}) : 0);
-    Promise.race([Promise.all(imgs), new Promise(k => setTimeout(k, 500))]).then(() => {
-      tbl.classList.remove('flying');
-      requestAnimationFrame(() => requestAnimationFrame(() => { el.remove(); A.forEach(a => a.cancel()); }));
-    });
+    tbl.classList.remove('flying'); A.forEach(a => a.cancel()); el.remove();
   };
   Promise.all(A.map(a => a.finished)).then(end, () => {}); setTimeout(end, T + 400);
 }

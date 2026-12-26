@@ -2,7 +2,7 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { Icon } from '../icons.js';
 import { TEAM_NAME, SPORTS, PLAYERS, BY_ID, TRENDING } from '../data.js';
-import { ms } from '../motion.js';
+import { ms, Presence } from '../motion.js';
 import { AdRow } from '../ads.js';
 import { nm, cx, statLabel, VLABEL, useAdp, adpGap, Thumb, Meta, Marks, Sheet, Header, IconBtn, TextBtn } from './shared.js';
 import { applyV, ColHead, useRowWindow, PlayerRow, rowActions, statKeys } from './table.js';
@@ -85,7 +85,7 @@ export function Find({ s, set, ui }) {
       <span class="who"><b>${nm(p)}<${Marks} s=${s} id=${id} /></b><${Meta} p=${p} /></span>
       <button class="srx" aria-label=${`Remove ${nm(p)}`} onClick=${e => { e.stopPropagation(); onX(id); }}><${Icon} n="close" s=${24} /></button></div>`; })}</div>`;
   return html`<div class="screen">
-    <${Header} title="Find" right=${html`${!picking && html`<${IconBtn} n="search" label="Search players" onClick=${openS} />`}<${TextBtn} onClick=${() => picking ? exitPick() : setPicking(true)}>${picking ? 'Done' : 'Select'}</${TextBtn}>`} />
+    <${Header} title="Find" right=${html`<${TextBtn} onClick=${() => picking ? exitPick() : setPicking(true)}>${picking ? 'Done' : 'Select'}</${TextBtn}>`} />
     <div class=${cx('scroll body rtable findt', picking && 'editing')} ref=${tblRef}>
       ${/* Kyle (Dec 23, "still not a fan of this top section"): with a stat line on, it is the same navy chip bar as Rankings and Lists. */ ''}
       ${matches ? html`<div class="chipbar findbar">
@@ -101,6 +101,8 @@ export function Find({ s, set, ui }) {
         : block('Trending', TRENDING, i => i === 2 && html`<${AdRow} key="ad" show=${!!s.ads} ui=${ui} seed=${1} size="s" />`)}
       <div class="fabspace"></div>
     </div>
+    ${/* Kyle (Dec 25): search moves from the header to a round button, bottom right, like the + on the other tabs. */ ''}
+    <${Presence} show=${!picking && !srch} render=${m => html`<button class=${cx('fab', m)} aria-label="Search players" onClick=${openS}><${Icon} n="search" s=${32} /></button>`} />
     <div class=${cx('fspanel', srch && 'on')} aria-hidden=${!srch} inert=${!srch}>
       <div class="fsbar"><label class="search"><${Icon} n="search" s=${24} /><input id="findSearch" ref=${qRef} value=${q} onInput=${e => setQ(e.target.value)} placeholder="Player, team or position" aria-label="Search players" enterkeyhint="search" autocomplete="off" />
         ${q && html`<button class="ibtn sm" aria-label="Clear search" onClick=${() => { setQ(''); qRef.current && qRef.current.focus(); }}><${Icon} n="x" s=${24} /></button>`}</label>

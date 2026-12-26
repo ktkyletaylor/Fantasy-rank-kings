@@ -1,0 +1,28 @@
+/* Stats to remember (js/screens/hearts.js) */
+.app{--heart:#E0386E}
+.app.night{--heart:#FF6B98}
+.sgrid>div{touch-action:manipulation}   /* a double tap hearts the stat, it must not zoom the page */
+.sgrid .shrt{position:absolute;top:0;left:calc(50% + 19px);width:12px;height:12px;color:var(--heart);pointer-events:none;line-height:0;font-style:normal}
+.shrt .ic,.hrt .ic,.hoff .ic{display:block;fill:currentColor}
+.shrt .ic path,.hrt .ic path,.hoff .ic path{fill:currentColor}
+.sgrid div:has(>b.lead) .shrt{color:#B3124A;top:-1px}
+.app.board .sgrid div:has(>b.lead) .shrt{color:var(--heart)}
+.shrt.m-in{animation:shrtin var(--m-base) var(--e-enter) both}
+.shrt.m-out{animation:shrtin var(--m-base) var(--e-exit) reverse both}
+@keyframes shrtin{0%{transform:scale(0)}60%{transform:scale(1.5)}100%{transform:scale(1)}}
+.lbadge.hrt{color:var(--heart)}
+.hplayer{border-bottom:1px solid var(--line);padding:10px 0 8px}
+.hwho{display:flex;align-items:center;gap:12px;width:100%;padding:0 16px;text-align:left}
+.hwho>span:last-child{min-width:0;display:flex;flex-direction:column}
+.hwho b{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hline{display:flex;align-items:center;padding-left:76px;box-sizing:border-box}
+.hgo{flex:1;min-width:0;display:flex;align-items:baseline;gap:6px;height:44px;line-height:44px;text-align:left;white-space:nowrap}
+.hgo b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.hgo span{font-size:13px;font-weight:600}
+.hgo small{font-size:13px;color:var(--mid);overflow:hidden;text-overflow:ellipsis;margin-left:4px}
+.hoff{flex:none;width:56px;height:44px;display:grid;place-items:center;color:var(--heart)}
+@media (prefers-reduced-motion:reduce){.shrt.m-in,.shrt.m-out{animation:none}}
+@media (max-width:359px){.hearts .lhead b{font-size:24px}}
+.hrtrow{background:var(--bg)}   /* Kyle (Dec 26): same background as the lists above it, in every theme */
+.hrtrow:not(:disabled):active{background:var(--subtle)}
+.app .hrtrow:disabled{opacity:1}
