@@ -543,4 +543,9 @@ export function createList(s0, { name, icon, color, plain, ...extra }) {   // ex
   return [s, id];
 }
 
+// Kyle (Dec 26, "When your rankings were last updated"): s.rankedAt = the last time the order or the tiers changed. A save that
+// brings its own time (going back to a copy, an import) or drops it (a reset) keeps what it says.
+const ranksKey = s => JSON.stringify([s.order, s.tiers, s.prospOrder]);
+export const stampRanked = (was, s) => was && s && was !== s && was.rankedAt === s.rankedAt && ranksKey(was) !== ranksKey(s) ? { ...s, rankedAt: Date.now() } : s;
+
 export const update = (s0, fn) => { const s = copy(s0); fn(s); return s; };

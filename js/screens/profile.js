@@ -94,6 +94,28 @@ export function FeedbackSheet({ s, ui, onClose }) {
   </${Sheet}>`;
 }
 
+// Kyle (Dec 26, on the top of Profile): "Clear that it's a username? Or name? When your rankings were last updated." He picked
+// name, "@username" under it, then "Rankings updated 2h ago". The initials avatar and photo wait for real accounts.
+const named = s => !!s.name && s.name !== 'Rank King';
+const userOf = s => s.username ?? cleanUser((getAccount() || {}).username || '');
+const cleanUser = v => v.toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 20);
+const ago = (t, now = Date.now()) => { const m = Math.floor((now - t) / 6e4), day = lowDay(t).split(',')[0];
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 360 || day === 'today' ? `${Math.floor(m / 60)}h ago` : day === 'yesterday' ? day : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+export function MeSheet({ s, set, onClose }) {
+  const [name, setName] = useState(named(s) ? s.name : ''), user = userOf(s);
+  const type = v => { setName(v); set(S.update(s, x => { x.name = v.trim() || 'Rank King'; })); };
+  const typeUser = e => { const v = cleanUser(e.target.value); e.target.value = v; set(S.update(s, x => { x.username = v; })); };
+  const enter = close => e => { if (e.key === 'Enter') close(); };
+  return html`<${Sheet} title="Your profile" onClose=${onClose}>${close => html`
+    <div class="shead light"><span></span><b>Your profile</b><button class="tbtn" onClick=${close}>Done</button></div>
+    <label class="melabel" for="displayName">Name</label>
+    <input id="displayName" class="fbname" value=${name} maxlength="30" placeholder="Your name" autocomplete="name" enterkeyhint="done" onInput=${e => type(e.target.value)} onKeyDown=${enter(close)} />
+    <label class="melabel" for="userName">Username</label>
+    <div class="meuser"><span>@</span><input id="userName" class="fbname" value=${user} maxlength="20" placeholder="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" onInput=${typeUser} onKeyDown=${enter(close)} /></div>
+    <p class="hint left">Letters, numbers, dots and underscores. Nobody else can see your username yet.</p>`}
+  </${Sheet}>`;
+}
+
 // Kyle (Dec 21): choose each club's colour (behind players in Compare, the player card and photos) from three options.
 export function TeamColors({ s, set, ui }) {
   const picks = s.teamColors || {};
@@ -272,8 +294,11 @@ export function Profile({ s, set, ui }) {
     <div class="scroll body">
       <div class="me">
         <${CrownSpot} earned=${!!s.rankedCount} seen=${!!s.crowned} haptic=${haptic} onSeen=${() => { if (!sNow.current.crowned) set(S.update(sNow.current, x => { x.crowned = 1; })); }} />
-        <div><input id="displayName" class="mename" value=${s.name} aria-label="Display name" onChange=${e => set(S.update(s, x => { x.name = e.target.value || 'Rank King'; }))} />
-          <small>${s.rankedCount ? `${s.rankedCount} Compare ${s.rankedCount === 1 ? 'session' : 'sessions'} finished` : 'Save a Compare set to earn your crown'}</small></div>
+        <button class="mego" id="editMe" aria-label=${named(s) ? `Edit your profile, ${s.name}` : 'Add your name and username'} onClick=${() => ui.sheet({ type: 'me' })}>
+          <b><span>${named(s) ? s.name : 'Add your name'}</span><${Icon} n="edit" s=${16} /></b>
+          <span class="meat">${userOf(s) ? '@' + userOf(s) : 'Add a username'}</span>
+          ${s.rankedAt && html`<small id="rankedAt">Rankings updated ${ago(s.rankedAt)}</small>`}
+          <small>${s.rankedCount ? `${s.rankedCount} Compare ${s.rankedCount === 1 ? 'session' : 'sessions'} finished` : 'Save a Compare set to earn your crown'}</small></button>
       </div>
       ${/* Kyle (Dec 24): "Should we take the league format out of profile now? Or is that where we can control your leagues" */ ''}
       <${MyLeagues} s=${s} ui=${ui} />

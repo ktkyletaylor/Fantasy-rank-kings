@@ -1,17 +1,17 @@
 // The Lists tab, a single list, new list, and adding players to lists.
-import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
+import { html, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../vendor/preact-htm.js';
 import { Icon, TinyLock } from '../icons.js';
 import { TEAM_NAME, SPORTS, PLAYERS, BY_ID, LIST_COLORS, LIST_TEMPLATES, templateOpts, ROUND_STYLES } from '../data.js';
 import { Presence, ms } from '../motion.js';
 import { AdRow, adEvery } from '../ads.js';
 import { PREDICTIONS, PREDICT_SEASON } from '../sharecard.js';
 import { useRankRoll, FilterChips } from '../moments.js';
-import { nm, posLabel, cx, useAdp, Thumb, Meta, Portrait, AV_ICONS, PLAIN, ListBadge, TIERDRAG, Marks, Sheet, Header, IconBtn, TextBtn, lockStamp } from './shared.js';
+import { nm, posLabel, cx, useAdp, Thumb, Meta, Portrait, AV_ICONS, PLAIN, ListBadge, TIERDRAG, Marks, Sheet, Header, IconBtn, TextBtn, lockStamp, haptic } from './shared.js';
 import { colsFor, cmpCols, CmpRank, LeadBtn, ColHead, leadersOf, useRowWindow, rkCell, posPick, posCycler, PlayerRow, rowActions } from './table.js';
-import { useReorder, useTierSpread, holdLift, TierSeam, usePullDown, SEAM0 } from './gestures.js';
+import { useReorder, useTierSpread, holdLift, TierSeam, usePullDown, SEAM0, tierSwipe, tierFold, foldRows, headAt, FoldBtn, useSwipeRemove } from './gestures.js';
 import { BUILTIN_LISTS } from './filters.js';
 import { useSlideSelect } from './slidesel.js';
-import { KcIcon } from './keepers.js';
+import { KcMini } from './keepers.js';
 import { LeagueBtn } from './leagues.js';
 import { HeartsRow } from './hearts.js';
 import * as S from '../store.js';
@@ -154,12 +154,21 @@ export function ListDetail({ s, set, ui, id }) {
   if (l) { l.players.forEach((pid, i) => { rounds.forEach((t, ri) => { if (t[0] === i) items.push({ t, ri }); }); items.push({ pid }); });
     rounds.forEach((t, ri) => { if (t[0] >= l.players.length) items.push({ t, ri }); }); }
   const rowAt = new Map(items.map((x, k) => [x.pid || 'r' + x.ri, k]));   // each player's and round's place in that list
+  // Kyle (Dec 26, "Pinch to collapse tiers doesn't work inside lists"): rounds fold here the way tiers do in Rankings, and so do
+  // the teams on the Keepers list. s.tierShut['list:' + id] = the folded rounds' places in l.tiers (or the folded team ids).
+  const fkey = 'list:' + id, shutNow = S.shutTiers(s, fkey), putShut = (x, a) => { x.tierShut = { ...(x.tierShut || {}), [fkey]: a }; };
+  const openFold = k => set(S.setShut(sRef.current, fkey, k, false));
+  // A folded round that would swallow a player you can see opens, so nobody disappears into it.
+  const swallows = (tiers, players, a) => { const seen = new Set(items.filter(x => x.pid && !x.shut).map(x => x.pid));
+    return a.filter(i => tiers[i] && !players.slice(tiers[i][0], tiers[i + 1] ? tiers[i + 1][0] : players.length).some(p => seen.has(p))); };
   const commit = (from, to) => {                          // returns the moved row's key, so it can settle into its spot
-    const next = items.slice(), [m] = next.splice(from, 1); next.splice(to, 0, m);
-    const players = next.filter(x => x.pid).map(x => x.pid), tiers = [];
+    const next = items.slice(), [m] = next.splice(from, 1);
+    if (m.t) while (next[to] && next[to].pid && next[to].shut) to++;   // a heading never lands inside a folded round
+    next.splice(to, 0, m); dropped.current = m.pid || null;
+    const players = next.filter(x => x.pid).map(x => x.pid), tiers = [], shut = next.filter(x => x.t).map((x, i) => shutNow.includes(x.ri) ? i : -1).filter(i => i >= 0);
     let n = 0, at = 0;
     next.forEach(x => { if (x.pid) { n++; return; } if (x === m) at = tiers.length; const start = (rounds[tiers.length] || [])[2]; tiers.push(start ? [n, x.t[1], start] : [n, x.t[1]]); });
-    set(S.update(s, x => { const ll = S.listById(x, id); ll.players = players; if (rounds.length) ll.tiers = numberRounds(tiers, players.length, roundStyle(ll)); }));
+    set(S.update(s, x => { const ll = S.listById(x, id); ll.players = players; if (rounds.length) ll.tiers = numberRounds(tiers, players.length, roundStyle(ll)); if (shut.length) putShut(x, swallows(ll.tiers, players, shut)); }));
     if (players.join() !== l.players.join()) setOffer(true);
     return m.pid || 'r' + at;
   };
@@ -167,43 +176,50 @@ export function ListDetail({ s, set, ui, id }) {
   const ro = useReorder(items.length, commit, liveR);
   const applyOrder = () => { set(S.writeBoardOrder(s, 'overall', l.players)); setOffer(false); ui.toast('Rankings updated to match this list', 'green'); };
   // Kyle (Dec 19): press and hold a player to lift and move them, like Rankings (Edit's grips do the same).
-  const tblRef = useRef(null), win = useRowWindow(tblRef);
-  const lift = e => { if (locked) return; if (e.target.closest('.ractions, button:not(.tapfor), input:not([readonly])')) return; holdLift(e, tblRef.current, commit, null, (s.listRankMode || 'list') === 'list' ? liveR : null); };
+  const tblRef = useRef(null), folds = useRef(null), foldRef = useRef(null), dropped = useRef(null), wasEdit = useRef(edit);
+  useLayoutEffect(() => { folds.current && folds.current(); });   // folded rounds first: the row window measures after it
+  const win = useRowWindow(tblRef);
+  const lift = e => { if (locked || e.currentTarget.classList.contains('shut')) return; if (e.target.closest('.ractions, button:not(.tapfor), input:not([readonly])')) return; holdLift(e, tblRef.current, commit, null, (s.listRankMode || 'list') === 'list' ? liveR : null); };
   // Kyle (Dec 20): draft rounds in a list. Pull two players apart (two fingers, or a trackpad pinch) to drop a round
   // divider between them, just like tiers in Rankings: it lands with its number, then tap to rename or hold to move. Rounds are numbered top to bottom and renumber themselves;
   // a name you type yourself is kept. Stored on the list as tiers: [[players above, name], ...].
-  const [seam, setSeam] = useTierSpread(tblRef, !edit && !locked && id !== 'keepers' && id !== 'compare' && !!l && l.players.length > 1, null, n => { setSeam(null); landRound(n); });
+  const [seam, setSeam] = useTierSpread(tblRef, !edit && !locked && id !== 'compare' && !!l && l.players.length > 0, null, n => { setSeam(null); landRound(n); }, foldRef);
   const [fresh, setFresh] = useState(null);
   const rstyle = roundStyle(l);
   // Every round whose name changed rises in, so you see the ones below follow along.
   const spots = list => { const c = {}; return list.map(t => t[0] + ':' + (c[t[0]] = (c[t[0]] || 0) + 1)); };
-  const putRounds = (list, sid) => {
+  const putRounds = (list, sid, shut) => {               // shut: the folded rounds' new places, when rounds were added or removed
     const st = sid ? ROUND_STYLES.find(x => x.id === sid) : rstyle, next = numberRounds(list, l.players.length, st, !!sid);
     const old = spots(rounds), now = spots(next), moved = next.map((t, i) => { const j = old.indexOf(now[i]); return j >= 0 && rounds[j][1] === t[1] ? null : 'r' + i; }).filter(Boolean);
-    set(S.update(s, x => { const ll = S.listById(x, id); if (sid) ll.roundStyle = sid; ll.tiers = next; }));
+    set(S.update(s, x => { const ll = S.listById(x, id); if (sid) ll.roundStyle = sid; ll.tiers = next; if (shut && shutNow.length) putShut(x, swallows(next, ll.players, shut)); }));
     if (moved.length) { setFresh(moved); setTimeout(() => setFresh(null), ms('slow') + 200); }
     return next;
   };
   const setRoundStyle = sid => putRounds(rounds, sid);
   // A number typed into a Draft Board list means they want numbered rounds, so the list switches to those.
   const nameRound = (list, i, text) => putRounds(renameRound(list, i, text), roundNo(text) && rstyle.id !== 'rounds' ? 'rounds' : null);
-  const landRound = n => putRounds(addRound(rounds, n, 'Round 0'));
+  const landRound = n => { const top = n > 0 && !rounds.some(t => t[0] === 0) ? 1 : 0, p = rounds.filter(t => t[0] <= n).length;
+    putRounds(addRound(rounds, n, 'Round 0'), null, shutNow.map(i => i + top + (i >= p ? 1 : 0))); };
+  const cutRound = i => { if (rounds[i]) putRounds(dropRound(rounds, i), null, shutNow.filter(k => k !== i).map(k => k > i ? k - 1 : k)); };
+  // Swipe a round left to delete it, like a tier in Rankings.
+  const sw = useSwipeRemove(key => cutRound(+key.slice(1)), [id, edit]);
   // Kyle (Dec 25, "I should still be able to change these"): tap a round's name to type over it, like a tier in Rankings, in and out of Edit.
-  const tapRound = e => { const inp = e.currentTarget; if (!inp.readOnly || TIERDRAG.on || (TIERDRAG.until || 0) > performance.now()) return; inp.readOnly = false; inp.blur(); inp.focus({ preventScroll: true }); const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (_) { } };
+  const tapRound = e => { const inp = e.currentTarget; if (!inp.readOnly || TIERDRAG.on || sw.open.current || (TIERDRAG.until || 0) > performance.now()) return; inp.readOnly = false; inp.blur(); inp.focus({ preventScroll: true }); const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (_) { } };
   const endRound = (e, t) => {
     const inp = e.currentTarget; if (inp.readOnly) return;
     inp.readOnly = true; const v = inp.value.trim(), i = rounds.indexOf(t);
     if (!v || v === t[1] || i < 0) { inp.value = t[1]; return; }
     const now = nameRound(rounds, i, v)[i]; inp.value = now ? now[1] : t[1];
   };
-  const roundsAt = n => items.filter(x => x.t && (n < l.players.length ? x.t[0] === n : x.t[0] >= n)).map(({ t, ri }) => { const key = 'r' + ri, k = rowAt.get(key), still = locked || fset;
-    return html`<div class=${cx('tier', 'lround', edit && 'editing', ro.dragging === k && 'lifted', fresh && fresh.includes(key) && 'fresh')} key=${key} data-key=${key} ref=${el => { if (el) ro.refs.current[k] = el; }} style=${ro.styleFor(k)}
-      data-k=${edit || still ? null : k} onPointerDown=${edit || still ? null : lift} onContextMenu=${e => !edit && e.preventDefault()}>
-      ${locked ? html`<span>${t[1]}</span>` : html`<div class="tn2"><input class="tn" readonly tabindex="-1" value=${t[1]} aria-label=${`${t[1]}. Tap to rename.`} enterkeyhint="done" autocomplete="off"
+  const roundsAt = n => items.filter(x => x.t && (n < l.players.length ? x.t[0] === n : x.t[0] >= n)).map(({ t, ri, shut, n: count }) => { const key = 'r' + ri, k = rowAt.get(key), still = locked || fset, swipe = !edit && !locked;
+    const fold = html`<${FoldBtn} name=${t[1]} n=${count || 0} shut=${!!shut} onOpen=${() => openFold(ri)} />`;
+    return html`<div class=${cx('tier', 'lround', shut && 'shut', swipe && 'swipe', edit && 'editing', ro.dragging === k && 'lifted', fresh && fresh.includes(key) && 'fresh')} key=${key} data-key=${key} ref=${el => { if (el) ro.refs.current[k] = el; }} style=${ro.styleFor(k)}
+      data-k=${edit || still ? null : k} onPointerDown=${!swipe ? null : e => { if (e.target.matches('input:not([readonly])')) return; if (!still) lift(e); tierSwipe(e, key, sw.open, sw.setOpen, sw.remove); }} onContextMenu=${e => !edit && e.preventDefault()}>
+      ${locked ? html`<span>${t[1]}</span>` : (x => swipe ? html`<div class="tface">${x}${fold}</div><button class="tdel" tabindex=${sw.openKey === key ? 0 : -1} onClick=${e => sw.remove(key, e.currentTarget.closest('.tier'))}>Remove</button>` : x)(html`<div class="tn2"><input class="tn" readonly tabindex="-1" value=${t[1]} aria-label=${`${t[1]}. Tap to rename.`} enterkeyhint="done" autocomplete="off"
         onMouseDown=${e => { if (e.currentTarget.readOnly) e.preventDefault(); }} onClick=${tapRound}
         onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } if (e.key === 'Escape') { e.currentTarget.value = t[1]; e.currentTarget.blur(); } }}
-        onBlur=${e => endRound(e, t)} /></div>`}
-      ${edit && html`<button class="ibtn tdelx" aria-label="Delete round" onClick=${() => putRounds(dropRound(rounds, rounds.indexOf(t)))}><${Icon} n="trash" s=${24} /></button>${ro.handle(k)}`}</div>`; });
+        onBlur=${e => endRound(e, t)} /></div>`)}
+      ${edit && html`<button class="ibtn tdelx" aria-label="Delete round" onClick=${() => cutRound(ri)}><${Icon} n="trash" s=${24} /></button>${fold}${ro.handle(k)}`}</div>`; });
   const seamAt = k => seam && (seam.n === k || (k === -1 && seam.n >= l.players.length)) && html`<${TierSeam} key="seam" seam=${seam} />`;
   // Kyle (Dec 23): rank numbers roll when players move (rm, groups and rankOf are set below, before this runs)
   useRankRoll(tblRef, l ? [id, edit, s.listRankMode, JSON.stringify(s.posPick || 0)].join('|') : 'gone', l ? l.players.join() + '|' + s.order[s.sport].join() : '',
@@ -240,6 +256,23 @@ export function ListDetail({ s, set, ui, id }) {
     out.sort((a, b) => (b[0].mine ? 1 : 0) - (a[0].mine ? 1 : 0));
     return none.length ? [...out, [{ id: 'none', name: 'No team' }, none]] : out;
   })() : null;
+  // Folding: with a filter on, everyone who fits shows, so nothing is folded then.
+  const folding = !fset && !locked && id !== 'compare'; let hd = null;
+  if (!teamSecs) items.forEach(x => { if (x.t) { hd = x; x.shut = folding && shutNow.includes(x.ri); x.n = 0; } else if (hd) { hd.n++; x.shut = hd.shut; } });
+  const teamShut = t => folding && !!teamSecs && shutNow.includes(t.id);
+  folds.current = () => {
+    const hide = new Set(teamSecs ? teamSecs.filter(x => teamShut(x[0])).flatMap(x => x[1]) : items.filter(x => x.pid && x.shut).map(x => x.pid)), d = dropped.current; dropped.current = null;
+    const quiet = id === 'keepers' && wasEdit.current !== edit; wasEdit.current = edit;   // the Keepers list changes shape in Edit
+    foldRows(tblRef.current, hide, quiet, d, win.sync);
+  };
+  const foldAt = y => { const el = headAt(tblRef.current, y), k = el && el.dataset.key; if (!k || !folding) return null;
+    const key = teamSecs ? k.slice(3) : +k.slice(1); return { el, key, shut: shutNow.includes(key) }; };
+  foldRef.current = {
+    only: id === 'keepers' || l.players.length < 2,
+    start: y => { const a = foldAt(y); if (!a || a.shut) return null; sw.close();
+      return tierFold(tblRef.current, a.el, y, () => set(S.setShut(sRef.current, fkey, a.key, true)), win.sync); },
+    open: y => { const a = foldAt(y); if (!a || !a.shut || y > a.el.getBoundingClientRect().bottom) return false; haptic(); openFold(a.key); return true; }
+  };
   // Kyle (Dec 22): hitters and pitchers are never ranked against each other (every Compare duel is hitter vs hitter or
   // pitcher vs pitcher), so the Compare list shows them as two sections, each with its own order and its own Rank button.
   // Edit shows the plain list.
@@ -296,13 +329,13 @@ export function ListDetail({ s, set, ui, id }) {
         ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} s=${s} id=${pid} rank=${rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && posCycler(s, set, pid))} c=${cg}
           rowRef=${el => { if (el) { el.dataset.k = k; el.dataset.key = pid; el.onpointerdown = e => liftG(e, g); } }}
           onOpen=${x => ui.push({ type: 'player', id: x, seq: ids })} actions=${rowActions(s, set, ui)} />`)}</div>`; })
-      : teamSecs ? teamSecs.map(([t, all]) => [t, all, all.filter(fok)]).filter(x => x[2].length).map(([t, all, ids]) => html`<div class="tier kthead" key=${'kt-' + t.id}><span>${t.name}</span>${t.id !== 'none' && html`<button class="kcopen" aria-label=${`See ${t.name} as cards`} onClick=${() => ui.sheet({ type: 'keepcards', team: t, ids: all })}><${KcIcon} /></button>`}</div>
+      : teamSecs ? teamSecs.map(([t, all]) => [t, all, all.filter(fok)]).filter(x => x[2].length).map(([t, all, ids]) => html`<div class=${cx('tier', 'kthead', teamShut(t) && 'shut')} key=${'kt-' + t.id} data-key=${'kt-' + t.id}><span>${t.name}</span><${FoldBtn} name=${t.name} n=${all.length} shut=${teamShut(t)} onOpen=${() => openFold(t.id)} />${t.id !== 'none' && html`<button class="kcopen" aria-label=${`See ${t.name} as cards`} onClick=${() => ui.sheet({ type: 'keepcards', team: t, ids: all })}><${KcMini} s=${s} ids=${all} /></button>`}</div>
         ${ids.map((pid, k) => html`<${PlayerRow} key=${pid} lazy=${kw++} win=${win} s=${s} id=${pid} rank=${rkCell(rankOf(pid, all.indexOf(pid)), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${c}
           onOpen=${x => ui.push({ type: 'player', id: x, seq: teamSecs.flatMap(t => t[1]).filter(fok) })} actions=${rowActions(s, set, ui)} />`)}`)
       : /* one flat keyed list, so a moved row can't land in another's place (same as Rankings) */ l.players.flatMap((pid, k) => locked && l.kind === 'prediction' && k < 5 ? (k === 0 ? html`<${PredCards} key="predcards" ids=${l.players} ui=${ui} listId=${l.id} />` : null) : [l.kind === 'prediction' && k === 5 && html`<div class="tier predcut" key="predcut"><span>Also in the running</span></div>`, ...roundsAt(k), seamAt(k), html`<${PlayerRow} key=${pid} n=${k} lazy=${k} win=${win} s=${s} id=${pid} rank=${edit ? rkCell(k + 1) : rkCell(rankOf(pid, k), rm[0] === 'pos' && posPick(s, pid), rm[0] === 'pos' && !edit && posCycler(s, set, pid))} c=${edit ? null : c}
         rowRef=${el => { if (el) { ro.refs.current[rowAt.get(pid)] = el; if (edit) { delete el.dataset.k; el.onpointerdown = null; } else { el.dataset.k = rowAt.get(pid); el.dataset.key = pid; el.onpointerdown = fset ? null : lift; } } }} style=${fok(pid) ? ro.styleFor(rowAt.get(pid)) : 'display:none'} dragging=${ro.dragging === rowAt.get(pid)}
         onOpen=${edit ? null : x => ui.push({ type: 'player', id: x, seq: { list: l.id } })} actions=${edit ? null : rowActions(s, set, ui)}
-        trailing=${edit && html`<button class="ibtn sm rmx" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(rowAt.get(pid))}`} />`, (k + 1) % adEvery(s) === 0 && html`<${AdRow} key=${'ad-' + k} show=${!!s.ads && !edit} ui=${ui} seed=${(k + 1) / adEvery(s)} />`].filter(Boolean))}
+        trailing=${edit && html`<button class="ibtn sm rmx" aria-label="Remove" onClick=${e => { e.stopPropagation(); set(S.toggleInList(s, id, [pid], false)); }}><${Icon} n="closec" s=${28} /></button>${ro.handle(rowAt.get(pid))}`} />`, (k + 1) % adEvery(s) === 0 && html`<${AdRow} key=${'ad-' + k} show=${!!s.ads && !edit && !(items[rowAt.get(pid)] || {}).shut} ui=${ui} seed=${(k + 1) / adEvery(s)} />`].filter(Boolean))}
       ${!teamSecs && roundsAt(l.players.length)}${!teamSecs && seamAt(-1)}
       ${!locked && !grpSecs && (groups.hitters.length > 1 || groups.pitchers.length > 1) && html`<div class="btnrow">
         <button class="ghost" onClick=${() => { const g = groups.hitters.length > 1 ? 'hitters' : 'pitchers'; ui.goCompare(g, groups[g], l.name); }}><${Icon} n="clist" s=${24} />Rank in Compare</button>

@@ -323,7 +323,6 @@ button:disabled{opacity:.4;cursor:default}
 /* profile */
 .me{display:flex;align-items:center;gap:14px;margin:8px 16px 0;padding:16px;border-radius:8px;background:var(--blue);color:#fff}
 .avatar{width:58px;height:58px;border-radius:50%;background:var(--blue2);display:grid;place-items:center;color:var(--gold);flex:none}
-.mename{background:none;border:0;color:#fff;font-size:22px;font-weight:700;width:100%;outline:none;padding:2px 0}
 .me small{opacity:.85;font-weight:500;font-size:13px}
 
 /* compare landing */
@@ -2209,9 +2208,13 @@ button.xclose.xclose svg{width:30px;height:30px}
 /* Kyle (Dec 22): the duel's player names open the player card */
 .duel .panel .pname{cursor:pointer;-webkit-tap-highlight-color:transparent}
 /* Kyle (Dec 22): cards button on each Keepers team header, where the 6/6 count was (js/keepercards.js) */
-.app .tier.kthead .kcopen{flex:none;width:44px;height:44px;margin-right:-8px;display:grid;place-items:center;color:var(--sport)}
-.app.night .tier.kthead .kcopen{color:var(--sport-light)}
-.kcopen svg{transition:transform var(--m-fast) var(--e-move)}.kcopen:active svg{transform:scale(.88)}
+.app .tier.kthead .kcopen{flex:none;width:44px;height:44px;margin-right:-6px;display:grid;place-items:center}
+/* the team's first two keepers as tiny square-cornered cards; a press fans them out a little */
+.kcmini{position:relative;width:36px;height:34px}
+.kcmini i{position:absolute;left:8px;top:3px;width:20px;height:28px;box-sizing:border-box;border:1.5px solid #fff;overflow:hidden;box-shadow:0 0 0 .5px #03102e40,0 1px 3px #03102e59;transform:rotate(7deg) translateX(3px);transition:transform var(--m-fast) var(--e-move)}
+.kcmini i:first-child:not(:last-child){transform:rotate(-11deg) translateX(-6px)}
+.kcmini img{position:absolute;left:50%;bottom:0;width:30px;height:auto;margin-left:-15px;display:block}
+.kcopen:active .kcmini i{transform:rotate(12deg) translateX(6px)}.kcopen:active .kcmini i:first-child:not(:last-child){transform:rotate(-17deg) translateX(-8px)}
 /* Kyle (Dec 22): Avoid <-> Target swap. The old colour (--owash/--oneon) holds while the drawer is open, then the new
    colour sweeps in over it as the drawer closes: one motion, no white in between, no fade. wash-swa = was Avoid. */
 .prow:is(.wash-swa,.wash-swa-hold)>.rmain{--owash:#D801012e;--oneon:#FF1F4A26}
@@ -2708,3 +2711,12 @@ button.xclose.xclose svg{width:30px;height:30px}
    of the list) came back ABOVE the column bar, leaving an 88px gap. Rankings now keeps that room with an ::after, which
    is always last. */
 .rtable.fabpad::after{content:'';display:block;height:88px;flex:none}
+
+/* Kyle (Dec 26, picked "1"): the top of Profile = name, @username, when your rankings last changed. Tap it to edit. */
+.mego{flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}
+.mego>b{display:flex;align-items:center;gap:6px;font-size:22px;line-height:28px;font-weight:700}
+.mego>b>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mego>b>.ic{flex:none;opacity:.7}
+.mego>.meat{display:block;margin-bottom:4px;font-size:15px;line-height:20px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.mego>small{display:block;line-height:18px}
+.melabel{display:block;padding:0 16px;font-size:14px;font-weight:600;color:var(--ink)}
+.meuser{position:relative}.meuser>span{position:absolute;left:28px;top:4px;line-height:44px;font-size:16px;color:var(--mid)}.meuser>.fbname{padding-left:30px}

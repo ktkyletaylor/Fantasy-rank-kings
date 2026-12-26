@@ -10,7 +10,7 @@ import { isAuction, priceOf, isSetPrice, byPrice, playRows, snapRows } from '../
 import { useRankRoll, FilterChips } from '../moments.js';
 import { nm, cx, statLabel, VLABEL, isV, useAdp, adpGap, Sheet, Header, IconBtn, TextBtn, haptic, TIERDRAG, reduceMotion } from './shared.js';
 import { colsFor, applyV, LeadBtn, ColHead, leadersOf, sortByV, useRowWindow, rkCell, posPick, posCycler, PlayerRow, sortByPct, sortByStat, rowActions, statKeys } from './table.js';
-import { useReorder, SEAM0, usePullDown, useTierSpread, holdTierDrag, holdLift, tierSwipe, TierSeam, tierFold, unfoldRows } from './gestures.js';
+import { useReorder, SEAM0, usePullDown, useTierSpread, holdTierDrag, holdLift, tierSwipe, TierSeam, tierFold, foldRows, headAt, FoldBtn, useSwipeRemove } from './gestures.js';
 import { LeagueBtn } from './leagues.js';
 import * as S from '../store.js';
 import { snapBoard, swapBoard } from './boardswap.js';
@@ -106,22 +106,7 @@ export function Rankings({ s, set, ui }) {
     try { dispatchEvent(new CustomEvent('frk:tierplus', { detail: { board, tiers: tiers.length } })); } catch (e) { }
   };
   // Kyle (Dec 22): tap a tier's name to rename it; swipe it left to remove it (see tierSwipe).
-  const [tOpenKey, setTOpen] = useState(null); const tOpen = useRef(null);
-  const closeOpenTier = () => { const o = tOpen.current; if (o) { o.put(0); tOpen.current = null; setTOpen(null); } };
-  useEffect(() => {
-    if (!tOpenKey) return;
-    const off = e => { const o = tOpen.current; if (o && !(e.target.closest && e.target.closest('.tdel') && o.el.contains(e.target))) { closeOpenTier(); if (o.el.contains(e.target)) TIERDRAG.until = performance.now() + 400; } };
-    document.addEventListener('pointerdown', off, true); return () => document.removeEventListener('pointerdown', off, true);
-  }, [tOpenKey]);
-  useEffect(() => { closeOpenTier(); }, [board, edit]);
-  const removeTier = (key, el) => {
-    // Slides the rest of the way off, then the gap closes and the rows below rise into it.
-    tOpen.current = null; setTOpen(null);
-    const face = el.querySelector(':scope>.tface'), del = el.querySelector(':scope>.tdel');
-    if (face) face.style.transform = `translateX(${-el.offsetWidth}px)`; if (del) del.style.width = el.offsetWidth + 'px';
-    setTimeout(() => { el.style.height = el.offsetHeight + 'px'; el.offsetHeight; el.classList.add('gone'); el.style.height = '0px'; }, ms('base'));
-    setTimeout(() => dropTier(key), ms('base') * 2 + 20);
-  };
+  const { openKey: tOpenKey, setOpen: setTOpen, open: tOpen, close: closeOpenTier, remove: removeTier } = useSwipeRemove(key => dropTier(key), [board, edit]);
   // Kyle (Dec 22): the name is a read-only field; a tap makes it editable and focuses it inside the tap itself, which is
   // what iOS needs to bring the keyboard up (and keep it up). Done/Enter or tapping away saves.
   const tapTier = (e, key) => {
@@ -238,26 +223,16 @@ export function Rankings({ s, set, ui }) {
   };
   const dropped = useRef(null), foldBoard = useRef(null);
   folds.current = () => {
-    const t = tableRef.current; if (!t) return;
-    const hide = new Set(items.filter(x => x.t === 'p' && x.shut).map(x => x.id)), same = foldBoard.current === board, opened = []; foldBoard.current = board;
-    t.querySelectorAll(':scope>.prow[data-pid]').forEach(el => {
-      const want = hide.has(el.dataset.pid), had = 'shut' in el.dataset;
-      if (want && !had) el.dataset.shut = ''; else if (!want && had) { delete el.dataset.shut; opened.push(el); }
-    });
-    const d = dropped.current; dropped.current = null;
-    if (same && opened.length) unfoldRows(t, opened, d && t.querySelector(`:scope>.prow[data-pid="${CSS.escape(d)}"]`), win.sync);
+    const same = foldBoard.current === board, d = dropped.current; foldBoard.current = board; dropped.current = null;
+    foldRows(tableRef.current, new Set(items.filter(x => x.t === 'p' && x.shut).map(x => x.id)), !same, d, win.sync);
   };
-  const tierAt = y => {                                   // the tier heading over this spot on the screen
-    const t = tableRef.current, hs = t ? [...t.querySelectorAll(':scope>.tier[data-key]')].filter(h => h.getBoundingClientRect().top <= y) : [], el = hs[hs.length - 1];
-    return el && [el, items.find(x => x.t === 'tier' && !x.eta && x.key === el.dataset.key)];
-  };
+  const tierAt = y => { const el = headAt(tableRef.current, y); return el && [el, items.find(x => x.t === 'tier' && !x.eta && x.key === el.dataset.key)]; };
   foldRef.current = {
     start: y => { const a = tierAt(y); if (!a || !a[1] || a[1].shut) return null; closeOpenTier(); const name = a[1].name;
       return tierFold(tableRef.current, a[0], y, () => { const c = sNow.current; if (c.board === board) set(S.setShut(c, board, name, true)); }, win.sync); },
     open: y => { const a = tierAt(y); if (!a || !a[1] || !a[1].shut || y > a[0].getBoundingClientRect().bottom) return false; haptic(); openTier(a[1].name); return true; }
   };
-  const foldBtn = it => html`<button class="tct" tabindex=${it.shut ? 0 : -1} aria-hidden=${!it.shut} aria-label=${`Open ${it.name}, ${it.n} player${it.n === 1 ? '' : 's'}`}
-    onPointerDown=${e => e.stopPropagation()} onClick=${() => { if ((TIERDRAG.until || 0) < performance.now()) openTier(it.name); }}><span>${it.n} player${it.n === 1 ? '' : 's'}</span><${Icon} n="down" s=${20} /></button>`;
+  const foldBtn = it => html`<${FoldBtn} name=${it.name} n=${it.n} shut=${it.shut} onOpen=${() => openTier(it.name)} />`;
 
   const pidx = {}; ids.forEach((id, i) => { pidx[id] = i; });
   const sNow = useRef(s); sNow.current = s;

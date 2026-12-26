@@ -41,20 +41,23 @@
   background:linear-gradient(#ffffff57,#ffffff2b 30%,#ffffff24 70%,#ffffff40);
   box-shadow:inset 0 0 0 1px #ffffff85,inset 0 0 0 .7em #ffffff1a,inset 0 0 0 .8em #ffffff47,inset 0 -.5em .6em #0000002e}
 .kc-slab.kc-b{position:absolute;inset:0}
-.kc-label{position:relative;display:flex;align-items:center;gap:.9em;height:5.4em;padding:0 1.1em;border-radius:.6em;background:#fff;color:#15223D;box-shadow:0 0 0 .22em #00000038,0 0 0 .32em #ffffff40}
+.kc-label{position:relative;display:flex;align-items:center;gap:.9em;height:5.4em;padding:0 1.1em;border-radius:0;background:#fff;color:#15223D;box-shadow:0 0 0 .22em #00000038,0 0 0 .32em #ffffff40}
 .kc-label .kc-cr{color:#B98500;flex:none}.kc-label .kc-cr svg{width:2.4em;height:2.4em}
 .kc-label div{flex:1}.kc-label b{display:block;font-size:1.5em;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kc-label small{display:block;font-size:1.3em;font-weight:600;line-height:1.25;color:#5F6D74;white-space:nowrap}
 .kc-label .kc-rk{flex:none;text-align:center}.kc-label .kc-rk b{font-size:2.3em;line-height:1;font-variant-numeric:tabular-nums}
 .kc-ridge{position:relative;height:1.35em}
 .kc-ridge::after{content:"";position:absolute;left:-1em;right:-1em;top:.62em;height:1px;background:#ffffff70;box-shadow:0 1px 0 #0000003d}
-.kc-card{position:relative;height:40em;border-radius:1em;overflow:hidden;background:var(--tc);color:#fff;box-shadow:0 0 0 .22em #00000047,0 0 0 .32em #ffffff4d}
+/* Kyle, Dec 26: hard edges, like a real card. Only the clear case is rounded; the card and everything printed on it is square. */
+.kc-card{position:relative;height:40em;border-radius:0;overflow:hidden;background:var(--tc);color:#fff;box-shadow:0 0 0 .22em #00000047,0 0 0 .32em #ffffff4d}
 .kc-nm{position:absolute;z-index:3;left:1.6em;top:1.4em;line-height:1}
 .kc-nm small{display:block;font-size:1.5em;font-weight:600}.kc-nm b{display:block;font-weight:700;line-height:1.15;letter-spacing:-.01em;white-space:nowrap}
 .kc-nm span{display:block;font-size:1.3em;font-weight:600;margin-top:.35em}
 .kc-shine{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.kc-f .kc-nm{text-shadow:0 1px 2px #00000080,0 0 .8em #0000004d}
 .kc-ph{position:absolute;z-index:1;left:50%;bottom:6.2em;width:32em;height:25.33em;margin-left:-16em; pointer-events:none}
+/* Kyle, Dec 26: our logo in white, where a card maker's mark goes, and the Future Stars seal by the shoulder of the NA keepers */
+.kc-logo{position:absolute;z-index:3;right:1.5em;top:1.5em;width:4em}.kc-logo svg{width:100%;height:auto}
+.kc-future{position:absolute;z-index:3;right:.3em;bottom:7.3em;width:9em;height:9em;pointer-events:none}
 /* No photo: Kyle's cap silhouette at its true shape, sized so the cap, shoulders and bottom edge sit where a real photo's do,
    in a lighter tone of the team colour. The grey art goes faintly on top for the cap's own lines. */
 .kc-ph.kc-sil{height:auto;width:26em;margin-left:-13em;aspect-ratio:var(--ar);background:linear-gradient(color-mix(in srgb,var(--tc) 50%,#D5DEE6),color-mix(in srgb,var(--tc) 72%,#9AA8B4));-webkit-mask:var(--sil) 50% 100%/100% 100% no-repeat;mask:var(--sil) 50% 100%/100% 100% no-repeat}
@@ -71,9 +74,9 @@
 .kc-stock{display:flex;flex-direction:column;background:#F6F1E6;color:#1B2230;
   --ink:color-mix(in srgb,var(--tc) 82%,#000);--line:#1b223029}
 .kc-stock h4,.kc-stock p{margin:0}
-.kc-bh{position:relative;flex:none;height:8em;overflow:hidden;background:var(--tc);color:#fff;text-shadow:0 1px 2px #000000a6,0 0 .7em #00000080}
+.kc-bh{position:relative;flex:none;height:8em;overflow:hidden;background:var(--tc);color:#fff}
 .kc-bh .kc-shine{inset:0 0 auto;height:40em}
-.kc-no{position:absolute;z-index:2;right:.9em;top:.9em;display:flex;align-items:baseline;gap:.3em;padding:.1em .6em;border-radius:.4em;background:#F6F1E6;color:#1B2230;text-shadow:none}
+.kc-no{position:absolute;z-index:2;right:.9em;top:.9em;display:flex;align-items:baseline;gap:.3em;padding:.1em .6em;background:#F6F1E6;color:#1B2230}
 .kc-no small{font-size:1em;font-weight:600}.kc-no b{font-size:1.3em;font-weight:700}
 .kc-bn{position:absolute;z-index:2;left:10.4em;bottom:.9em;line-height:1}
 .kc-bn small{display:block;font-size:1.3em;font-weight:600}.kc-bn b{display:block;font-weight:700;line-height:1.15;letter-spacing:-.01em;white-space:nowrap}.kc-bn span{display:block;font-size:1.1em;font-weight:600;margin-top:.2em;white-space:nowrap}
@@ -83,12 +86,12 @@
 .kc-vit span{font-size:1.1em;line-height:1.4;white-space:nowrap}.kc-vit b{font-weight:700}
 .kc-pap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:calc(var(--z,1)*.6em);padding:.7em 1.1em .6em}
 .kc-pap h4{font-size:calc(var(--z,1)*1.15em);font-weight:700;line-height:1.2;color:var(--ink);display:flex;justify-content:space-between;align-items:center}
-.kc-pap h4 small{font-size:.84em;font-weight:600;color:#4A5263;display:flex;align-items:center;gap:.4em}.kc-pap h4 i{width:.9em;height:.9em;border-radius:.2em;background:#FABD1B}
+.kc-pap h4 small{font-size:.84em;font-weight:600;color:#4A5263;display:flex;align-items:center;gap:.4em}.kc-pap h4 i{width:.9em;height:.9em;background:#FABD1B}
 .kc-two{display:grid;grid-template-columns:1.5fr 1fr;gap:1.3em}.kc-two.kc-one{grid-template-columns:1fr}
 .kc-res p{font-size:calc(var(--z,1)*1.05em);line-height:1.25;margin-top:.25em;font-weight:500}
 .kc-bar{display:grid;grid-template-columns:1fr auto;align-items:baseline;margin-top:calc(var(--z,1)*.2em)}
 .kc-bar small{font-size:calc(var(--z,1)*1em);font-weight:600;line-height:1.2}.kc-bar b{font-size:calc(var(--z,1)*1em);font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
-.kc-bar i{grid-column:1/-1;height:.4em;border-radius:.3em;background:linear-gradient(var(--ink) 0 0) 0 0/var(--v) 100% no-repeat #1b22301f}
+.kc-bar i{grid-column:1/-1;height:.4em;background:linear-gradient(var(--ink) 0 0) 0 0/var(--v) 100% no-repeat #1b22301f}
 .kc-rec table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;margin-top:.2em}.kc-rec table+h4{margin-top:.6em}
 .kc-rec th,.kc-rec td{padding:0 .2em 0 0;text-align:right;white-space:nowrap;font-size:1.03em;line-height:calc(var(--z,1)*var(--z,1)*1.55);font-weight:500}
 .kc-rec th{font-size:.95em;line-height:1.7;font-weight:700;color:#fff;background:var(--ink)}

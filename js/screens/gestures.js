@@ -187,7 +187,7 @@ export function usePullDown(ref, onPull, enabled = true) {
 // Kyle (Dec 26, "Pinch to collapse a tier!"): two fingers closing fold the tier between them (fold, see tierFold below);
 // two fingers opening over a folded tier open it again. The first few pixels decide which one it is.
 const SEAM = 48, SEAM_GO = 36, WHEEL_D = 160;
-export function useTierSpread(ref, enabled, onOpen, onLand, fold) {   // fold: ref to { start(y) -> { to(r), end() } | null, open(y) -> bool }
+export function useTierSpread(ref, enabled, onOpen, onLand, fold) {   // fold: ref to { start(y) -> { to(r), end() } | null, open(y) -> bool, only: true = no pulling apart here }
   const [seam, setSeam] = useState(null);           // { n, h, phase: 'pull' | 'name' | 'shut' }
   const sr = useRef(null); sr.current = seam;
   const cbRef = useRef(onOpen); cbRef.current = onOpen; const landRef = useRef(onLand); landRef.current = onLand;
@@ -204,7 +204,7 @@ export function useTierSpread(ref, enabled, onOpen, onLand, fold) {   // fold: r
     const pinch = (y, out) => {                          // which gesture is this? out = the fingers are opening
       TIERDRAG.pinch = true; el.dataset.pinch = '1';
       const F = fold && fold.current;
-      if (out) { if (F && F.open(y)) g.mode = 'none'; else pull(y); }
+      if (out) { if (F && F.open(y)) g.mode = 'none'; else if (F && F.only) g.mode = 'none'; else pull(y); }
       else { g.f = F ? F.start(y) : null; g.mode = g.f ? 'fold' : 'none'; }
     };
     const release = () => {
@@ -550,6 +550,50 @@ export function tierSwipe(e, key, open, setOpen, onRemove) {
     else { put(0); if (open.current && open.current.el === el) { open.current = null; setOpen(null); } }
   };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+
+// Which rows are folded right now (hide = a Set of player ids). Rows that come out grow back, unless quiet; keep = the id of
+// a player just dropped in. Used by Rankings and by the lists.
+export function foldRows(table, hide, quiet, keep, sync) {
+  if (!table) return; const opened = [];
+  table.querySelectorAll(':scope>.prow[data-pid]').forEach(el => {
+    const want = hide.has(el.dataset.pid), had = 'shut' in el.dataset;
+    if (want && !had) el.dataset.shut = ''; else if (!want && had) { delete el.dataset.shut; opened.push(el); }
+  });
+  if (!quiet && opened.length) unfoldRows(table, opened, keep && table.querySelector(`:scope>.prow[data-pid="${CSS.escape(keep)}"]`), sync);
+}
+// The tier heading over this spot on the screen.
+export const headAt = (table, y) => table ? [...table.querySelectorAll(':scope>.tier[data-key]')].filter(h => h.getBoundingClientRect().top <= y).pop() : null;
+// "5 players ⌄" at the right of a folded heading; tap to open.
+export const FoldBtn = ({ name, n, shut, onOpen }) => { const t = `${n} player${n === 1 ? '' : 's'}`;
+  return html`<button class="tct" tabindex=${shut ? 0 : -1} aria-hidden=${!shut} aria-label=${`Open ${name}, ${t}`}
+    onPointerDown=${e => e.stopPropagation()} onClick=${() => { if ((TIERDRAG.until || 0) < performance.now()) onOpen(); }}><span>${t}</span><${Icon} n="down" s=${20} /></button>`; };
+
+// Swiping a heading left (tierSwipe above): which one is open, and how a removed one leaves. onGone(key) takes it off the board.
+export function useSwipeRemove(onGone, deps) {
+  const [openKey, setOpen] = useState(null), open = useRef(null), gone = useRef(onGone); gone.current = onGone;
+  const close = () => { const o = open.current; if (o) { o.put(0); open.current = null; setOpen(null); } };
+  useEffect(() => {
+    if (!openKey) return;
+    const off = e => { const o = open.current; if (o && !(e.target.closest && e.target.closest('.tdel') && o.el.contains(e.target))) { close(); if (o.el.contains(e.target)) TIERDRAG.until = performance.now() + 400; } };
+    document.addEventListener('pointerdown', off, true); return () => document.removeEventListener('pointerdown', off, true);
+  }, [openKey]);
+  useEffect(() => { close(); }, deps);
+  const remove = (key, el) => {
+    // Slides the rest of the way off, then the gap closes and the rows below rise into it.
+    open.current = null; setOpen(null);
+    const face = el.querySelector(':scope>.tface'), del = el.querySelector(':scope>.tdel');
+    if (face) face.style.transform = `translateX(${-el.offsetWidth}px)`; if (del) del.style.width = el.offsetWidth + 'px';
+    setTimeout(() => { el.style.height = el.offsetHeight + 'px'; el.offsetHeight; el.classList.add('gone'); el.style.height = '0px'; }, ms('base'));
+    setTimeout(() => {
+      gone.current(key);
+      // A list's rounds are keyed by place, so the next round can take over this element: hand it back as it was.
+      const on = [el, face, del].filter(Boolean); on.forEach(x => { x.style.transition = 'none'; });
+      el.style.height = ''; el.classList.remove('gone'); if (face) face.style.transform = ''; if (del) del.style.width = '';
+      requestAnimationFrame(() => on.forEach(x => { x.style.transition = ''; }));
+    }, ms('base') * 2 + 20);
+  };
+  return { openKey, setOpen, open, close, remove };
 }
 
 export function TierSeam({ seam, suggest, text, onSave, onCancel, onGrip }) {

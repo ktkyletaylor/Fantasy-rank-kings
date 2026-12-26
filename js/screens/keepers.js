@@ -17,7 +17,13 @@ const slotTxt = (s, c) => { const m = S.keepLimit(s); return m.reg === Infinity 
 const limitTxt = s => { const m = S.keepLimit(s); return m.reg === Infinity ? 'Teams can keep everyone.' : `Each team keeps ${m.na ? `${m.reg + m.na}: ${m.reg} regular and ${m.na} NA` : m.reg}.`; };
 // Kyle (Dec 22): the cards button on a Keepers team header (it replaced the 6/6 count) opens that team as cards in clear
 // cases. The cards live in js/keepercards.js + css/keepercards.css, loaded the first time; this hands them the live team.
-export const KcIcon = () => html`<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="8" y="4" width="12" height="17" rx="2.5" /><path d="M5 8v12.5A3.5 3.5 0 0 0 8.5 24H17M23 8v9M11.5 16.5h5" /></svg>`;
+// Kyle (Dec 26, "not sure I love this icon... a fun little Easter egg"): no icon. The button is the team's own first two cards,
+// tiny and tilted. The one in front is the card that opens first.
+export function KcMini({ s, ids }) {
+  const na = id => !!s.keeperOf?.[id]?.na, two = [...ids.filter(id => !na(id)), ...ids.filter(na)].slice(0, 2).reverse();
+  return html`<span class="kcmini" aria-hidden="true">${two.map(id => { const p = BY_ID[id];
+    return html`<i key=${id} style=${{ background: S.teamColor(p.team) }}><img src=${PHOTOS[id] || (p.img ? IMG(id) : silOf(p))} alt="" loading="lazy" draggable="false" /></i>`; })}</span>`;
+}
 export function KeeperCards({ s, ui, team, ids, onClose }) {
   const ref = useRef(null), ics = useRef(null);
   useEffect(() => {

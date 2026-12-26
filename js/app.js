@@ -20,7 +20,7 @@ import { FilterSheet, ColsSheet } from './screens/filters.js';
 import { AdpSheet, PlayerCard } from './screens/card.js';
 import { Lists, ListDetail, NewListSheet, PickSheet, AddToSheet } from './screens/lists.js';
 import { ShareSheet } from './screens/share.js';
-import { AutoBackups, RestoreSheet, FeedbackSheet, SettingsPage, TeamColors, Profile } from './screens/profile.js';
+import { AutoBackups, RestoreSheet, FeedbackSheet, MeSheet, SettingsPage, TeamColors, Profile } from './screens/profile.js';
 import { FindColsSheet, Find } from './screens/find.js';
 import { MotionLab } from './screens/motionlab.js';
 import { Hearts } from './screens/hearts.js';
@@ -93,7 +93,8 @@ function App({ boot }) {
   const sRef = useRef(s); sRef.current = s;
 
   const fullRef = useRef(0);
-  const set = ns => {
+  const set = ns0 => {
+    const ns = S.stampRanked(sRef.current, ns0);
     setS(ns);
     if (S.save(ns)) return;
     // The phone's storage is full: old automatic backups make room before anything is lost; say so if that wasn't enough.
@@ -107,7 +108,11 @@ function App({ boot }) {
   // An empty page gets its rankings back from there; a board with work in it is never replaced without asking.
   useEffect(() => { const when = t => B.whenText(t).replace(/^(Today|Yesterday)/, m => m.toLowerCase());
     Copy.connect({ get: () => sRef.current, read: raw => B.readAuto({ raw }),
-      back: (x, t) => { ui.closeTour(); set(S.fromSave(x)); ui.toast(`Your rankings from ${when(t)} are back`, 'green'); },
+      back: (x, t) => { set(S.fromSave(x));
+        // Kyle (Dec 26, "make the splash hit a little longer"): in Claude the page often opens empty, so the welcome splash
+        // starts and this restore used to close it after about a second. The logo now stays up a second longer first.
+        const go = () => { ui.closeTour(); ui.toast(`Your rankings from ${when(t)} are back`, 'green'); };
+        if (NEW_USER && ms('base') > 1) setTimeout(go, 1000); else go(); },
       found: (x, t) => ui.toast(`Found your rankings from ${when(t)}`, '', { label: 'Bring back', run: () => { B.autoBackup('restore'); set(S.fromSave(x)); } }) }); }, []);
   useEffect(() => Copy.note(s), [s]);
   useEffect(() => {
@@ -273,6 +278,7 @@ function App({ boot }) {
       ${sheet.type === 'price' && html`<${PriceSheet} ...${props} Sheet=${Sheet} id=${sheet.id} name=${nm(BY_ID[sheet.id])} fromBoard=${sheet.fromBoard} onClose=${shutSheet} />`}
       ${sheet.type === 'restore' && html`<${RestoreSheet} ...${props} onClose=${shutSheet} />`}
       ${sheet.type === 'autobk' && html`<${AutoBackups} ...${props} onClose=${shutSheet} />`}
+      ${sheet.type === 'me' && html`<${MeSheet} ...${props} onClose=${shutSheet} />`}
       ${sheet.type === 'feedback' && html`<${FeedbackSheet} ...${props} onClose=${shutSheet} />`}
       ${sheet.type === 'share' && html`<${ShareSheet} ...${props} title=${sheet.title} ids=${sheet.ids} poll=${sheet.poll} list=${sheet.list} onClose=${shutSheet} />`}
     </div>`}
@@ -312,7 +318,7 @@ class Guard extends Component {
     const say = t => this.setState({ note: t });
     const fresh = () => {   // rankings, tiers, lists and keepers stay; view settings and a Compare set in progress go
       const s = S.load({ saved: true }), b = S.initialState();
-      for (const k of ['name', 'order', 'tiers', 'tierSys', 'lists', 'statHearts', 'keeperTeams', 'keeperOf', 'prices', 'teamColors', 'rankedCount', 'crowned', 'settled', 'newsLinks', 'format', 'scoring', 'leagues', 'activeLeague']) if (s[k] !== undefined) b[k] = s[k];
+      for (const k of ['name', 'username', 'order', 'tiers', 'tierSys', 'lists', 'statHearts', 'keeperTeams', 'keeperOf', 'prices', 'teamColors', 'rankedCount', 'rankedAt', 'crowned', 'settled', 'newsLinks', 'format', 'scoring', 'leagues', 'activeLeague']) if (s[k] !== undefined) b[k] = s[k];
       B.autoBackup('reset'); E.dropAllSets(); S.save(b); location.reload();
     };
     return html`<div class="app"><div class="screen"><div class="scroll body" role="alert" style="padding:calc(var(--sat, 0px) + 72px) 24px 24px">
