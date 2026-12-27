@@ -2720,3 +2720,9 @@ button.xclose.xclose svg{width:30px;height:30px}
 .mego>small{display:block;line-height:18px}
 .melabel{display:block;padding:0 16px;font-size:14px;font-weight:600;color:var(--ink)}
 .meuser{position:relative}.meuser>span{position:absolute;left:28px;top:4px;line-height:44px;font-size:16px;color:var(--mid)}.meuser>.fbname{padding-left:30px}
+
+/* Kyle (Dec 26): "Tier names sheet should be darker". Night only: sheet = darkest, chips on it = dark navy, like the Add to list sheet. */
+.app.night .sheet.tierpick{background:var(--black)}
+/* While you type in it, the sheet grows so the name field sits above the keyboard. */
+.sheet.tierpick{transition:height var(--m-base) var(--e-move),max-height var(--m-base) var(--e-move)}
+.sheet.tierpick:has(.tpown input:focus){height:92%;max-height:92%}

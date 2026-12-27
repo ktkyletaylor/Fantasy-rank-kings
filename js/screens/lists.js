@@ -8,7 +8,7 @@ import { PREDICTIONS, PREDICT_SEASON } from '../sharecard.js';
 import { useRankRoll, FilterChips } from '../moments.js';
 import { nm, posLabel, cx, useAdp, Thumb, Meta, Portrait, AV_ICONS, PLAIN, ListBadge, TIERDRAG, Marks, Sheet, Header, IconBtn, TextBtn, lockStamp, haptic } from './shared.js';
 import { colsFor, cmpCols, CmpRank, LeadBtn, ColHead, leadersOf, useRowWindow, rkCell, posPick, posCycler, PlayerRow, rowActions } from './table.js';
-import { useReorder, useTierSpread, holdLift, TierSeam, usePullDown, SEAM0, tierSwipe, tierFold, foldRows, headAt, FoldBtn, useSwipeRemove } from './gestures.js';
+import { useReorder, useTierSpread, holdLift, TierSeam, usePullDown, SEAM0, tierSwipe, tierFold, foldRows, headAt, FoldBtn, useSwipeRemove, makeRoom, leaveRoom } from './gestures.js';
 import { BUILTIN_LISTS } from './filters.js';
 import { useSlideSelect } from './slidesel.js';
 import { KcMini } from './keepers.js';
@@ -204,10 +204,10 @@ export function ListDetail({ s, set, ui, id }) {
   // Swipe a round left to delete it, like a tier in Rankings.
   const sw = useSwipeRemove(key => cutRound(+key.slice(1)), [id, edit]);
   // Kyle (Dec 25, "I should still be able to change these"): tap a round's name to type over it, like a tier in Rankings, in and out of Edit.
-  const tapRound = e => { const inp = e.currentTarget; if (!inp.readOnly || TIERDRAG.on || sw.open.current || (TIERDRAG.until || 0) > performance.now()) return; inp.readOnly = false; inp.blur(); inp.focus({ preventScroll: true }); const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (_) { } };
+  const tapRound = e => { const inp = e.currentTarget; if (!inp.readOnly || TIERDRAG.on || sw.open.current || (TIERDRAG.until || 0) > performance.now()) return; inp.readOnly = false; inp.blur(); inp.focus({ preventScroll: true }); const n = inp.value.length; try { inp.setSelectionRange(n, n); } catch (_) { } makeRoom(tblRef.current, inp.closest('.tier')); };
   const endRound = (e, t) => {
     const inp = e.currentTarget; if (inp.readOnly) return;
-    inp.readOnly = true; const v = inp.value.trim(), i = rounds.indexOf(t);
+    inp.readOnly = true; leaveRoom(tblRef.current); const v = inp.value.trim(), i = rounds.indexOf(t);
     if (!v || v === t[1] || i < 0) { inp.value = t[1]; return; }
     const now = nameRound(rounds, i, v)[i]; inp.value = now ? now[1] : t[1];
   };

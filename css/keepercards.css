@@ -11,7 +11,7 @@
 /* Deck sheet: slides up, exit slides down. The scrim only dims by background colour. */
 .kc-scrim{position:absolute;inset:0;background:#0000;pointer-events:none;transition:background-color var(--m-base) var(--e-move)}
 .kc-scrim.kc-on{background:#000000b3;pointer-events:auto}
-.kc-deck{position:absolute;inset:calc(var(--sat,0px) + 10px) 0 0;display:flex;flex-direction:column;background:linear-gradient(#1b2c4e,#0a1530 58%,#050c1d);color:#fff;border-radius:20px 20px 0 0;overflow:hidden;
+.kc-deck{position:absolute;inset:calc(var(--sat,0px) + 10px) 0 0;display:flex;flex-direction:column;background:linear-gradient(#0a1226,#030917 45%,#000613);color:#fff;border-radius:20px 20px 0 0;overflow:hidden;
   transform:translateY(102%);visibility:hidden;transition:transform var(--m-base) var(--e-exit),visibility 0s var(--m-base);touch-action:pan-x}
 .kc-deck.kc-on{transform:none;visibility:visible;transition:transform var(--m-base) var(--e-enter)}
 .kc-deck.kc-drag{transition:none}
@@ -50,22 +50,32 @@
 .kc-ridge::after{content:"";position:absolute;left:-1em;right:-1em;top:.62em;height:1px;background:#ffffff70;box-shadow:0 1px 0 #0000003d}
 /* Kyle, Dec 26: hard edges, like a real card. Only the clear case is rounded; the card and everything printed on it is square. */
 .kc-card{position:relative;height:40em;border-radius:0;overflow:hidden;background:var(--tc);color:#fff;box-shadow:0 0 0 .22em #00000047,0 0 0 .32em #ffffff4d}
-.kc-nm{position:absolute;z-index:3;left:1.6em;top:1.4em;line-height:1}
-.kc-nm small{display:block;font-size:1.5em;font-weight:600}.kc-nm b{display:block;font-weight:700;line-height:1.15;letter-spacing:-.01em;white-space:nowrap}
-.kc-nm span{display:block;font-size:1.3em;font-weight:600;margin-top:.35em}
+/* The front (Kyle, Dec 27: "Digging classic border!"): cream printed stock, a picture window, then a team colour tab with the
+   position and the name beside it. --pr and --tab are the team colour, deepened where it would be too pale on cream. */
+.kc-front{background:#F6F1E6;color:#1B2230}
+.kc-win{position:absolute;inset:1.1em 1.1em 10.6em;overflow:hidden;background:var(--tc)}
+.kc-win .kc-shine{height:40em}
+/* KEEPER sits above the cap so the P shows, with the logo under it (Kyle, Dec 27: "Does keeper read KE  ER too often?") */
+.kc-word{position:absolute;left:.7em;top:.8em;width:25em;height:7.4em}
+.kc-strip{position:absolute;z-index:3;left:1.1em;right:1.1em;bottom:5.7em;height:4.9em;display:flex;align-items:center;gap:1em;line-height:1;color:var(--pr)}
+.kc-tab{position:relative;flex:none;align-self:stretch;width:5.2em;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--tab);color:#fff}
+.kc-tab b{font-weight:700;white-space:nowrap}.kc-tab small{font-size:1.1em;font-weight:600;margin-top:.2em}
+.kc-lock{position:absolute;left:50%;bottom:calc(100% - .05em);width:3.6em;height:2.8em;margin-left:-1.8em;color:var(--tab)}
+.kc-nm{flex:1;min-width:0}.kc-nm .kc-top{display:flex;justify-content:space-between;align-items:baseline;gap:1em;white-space:nowrap}
+.kc-tm{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#4A5361;padding-right:.3em}
+.kc-nm small{display:block;font-size:1.3em;font-weight:600}.kc-nm b{display:block;font-weight:700;line-height:1.1;letter-spacing:-.01em;white-space:nowrap}
 .kc-shine{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.kc-ph{position:absolute;z-index:1;left:50%;bottom:6.2em;width:32em;height:25.33em;margin-left:-16em; pointer-events:none}
-/* Kyle, Dec 26: our logo in white, where a card maker's mark goes, and the Future Stars seal by the shoulder of the NA keepers */
-.kc-logo{position:absolute;z-index:3;right:1.5em;top:1.5em;width:4em}.kc-logo svg{width:100%;height:auto}
-.kc-future{position:absolute;z-index:3;right:.3em;bottom:7.3em;width:9em;height:9em;pointer-events:none}
+.kc-ph{position:absolute;z-index:1;left:50%;bottom:10.6em;width:30em;height:23.75em;margin-left:-15em;clip-path:inset(0 1.8em);pointer-events:none}
+/* Kyle, Dec 26: our logo in white, where a card maker's mark goes (top left since Dec 27), and the Future Stars seal by the shoulder of the NA keepers */
+.kc-logo{position:absolute;z-index:3;left:1.9em;top:10.1em;width:3.6em}.kc-logo svg{width:100%;height:auto}
+.kc-future{position:absolute;z-index:3;right:1.2em;bottom:11em;width:9em;height:9em;pointer-events:none}
 /* No photo: Kyle's cap silhouette at its true shape, sized so the cap, shoulders and bottom edge sit where a real photo's do,
    in a lighter tone of the team colour. The grey art goes faintly on top for the cap's own lines. */
-.kc-ph.kc-sil{height:auto;width:26em;margin-left:-13em;aspect-ratio:var(--ar);background:linear-gradient(color-mix(in srgb,var(--tc) 50%,#D5DEE6),color-mix(in srgb,var(--tc) 72%,#9AA8B4));-webkit-mask:var(--sil) 50% 100%/100% 100% no-repeat;mask:var(--sil) 50% 100%/100% 100% no-repeat}
+.kc-ph.kc-sil{clip-path:inset(0 0 3em);bottom:7.6em;height:auto;width:25.4em;margin-left:-12.7em;aspect-ratio:var(--ar);background:linear-gradient(color-mix(in srgb,var(--tc) 50%,#D5DEE6),color-mix(in srgb,var(--tc) 72%,#9AA8B4));-webkit-mask:var(--sil) 50% 100%/100% 100% no-repeat;mask:var(--sil) 50% 100%/100% 100% no-repeat}
 .kc-ph.kc-sil img{opacity:.28}
 .kc-ph img{width:100%;height:100%;display:block;-webkit-user-drag:none}
-/* Kyle, Dec 26: smaller numbers and labels, they felt blocky. Stats sit on the team colour, above the gloss so a reflection never crosses a number */
-.kc-stats{position:absolute;z-index:3;left:0;right:0;bottom:0;height:6.2em;overflow:hidden;padding:1.05em 1em 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:5em;
-  background:color-mix(in srgb,var(--tc) 84%,#000);border-top:1px solid #ffffff52}
+/* Kyle, Dec 26: smaller numbers and labels, they felt blocky. Printed on the stock under the name, above the gloss */
+.kc-stats{position:absolute;z-index:3;left:1.1em;right:1.1em;bottom:0;height:5.7em;overflow:hidden;padding-top:.7em;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:5em;border-top:1px solid #1b223040}
 .kc-stats span{display:flex;flex-direction:column;align-items:center;font-variant-numeric:tabular-nums}
 .kc-stats b{font-size:1.8em;font-weight:600;line-height:1.2}.kc-stats b.kc-lg{font-size:1.6em;line-height:1.35}
 .kc-stats small{font-size:1.05em;font-weight:500;line-height:1.3;opacity:.85}

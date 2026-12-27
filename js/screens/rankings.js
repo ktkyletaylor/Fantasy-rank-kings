@@ -10,7 +10,7 @@ import { isAuction, priceOf, isSetPrice, byPrice, playRows, snapRows } from '../
 import { useRankRoll, FilterChips } from '../moments.js';
 import { nm, cx, statLabel, VLABEL, isV, useAdp, adpGap, Sheet, Header, IconBtn, TextBtn, haptic, TIERDRAG, reduceMotion } from './shared.js';
 import { colsFor, applyV, LeadBtn, ColHead, leadersOf, sortByV, useRowWindow, rkCell, posPick, posCycler, PlayerRow, sortByPct, sortByStat, rowActions, statKeys } from './table.js';
-import { useReorder, SEAM0, usePullDown, useTierSpread, holdTierDrag, holdLift, tierSwipe, TierSeam, tierFold, foldRows, headAt, FoldBtn, useSwipeRemove } from './gestures.js';
+import { useReorder, SEAM0, usePullDown, useTierSpread, holdTierDrag, holdLift, tierSwipe, TierSeam, tierFold, foldRows, headAt, FoldBtn, useSwipeRemove, makeRoom, leaveRoom } from './gestures.js';
 import { LeagueBtn } from './leagues.js';
 import * as S from '../store.js';
 import { snapBoard, swapBoard } from './boardswap.js';
@@ -114,10 +114,11 @@ export function Rankings({ s, set, ui }) {
     if ((TIERDRAG.until || 0) > performance.now() || TIERDRAG.on || tOpen.current) return;
     const row = inp.closest('.tier'); row && row.classList.add('renaming');
     inp.readOnly = false; inp.blur(); inp.focus({ preventScroll: true }); const L2 = inp.value.length; try { inp.setSelectionRange(L2, L2); } catch (_) { }
+    makeRoom(tableRef.current, row);
   };
   const endRename = (e, key, name) => {
     const inp = e.currentTarget; if (inp.readOnly) return;
-    inp.readOnly = true; const row = inp.closest('.tier'); row && row.classList.remove('renaming');
+    inp.readOnly = true; const row = inp.closest('.tier'); row && row.classList.remove('renaming'); leaveRoom(tableRef.current);
     const v = inp.value.trim();
     if (!v || v === name) { inp.value = name; if (row) { row.classList.add('tinted'); setTimeout(() => row.classList.remove('tinted'), ms('slow') + 50); } return; }
     renameTier(key, v); const nk = key.slice(0, key.length - name.length) + v;

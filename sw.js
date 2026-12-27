@@ -6,7 +6,7 @@
    (Dec 24). A page always gets the files of its own build: the build before this one is kept for pages still open on it.
    Photos live in their own cache that survives a ship: shown at once, refreshed behind.
    Every js, css, data and font file must be in SHELL (frk-tests/run.sh checks). */
-const VERSION = 'frk-202612262358';
+const VERSION = 'frk-202612270159';
 const MEDIA = 'frk-media';
 const SHELL = ['./', 'js/leagues.js', 'js/screens/leagues.js', 'css/leagues.css', 'js/tiernames.js', 'js/tiersets.js', 'js/screens/tierpick.js', 'js/screens/slidesel.js', 'js/screens/tabcascade.js', 'js/screens/boardswap.js', 'manifest.webmanifest', 'css/app.css', 'css/tour.css', 'css/account.css', 'css/ads.css', 'css/auction.css', 'css/share.css', 'css/backup.css', 'css/keepercards.css', 'css/history.css', 'css/cardback.css', 'css/moments.css',
   'js/app.js', 

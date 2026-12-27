@@ -5,6 +5,7 @@ import { Icon } from '../icons.js';
 import { ms } from '../motion.js';
 import { cx, Sheet, haptic, reduceMotion } from './shared.js';
 import { POOL, levelOf } from '../tiernames.js';
+import { makeRoom, leaveRoom } from './gestures.js';
 import * as S from '../store.js';
 
 const table = () => document.querySelector('.stage .rtable');
@@ -27,14 +28,16 @@ export function TierPick({ s, set, i, onClose }) {
   const undo = () => { const b = past[past.length - 1]; if (!b) return; setPast(past.slice(0, -1)); setDraft(null);
     set(S.update(s, x => { x.tiers = b.tiers; x.tierSet = b.tierSet; x.tierOwn = b.tierOwn; })); };
   const commit = () => { const { s, draft, cur } = live.current, v = (draft || '').trim(); live.current.draft = null; if (v && v !== cur) change(S.nameTier(s, i, v, true)); else setDraft(null); };
-  const pick = name => { if (name !== cur) change(S.nameTier(s, i, name)); else setDraft(null); };
+  // The sheet grows while you type (css), so its name field stays above the keyboard. The tap must not also make iOS scroll the page to it.
+  const own = useRef(null), type = () => { const el = own.current; if (el && document.activeElement !== el) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); } };
+  const pick = name => { if (own.current) own.current.blur(); if (name !== cur) change(S.nameTier(s, i, name)); else setDraft(null); };
 
   // Bring the tier into view above the sheet, tinted while its name is being picked.
   useEffect(() => {
     const t = table(), el = rows()[i]; if (!t || !el || !one) return;
     const prev = el.previousElementSibling, lead = i > 0 && prev && prev.classList.contains('prow') ? prev.offsetHeight : 0;
-    t.scrollTo({ top: Math.max(0, el.offsetTop - 24 - lead), behavior: reduceMotion() ? 'auto' : 'smooth' });
-    return () => rows().forEach(r => r.classList.remove('picking'));
+    makeRoom(t, el, 24 + lead, true);
+    return () => { leaveRoom(t); rows().forEach(r => r.classList.remove('picking')); };
   }, []);
   const names = tiers.map(t => t[1]), old = useRef(names);
   useLayoutEffect(() => {
@@ -57,10 +60,10 @@ export function TierPick({ s, set, i, onClose }) {
   return html`<${Sheet} title="Tier names" cls="tierpick" onClose=${() => { if (one && live.current.draft != null) commit(); onClose(); }}>${close => html`
     <div class="shead light"><button class=${cx('tbtn tpundo', past.length && 'show')} disabled=${!past.length} onClick=${undo}>Undo</button><b>Tier names</b><button class="tbtn" onClick=${() => { if (one && draft != null) commit(); close(); }}>Done</button></div>
     ${one && html`<div class="seg">${['This tier', 'Whole board'].map((l, k) => html`<button class=${cx(tab === k && 'on')} aria-pressed=${tab === k} onClick=${() => setTab(k)}>${l}</button>`)}</div>`}
-    <div class="tpwin"><div class="tptrack" style=${`transform:translateX(${one && tab ? '-50%' : '0'});width:${one ? 200 : 100}%`}>
+    <div class="tpwin"><div class="tptrack" onMouseDown=${e => { if (e.target.closest('button')) e.preventDefault(); }} style=${`transform:translateX(${one && tab ? '-50%' : '0'});width:${one ? 200 : 100}%`}>
       ${one && html`<div class="tppane" inert=${tab !== 0}>
-        <label class="tpown"><${Icon} n="edit" s=${20} /><input aria-label="Type your own tier name" placeholder="Type your own" maxlength="32" autocomplete="off" enterkeyhint="done"
-          value=${draft ?? cur} onInput=${e => setDraft(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); commit(); e.currentTarget.blur(); } }} /></label>
+        <div class="tpown" onMouseDown=${e => { if (document.activeElement !== own.current) e.preventDefault(); }} onClick=${type}><${Icon} n="edit" s=${20} /><input ref=${own} aria-label="Type your own tier name" placeholder="Type your own" maxlength="32" autocomplete="off" enterkeyhint="done"
+          value=${draft ?? cur} onInput=${e => setDraft(e.target.value)} onKeyDown=${e => { if (e.key === 'Enter') { e.preventDefault(); commit(); e.currentTarget.blur(); } }} /></div>
         <p class="tpwhere">${end - tier[0] === 1 ? `Rank ${end}` : `Ranks ${tier[0] + 1} to ${end}`}. Tap a name to try it, or type your own.</p>
         ${part('Right for this spot', by(-0.55, 0.55))}
         ${part('A notch higher', by(-1.3, -0.55))}

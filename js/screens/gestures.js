@@ -3,7 +3,7 @@ import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import { Icon } from '../icons.js';
 import { ms, motion, cb, ease } from '../motion.js';
 import { liveRanks, releaseRanks, dragArrow, landArrow, tierTab } from '../moments.js';
-import { cx, haptic, TIERDRAG } from './shared.js';
+import { cx, haptic, reduceMotion, TIERDRAG } from './shared.js';
 
 // ---------------------------------------------------------------- drag to reorder
 
@@ -521,6 +521,30 @@ function kbdHold() {
 }
 function kbdDrop() { if (KBD.px) { KBD.px.remove(); KBD.px = null; } }
 function kbdTake(el) { if (!el) return; el.focus({ preventScroll: true }); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) { } kbdDrop(); }
+
+// Kyle (Dec 26, "triggers keyboard and sometimes hides the tier"): a heading being named glides up to where the keyboard or the
+// name sheet can't cover it. Near the end of a list the table gets extra room below, given back by leaveRoom.
+const ROOM = new WeakMap(), glide = (t, top) => t.scrollTo({ top, behavior: reduceMotion() ? 'auto' : 'smooth' });
+export function makeRoom(table, row, gap = 110, always) {
+  if (!table || !row) return;
+  clearTimeout(ROOM.get(table)); ROOM.delete(table);
+  const vv = window.visualViewport, seen = Math.min(innerHeight * 0.45, vv ? vv.height - 60 : Infinity);
+  if (!always && row.getBoundingClientRect().bottom <= seen) return;
+  const to = Math.max(0, row.offsetTop - gap), max = table.scrollHeight - table.clientHeight;
+  if (to > max) table.style.paddingBottom = parseFloat(getComputedStyle(table).paddingBottom) + to - max + 'px';
+  glide(table, to);
+}
+export function leaveRoom(table) {
+  if (!table || !table.style.paddingBottom) return;
+  clearTimeout(ROOM.get(table));
+  ROOM.set(table, setTimeout(() => {   // a moment later, so going straight to another name or to the sheet keeps the room
+    const pad = table.style.paddingBottom, was = parseFloat(pad); table.style.paddingBottom = '';
+    const own = parseFloat(getComputedStyle(table).paddingBottom); table.style.paddingBottom = pad;
+    const max = Math.max(0, table.scrollHeight - (was - own) - table.clientHeight), far = table.scrollTop > max;
+    if (far) glide(table, max);
+    ROOM.set(table, setTimeout(() => { table.style.paddingBottom = ''; ROOM.delete(table); }, far ? 600 : 0));
+  }, 80));
+}
 
 // Kyle (Dec 22): swipe a tier header left, like an iPhone list row. A short swipe uncovers a red Remove to tap;
 // a long one removes the tier on release. el = the .tier; open = { key, el } of the tier that is open now.
