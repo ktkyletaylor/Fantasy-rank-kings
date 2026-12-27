@@ -241,6 +241,35 @@ export function haptic(ms = 10) {
   }
   HAPTIC.click();
 }
+// Kyle (Dec 27): "a click feel as each stat gets moved. And a full click or vibrate as you move a player." clickFeel() is a
+// light tick, clickFeel('up') and clickFeel('down') the full one. From iOS 26.5 a web page on an iPhone can't buzz during a drag (only for a real
+// tap on a switch), so where there is no vibrate it also makes a quiet click sound. The silent switch mutes it. A real
+// app (Capacitor) can use its Haptics plugin here instead.
+let AUDIO = null, clickAt = 0;
+if (!navigator.vibrate) {                                // a sound may only start after a real tap, so every tap wakes it if needed
+  const wake = () => { try {
+    if (!AUDIO) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; if (navigator.audioSession) navigator.audioSession.type = 'ambient'; AUDIO = new C(); }   // ambient: mixes with music, never stops it
+    if (AUDIO.state !== 'running') AUDIO.resume().catch(() => {});
+  } catch (_) {} };
+  for (const n of ['touchend', 'click']) addEventListener(n, wake, { capture: true, passive: true });
+}
+// Kyle (Dec 27): "less clunky. More clean and neat." One steady high note, no slide down in pitch: that slide was the clunk.
+// It comes up over 1ms, so it starts without a pop, and is gone almost at once.
+function tap(note, len, vol) {
+  if (!AUDIO || AUDIO.state !== 'running') return;
+  const t = AUDIO.currentTime, o = AUDIO.createOscillator(), g = AUDIO.createGain();
+  o.type = 'sine'; o.frequency.value = note;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .001); g.gain.exponentialRampToValueAtTime(.0001, t + len); g.gain.linearRampToValueAtTime(0, t + len + .002);
+  o.connect(g).connect(AUDIO.destination); o.start(t); o.stop(t + len + .003);
+}
+// Kyle (Dec 27): "Should we have different sounds for up and one for down": the same tap, higher for up and lower for down.
+// To go back to one sound, give both the same note (1320).
+const NOTE = { up: 1568, down: 1175 };
+export function clickFeel(full, buzz = full ? 24 : 8) {
+  const now = performance.now(); if (!full && now - clickAt < 35) return;   // a fast spin doesn't turn into a rattle
+  clickAt = now; if (buzz) haptic(buzz);
+  if (full) { tap(NOTE[full], .034, .13); tap(NOTE[full] * 2, .018, .05); } else tap(1980, .012, .055);   // the full one is a little longer and louder
+}
 
 // Kyle: press and hold a tier header (or the new tier's grip) to drag it to a new spot. The rows it passes make room,
 // and on release it settles into the gap. n0 = players above the tier now; onDrop(n) gets the players above its new spot.
@@ -253,3 +282,7 @@ export const lockStamp = t => new Date(t).toLocaleString(undefined, { month: 'sh
 // Kyle (Dec 21): animated tab icons. Rankings: the three steps start flat and grow up one after another,
 // tallest last (on app start and on each tap). Compare: on tap the two columns trade sizes like a swipe and back.
 export const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The phone held sideways (Kyle, Dec 26): one place decides it; css/landscape.css uses the same words.
+export const SIDE = matchMedia('(orientation:landscape) and (max-height:500px) and (min-width:560px)');
+export const useSide = () => { const [v, set] = useState(SIDE.matches); useEffect(() => { const f = () => set(SIDE.matches); f(); SIDE.addEventListener && SIDE.addEventListener('change', f); return () => SIDE.removeEventListener && SIDE.removeEventListener('change', f); }, []); return v; };

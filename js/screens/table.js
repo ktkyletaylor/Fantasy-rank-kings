@@ -3,7 +3,7 @@ import { html, useState, useEffect, useLayoutEffect, useRef } from '../vendor/pr
 import { Icon } from '../icons.js';
 import { SPORTS, PLAYERS, BY_ID } from '../data.js';
 import { ms, ease } from '../motion.js';
-import { nm, cx, statLabel, VLABEL, isV, adpGap, Thumb, Meta, Marks, TIERDRAG, reduceMotion } from './shared.js';
+import { nm, cx, statLabel, VLABEL, SIDE, isV, adpGap, Thumb, Meta, Marks, TIERDRAG, reduceMotion } from './shared.js';
 import * as S from '../store.js';
 
 // Kyle (Dec 25, picked "A"): list rows show a small photo again, and the name is first initial + last name
@@ -30,7 +30,7 @@ export const kw = k => KW[k] || CW;
 const kwg = (pw, g, k) => (pw && pw[g] && pw[g][k]) || kw(k);
 const secW = (keys, g, pw) => keys.reduce((a, k) => a + kwg(pw, g, k), 0) + 4;
 const PWS = new Map(); let pwSheet = null;
-const pairUp = c => { const h = c.pk.hitters, p = c.pk.pitchers, w = { hitters: {}, pitchers: {} };
+export const pairUp = c => { const h = c.pk.hitters, p = c.pk.pitchers, w = { hitters: {}, pitchers: {} };
   for (let i = 0; i < Math.max(h.length, p.length); i++) { const m = Math.max(h[i] ? kw(h[i]) : 0, p[i] ? kw(p[i]) : 0); if (h[i]) w.hitters[h[i]] = m; if (p[i]) w.pitchers[p[i]] = m; }
   // Kyle (Dec 26, "Prospects two column feels tighter than the other hitters overall and pitchers"): the Prospects ETA + Age
   // pair gets the same strip as the Hitters and Pitchers boards' first two columns (52 + 48), so four-digit years have air.
@@ -74,6 +74,20 @@ const ROWSWIPE = { on: false, t: 0 };                   // a trackpad swipe that
 const HX = { t: null, x0: 0, y0: 0, v0: 0, mode: null, vx: 0, lx: 0, lt: 0, raf: 0 };
 // Condensed name column width. Kyle (Dec 24): was 156, which cut 32 names once a tag icon was showing; at 180 only one is cut.
 const LPW = 196;   // Dec 26: +16 so P. Crow-Armstrong stays whole once stats are scrolled (Kyle: names whole)
+// Kyle (Dec 26, "A lot of room next to the names."): the scrolled name column is only as wide as the short names
+// ("C. Bellinger") among the rows this table holds need, plus room for one icon (lock or mark), never wider than LPW and never
+// under LPW_MIN. Worked out each time a sideways swipe starts from the open position, so filters and boards count.
+const LPW_MIN = 132, LPW_OVH = 44 + 8 + 4 + 16;          // rank column + name start, right air, gap + one 16px icon
+const SNW = new Map(); let snCtx = null;
+const shortW = p => { const k = p.first[0] + '. ' + p.last; let w = SNW.get(k);
+  if (w == null) { if (!snCtx) { const f = getComputedStyle(document.querySelector('.who b') || document.body); snCtx = document.createElement('canvas').getContext('2d'); snCtx.font = `600 16px ${f.fontFamily}`; }
+    w = Math.ceil(snCtx.measureText(k).width * 1.05) + 2; SNW.set(k, w); }   // canvas runs a little narrow next to Safari (Dec 24)
+  return w; };
+const lpwOf = t => t._lpw || LPW;
+// 9 in 10 names fit at full size; the longest few step down (15, 14, then 13px while the stats are scrolled), never cut.
+const sizeLpw = t => { const ws = []; for (const r of t.querySelectorAll('.prow[data-pid]')) { const p = BY_ID[r.dataset.pid]; if (p) ws.push(shortW(p)); }
+  ws.sort((a, b) => a - b); const m = ws.length ? Math.max(ws[Math.floor(0.9 * (ws.length - 1))], ws[ws.length - 1] * 13 / 16) : 0;
+  const w = m ? Math.max(LPW_MIN, Math.min(LPW, Math.ceil(m + LPW_OVH))) : LPW; if (w !== t._lpw) { t._lpw = w; t._room = null; } };
 // Kyle: full names on one line by default; show fewer stat columns rather than cut a name.
 // The widest full name (measured in the row font) decides how many columns fit: 4, 3 or at least 2.
 const NAME_PAD = 32 + 12 + 22;
@@ -101,7 +115,10 @@ const firstW = s => { if (FW[s] == null) {
 const MorphName = ({ p }) => html`<span class="fi">${p.first[0]}</span><span class="fr" style=${`--fw:${firstW(p.first.slice(1))}px`}>${p.first.slice(1)}</span><span class="fd" aria-hidden="true">.</span> ${p.last}`;
 // Kyle (Dec 23): every list starts with 2 stat columns, even when names are short enough for 3 or 4 (more stats are a sideways scroll away).
 // Kyle (Dec 26): 2 stat columns with the photo rows (photo 60px, every name whole); 3 in the full-name view (table class full3).
-const fitCols = (w, t) => t && t.classList.contains('full3') ? 3 : 2;
+// Held sideways (Kyle, Dec 26): every column that fits beside a whole name.
+const SIDE_LP = 252;
+const fitCols = (w, t) => { if (SIDE.matches && t) { let n = 2; const all = t.querySelectorAll(':scope > .colhead > .sec > .cv').length; while (n < all && leadW(t, n + 1) + PADR + SIDE_LP <= w) n++; return n; }
+  return t && t.classList.contains('full3') ? 3 : 2; };
 // The visible stat strip = the first fitCols columns at their own widths (plus each section's 4px start), read from the
 // table's column header (data only, no layout). The table carries its own --statw, so boards with wider stats get their room.
 const leadW = (t, n) => { const ks = []; let secs = 0;
@@ -111,27 +128,30 @@ const statW = t => { const v = leadW(t, fitCols(t.clientWidth, t)) + PADR; if (t
 const syncStatW = v => { const r = document.documentElement.style; if (r.getPropertyValue('--statw') !== v + 'px') r.setProperty('--statw', v + 'px'); };
 const resyncStatW = () => { let any = 0; document.querySelectorAll('.rtable').forEach(t => { t._room = null; if (t.clientWidth && t.querySelector(':scope > .colhead > .sec')) { statW(t); any = 1; } }); const el = document.querySelector('.screen'); if (!any && el && el.clientWidth) syncStatW(fitCols(el.clientWidth) * CW + 4 + PADR); };
 addEventListener('resize', resyncStatW);
+// Turning the phone: every table goes back to its first column, since the two layouts scroll different distances.
+SIDE.addEventListener && SIDE.addEventListener('change', () => { cancelAnimationFrame(HX.raf); HX.t = HX.anim = null; resyncStatW(); document.querySelectorAll('.rtable').forEach(t => applyV(t, 0)); });
 export const remeasure = () => { nameMax = 0; resyncStatW(); };
 document.fonts && document.fonts.ready.then(remeasure);
 // Figtree (devices without Avenir Next) arrives after the first screen: measure the names again in it, then redraw once.
 let FONT_REV = 0, onFont = null, whenFontRefit = null; export const whenFont = f => { onFont = f; };
 document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => {
-  for (const k in FW) delete FW[k]; if (fwEl) { fwEl.remove(); fwEl = null; } nameMax = 0; resyncStatW(); FONT_REV++; onFont && onFont(FONT_REV); whenFontRefit && whenFontRefit(); });
+  SNW.clear(); snCtx = null; for (const k in FW) delete FW[k]; if (fwEl) { fwEl.remove(); fwEl = null; } nameMax = 0; resyncStatW(); FONT_REV++; onFont && onFont(FONT_REV); whenFontRefit && whenFontRefit(); });
 { const f = document.getElementById('figtree'); if (f) f.media = 'all'; }
 // Smooth scrolling: reading clientWidth after the last frame's style writes forces a full layout, every frame.
 // The room only changes with the table's width, so measure it once and reuse it (refreshed on resize).
 const roomOf = t => {
   if (t._room != null) return t._room;
-  const w = t.clientWidth, r = Math.max(0, w - statW(t) - LPW);
+  const w = t.clientWidth, r = Math.max(0, w - statW(t) - lpwOf(t));
   if (w) t._room = r;
   return r;
 };
 const getV = t => t._v || 0;
 export const applyV = (t, v) => {
+  if (v > 0 && !(t._v > 0)) sizeLpw(t);   // a sideways swipe starts from the open position: size the name column to these rows
   const room = roomOf(t), tuck = Math.min(Math.max(0, v), room);
   t._v = v;
   t.style.setProperty('--tuck', tuck + 'px');
-  t.style.setProperty('--tk', (room ? 60 * tuck / room : 0) + 'px');
+  t.style.setProperty('--tk', (room ? (SIDE.matches ? 48 : 60) * tuck / room : 0) + 'px');
   t.style.setProperty('--tp', room ? (tuck / room).toFixed(3) : 0);     // 0..1 condense progress (rank column shrinks too)
   if (t._sx !== (v > 4)) { t._sx = v > 4; t.classList.toggle('sx', t._sx); t.querySelectorAll('.prow:not(.photo):not(.pic) .nmt').forEach(fitName); }
   t.style.setProperty('--sx', Math.max(0, v - tuck) + 'px');   // stats slide by transform; the table itself never scrolls sideways
@@ -144,12 +164,15 @@ export const applyV = (t, v) => {
 const secWidths = t => {
   const h = t.querySelector('.colhead [data-sec="hitters"]'), p = t.querySelector('.colhead [data-sec="pitchers"]');
   const all = [...t.querySelectorAll('.colhead .sec')].reduce((a, x) => a + x.offsetWidth, 0);
-  return { H: h && p ? h.offsetWidth : 0, all, mixed: !!(h && p) };
+  // H = everything before the pitcher stats, the shared Age column included (it was left out, so the last hitter column
+  // was cut off at the end of the scroll, and a sliver of it stayed in view on the pitcher side)
+  return { H: h && p ? all - p.offsetWidth : 0, all, mixed: !!(h && p) };
 };
 const vBounds = t => {
   const room = roomOf(t), cw = t.clientWidth, { H, all, mixed } = secWidths(t);
-  const end = w => room + Math.max(0, w + LPW - cw + 16);   // Kyle (Dec 20): 16px gutter after the last column so it (and its leader chip) isn't cut off
+  const end = w => room + Math.max(0, w + lpwOf(t) - cw + 16);   // Kyle (Dec 20): 16px gutter after the last column so it (and its leader chip) isn't cut off
   if (!mixed) return [0, end(all)];
+  if (SIDE.matches) { const cs = t.querySelector('.colhead [data-sec="hitters"]').offsetWidth; return [0, end(Math.max(H, all - cs))]; }   // sideways each row shows its own stats, one strip
   return getV(t) >= room + H - 2 ? [room + H, Math.max(room + H, end(all))] : [0, end(H)];
 };
 const vTarget = (t, group) => group === 'pitchers' ? roomOf(t) + secWidths(t).H : 0;
@@ -305,14 +328,14 @@ const LeadTog = ({ s, set }) => { const on = s.highlight !== false;
 export const LeadBtn = ({ s, set }) => { const on = s.highlight !== false;
   return html`<button class=${cx('ibtn', 'leadbtn', on && 'on')} role="switch" aria-checked=${on} aria-label="Highlight stat leaders" title="Highlight stat leaders"
     onClick=${() => set(S.update(s, x => { x.highlight = !on; }))}><${Icon} n="leadstar" s=${32} /></button>`; };
-export function ColHead({ s, c, onCols, label = 'Player', sort, onSort, right, lead }) {
+export function ColHead({ s, c, onCols, label = 'Player', sort, onSort, right, lead, quiet }) {   // quiet: the stat labels are in the Hitters / Pitchers bars instead
   // Columns changed (board, categories, Age switch): the table measures its stat strip and name room again.
   const ref = useRef(null), sig = c ? c.sections.map(x => x.group + ':' + x.keys.slice(0, 4).join(',')).join('|') + (c.pwid || '') : '';
   useLayoutEffect(() => { const t = ref.current && ref.current.parentElement; if (!t || !t.classList.contains('rtable') || !c) return;
     t.classList.toggle('full3', rowsFull(s));
-    if (t._pwid !== c.pwid) { if (t._pwid) t.classList.remove(t._pwid); if (c.pwid) t.classList.add(c.pwid); t._pwid = c.pwid; } t._pw = c.pw;
+    if (t._pwid !== c.pwid || (c.pwid && !t.classList.contains(c.pwid))) {   /* a list that turns Split rewrites its class */  if (t._pwid) t.classList.remove(t._pwid); if (c.pwid) t.classList.add(c.pwid); t._pwid = c.pwid; } t._pw = c.pw;
     t._room = null; statW(t); if (t._v) applyV(t, t._v); }, [sig, rowsFull(s)]);
-  return html`<div class="colhead" ref=${ref}>
+  return html`<div class=${cx('colhead', quiet && 'quiet')} ref=${ref}>
     <div class=${cx('lp', !c && 'full')}><button class="colbtn" onClick=${onCols} aria-label="Choose categories"><svg class="ic" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4" width="15" height="12" rx="2.5" /><path d="M7.5 4V16M12.5 4V16" /></svg></button><span>${label}</span>${!c && right}${c && lead}</div>
     ${c && c.sections.map(sec => html`<div class="sec" data-sec=${sec.group}>
       ${c.mixed && sec.group !== 'all' && html`<button class="secname" onClick=${e => jumpTo(e, sec.group)}>${S.boardLabel(sec.group)}</button>`}
@@ -377,7 +400,7 @@ function StatCells({ s, p, c }) {
   const lead = k => { const b = c.leaders && c.leaders[p.group] && c.leaders[p.group][k]; return b != null && parseFloat(p.s[k]) === b; };
   let st = 0;   // where each section starts in the stat strip (the "Double tap" cue uses it to stay in view)
   return c.sections.map(sec => { const at = st, sw = secW(sec.keys, sec.group, c.pw); st += sw; return sec.group === p.group || sec.group === 'all'   // 'all': columns every player fills (Find's ADP)
-    ? html`<div class="sec" data-g=${sec.group}>${sec.keys.map(k => isV(k) ? vCell(c, p.id, k) : lead(k) ? html`<span class="cv lead" data-k=${k}><em>${p.s[k]}</em></span>` : html`<span class="cv" data-k=${k}>${p.s[k] ?? '–'}</span>`)}</div>`
+    ? html`<div class="sec" data-g=${sec.group}>${sec.keys.map(k => isV(k) ? vCell(c, p.id, k) : lead(k) ? html`<span class="cv lead" data-k=${k} data-l=${statLabel(p.group, k)}><em>${p.s[k]}</em></span>` : html`<span class="cv" data-k=${k} data-l=${statLabel(p.group, k)}>${p.s[k] ?? '–'}</span>`)}</div>`
     : html`<div class="sec other" style=${`width:${sw}px;--st:${at}px;--sw:${sw}px`}>
         <button class=${cx('tapfor', p.group === 'pitchers' && 'fwd')} data-go=${p.group} aria-label=${`Tap for ${p.group === 'pitchers' ? 'pitcher' : 'hitter'} stats`} onClick=${e => dblJump(e, p.group)}>
           ${p.group === 'pitchers'
@@ -417,6 +440,13 @@ export function useRowWindow(ref) {
   useLayoutEffect(() => sync.current());                 // filters, sorts and moves can put other rows on screen
   return w.current;
 }
+
+// Kyle (Dec 27): a list in Split view. The bar over a round's hitters or pitchers, with that group's own stat labels.
+export const splitCols = (c, g) => ({ ...c, group: g, mixed: false, sections: c.sections.filter(x => x.group === 'all' || x.group === g) });
+export const GroupHead = ({ g, n, c, k, id }) => html`<div class="ghead" data-pid=${id} data-key=${id} data-k=${k}>
+  <div class="lp"><span>${g === 'hitters' ? 'Hitters' : 'Pitchers'}</span><small>${n}</small></div>
+  ${c.sections.map(sec => html`<div class="sec" data-g=${sec.group}>${sec.keys.map(x => html`<span class="cv" data-k=${x}>${statLabel(sec.group, x)}</span>`)}</div>`)}
+</div>`;
 
 // One player row (Figma "Player List Full"): rank, photo, name, then stats that
 // scroll sideways. Pull the name area to the right for Avoid / Target / Add.
@@ -468,14 +498,16 @@ addEventListener('resize', refitNames); whenFontRefit = refitNames;
 // too while the table is scrolled sideways (refitted when it scrolls back).
 const over = n => { const b = n.parentElement, lp = n.closest('.lp'), t = lp && lp.closest('.rtable');
   let slack = 0;
-  if (t && t.classList.contains('sx') && !lp.classList.contains('full')) { const th = lp.querySelector(':scope > .thumb'); slack = Math.max(0, lp.clientWidth - LPW - (th ? th.offsetWidth : 0) - 6); }
-  const need = b.scrollWidth - n.clientWidth + n.scrollWidth;
+  if (t && t.classList.contains('sx') && !lp.classList.contains('full')) { const th = lp.querySelector(':scope > .thumb'); slack = Math.max(0, lp.clientWidth - lpwOf(t) - (th ? th.offsetWidth : 0) - 6); }
+  // the name's own width plus whatever sits beside it (lock, marks) and the 4px gaps; b itself stretches, so its scrollWidth
+  // is just its box (Dec 26: that made every name drop to 14px as soon as the stats scrolled)
+  let need = n.scrollWidth; for (const ch of b.children) if (ch !== n && ch.offsetWidth) need += ch.offsetWidth + (parseFloat(getComputedStyle(b).columnGap) || 0);
   return need > b.clientWidth - slack + .5; };
 function runFits() {
   let todo = [...FITQ].filter(n => n.isConnected); FITQ.clear();
   todo = todo.filter(n => n.style.fontSize || over(n));
   todo.forEach(n => { n.style.fontSize = ''; }); todo = todo.filter(over);
-  for (const fs of [15, 14]) { todo.forEach(n => { n.style.fontSize = fs + 'px'; }); todo = todo.filter(over); }
+  for (const fs of [15, 14, 13]) { if (fs === 13) todo = todo.filter(n => { const t = n.closest('.rtable'); return t && t.classList.contains('sx'); }); todo.forEach(n => { n.style.fontSize = fs + 'px'; }); todo = todo.filter(over); }
 }
 export function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, dragging, style, rowRef, photo, pic, one, onOne, lazy, win, tag }) {
   const p = BY_ID[id];
@@ -595,7 +627,9 @@ export function PlayerRow({ s, id, n, rank, c, onOpen, actions, trailing, lead, 
   const marks = () => html`<${Marks} s=${s} id=${id} gone=${wash && wash.startsWith('out') ? wash.slice(4) : wash && wash.startsWith('sw') ? wash[2] : ''} />`;
   return html`<div class=${cx('prow', dragging && 'lifted', off && 'drawn', photo && 'photo', pic && 'pic', S.inList(s, 'target', id) && 'istgt', S.inList(s, 'avoid', id) && 'isavd', wash && 'wash-' + wash)} style=${style} ref=${rowRef} data-n=${n} data-pid=${id} data-w=${lazy} onWheel=${wheel}>
     ${full.current && actions && html`<div class="ractions" aria-hidden=${off ? 'false' : 'true'} style=${`--pull:${off ? 1 : 0}`}>
-      <button class=${cx('ra', S.inList(s, 'avoid', id) && 'on avd')} onClick=${actMark(actions.avoid, 'avoid')} aria-label="Avoid"><${Icon} n="avoid" s=${32} /></button>
+      ${/* Kyle (Dec 27, "Maybe this defaults to prospect watch?"): on the Prospects board, Prospect Watch takes Avoid's spot. */ ''}
+      ${actions.watch ? html`<button class=${cx('ra watch', S.inList(s, 'prospects', id) && 'on')} onClick=${act(actions.watch)} aria-label="Prospect Watch"><${Icon} n="binoculars" s=${26} /></button>`
+        : html`<button class=${cx('ra', S.inList(s, 'avoid', id) && 'on avd')} onClick=${actMark(actions.avoid, 'avoid')} aria-label="Avoid"><${Icon} n="avoid" s=${32} /></button>`}
       <button class=${cx('ra', S.inList(s, 'target', id) && 'on tgt')} onClick=${actMark(actions.target, 'target')} aria-label="Target"><${Icon} n="target" s=${32} /></button>
       <button class="ra add" onClick=${act(actions.add)} aria-label="Add to list"><${Icon} n="plusc" s=${32} /></button>
     </div>`}
@@ -631,8 +665,9 @@ export function sortByStat(ids, { group, key }) {
   return [...has.map((id, i) => [id, val(id), i]).sort((a, b) => (low ? a[1] - b[1] : b[1] - a[1]) || a[2] - b[2]).map(x => x[0]), ...rest];
 }
 
-export function rowActions(s, set, ui) {
+export function rowActions(s, set, ui, watch) {   // watch: the Prospects board, where Prospect Watch takes Avoid's spot
   return {
+    ...(watch ? { watch: id => { const on = !S.inList(s, 'prospects', id); set(S.toggleInList(s, 'prospects', [id], on)); ui.toast(on ? `${BY_ID[id].last} added to Prospect Watch` : `${BY_ID[id].last} removed from Prospect Watch`, on ? 'green' : ''); } } : {}),
     avoid: id => { const on = !S.inList(s, 'avoid', id); set(S.toggleInList(s, 'avoid', [id], on)); ui.toast(on ? `${BY_ID[id].last} added to Avoid` : `${BY_ID[id].last} removed from Avoid`, on ? 'red' : ''); },
     target: id => { const on = !S.inList(s, 'target', id); set(S.toggleInList(s, 'target', [id], on)); ui.toast(on ? `${BY_ID[id].last} added to Target` : `${BY_ID[id].last} removed from Target`, on ? 'green' : ''); },
     add: id => ui.sheet({ type: 'addto', ids: [id] })

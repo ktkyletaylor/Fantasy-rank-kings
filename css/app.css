@@ -55,7 +55,10 @@ button:disabled{opacity:.4;cursor:default}
 .ibtn.sm{width:36px;height:36px}
 .ibtn.on{color:var(--blue)}
 .ibtn.danger,.danger{color:var(--red)}
-.ibtn.rmx{color:var(--ink)}   /* Kyle (Dec 23): remove = a white circle, not red (navy on Day, where white would vanish) */
+/* Remove: Kyle (Dec 23) wanted a white circle, not a red one; Kyle (Dec 27): "Should be red x". The x is a hole in the icon,
+   so a red disc behind it shows through. On Day the circle is light grey, where white would vanish. */
+.ibtn.rmx{color:#fff}.app:not(.night) .ibtn.rmx{color:#DDE3EC}
+.ibtn.rmx .ic{background:radial-gradient(circle,var(--red) 30%,transparent 31%)}
 .ibtn.mute{color:var(--mid2)}
 .tbtn{font-weight:600;font-size:14px;line-height:20px;padding:10px 0 10px 8px;color:var(--ink)}
 .iback{display:grid;place-items:center;width:32px;height:40px;margin-left:-8px;color:var(--ink)}
@@ -327,8 +330,11 @@ button:disabled{opacity:.4;cursor:default}
 
 /* compare landing */
 .chero{position:relative;display:grid;grid-template-columns:1fr 1fr;width:100%;height:190px;overflow:hidden;background:var(--drawer)}
+/* Kyle (Dec 27): "If we condense images slightly can't we perfectly fit the 6 in?" The hero takes what is left above the tab bar
+   once the column bar (24px) and six rows (60px each) have their room: 190px on tall phones, never under 104px. */
+.rtable.picl{container-type:size}.picl .chero{height:clamp(104px,calc(100cqh - 384px),190px)}
 .chero>div{background:var(--tc);position:relative;overflow:hidden}
-.chero .cutout{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:178px;width:auto}
+.chero .cutout{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:calc(100% - 12px);width:auto}
 /* Kyle (Dec 23): nobody to compare yet = two see-through silhouettes on two solid shades of the dark navy */
 .chero .cpair>.cghost{--tc:#15223D}.chero .cpair>.cghost.g1{--tc:#2A3B5E}
 .chero .cghost .cutout{opacity:.4}
@@ -415,9 +421,6 @@ button:disabled{opacity:.4;cursor:default}
 .rrow .thumb{border:0;background:#ffffff10}
 .mv{font-weight:700;font-size:13px;opacity:.6;width:44px;text-align:right}
 .mv.up{color:#5BE37F;opacity:1}.mv.down{color:#FF7A70;opacity:1}
-.updates{margin:14px 4px;padding:12px 14px;border-radius:8px;background:var(--dark2);display:flex;flex-wrap:wrap;gap:8px 12px;font-size:13px}
-.updates b{width:100%;font-size:13px;font-weight:600}
-.updates span{display:flex;align-items:center;gap:4px;opacity:.85;font-weight:600}
 .ractions2{padding-bottom:calc(6px + var(--sab))}
 .ractions2 .btnrow{padding-top:0}
 
@@ -444,10 +447,6 @@ button:disabled{opacity:.4;cursor:default}
 /* pull down at the top of a board to open the positions menu */
 .pullhint{position:relative;height:0;z-index:0;display:flex;align-items:flex-start;justify-content:center;gap:6px;color:var(--mid);font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:var(--pull,0);pointer-events:none}
 .pullhint>*{transform:translateY(calc(var(--pull,0) * 22px))}
-.pullhint .ic{transition:transform var(--m-fast) var(--e-move)}
-.pullready .pullhint .ic{transform:translateY(22px) rotate(180deg);color:var(--blue)}
-.pullhint .ph2,.pullready .pullhint .ph1{display:none}
-.pullready .pullhint .ph2{display:inline;color:var(--blue)}
 .rtable{position:relative;z-index:1;background:var(--bg)}
 
 /* simulated iPhone 18 Pro status bar + Dynamic Island + home indicator (framed desktop view only) */
@@ -742,9 +741,6 @@ button:disabled{opacity:.4;cursor:default}
 .newlist .sugg .lrow.tpl .lbadge:not(.plain) .ic{width:18px;height:18px}
 .newlist .sugg .lrow.tpl .lbadge.plain .ic{width:28px;height:28px}
 .newlist .sugg .lrow.tpl b{margin-left:0}
-/* Pull-down to positions (Kyle, Dec 19): the arrow pops when the pull is far enough */
-.pulltick .pullhint .ic{animation:pulltick 260ms var(--e-enter,ease-out)}
-@keyframes pulltick{0%{transform:translateY(22px) rotate(180deg) scale(1)}40%{transform:translateY(22px) rotate(180deg) scale(1.35)}100%{transform:translateY(22px) rotate(180deg) scale(1)}}
 .fabspace{height:88px}
 /* Player card (Kyle): no back arrow or title; the grab handle closes it, share sits top right of the photo */
 .pushed.card .pcnav.grabonly{padding:0;height:22px;justify-content:center}
@@ -938,11 +934,17 @@ button:disabled{opacity:.4;cursor:default}
 .cv.lead em{padding:3px 6px;min-width:44px;white-space:nowrap}
 
 /* Compare Edit: the hero turns into "Clear all" (Kyle, Dec 19) */
-.rtable>.cclear{position:sticky;left:0;width:100cqw;height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#03102E;color:#fff;animation:sheetup var(--m-base) var(--e-enter) backwards}
+.cclear{position:absolute;inset:0;z-index:4;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#03102EB8;color:#fff;animation:ccopen var(--m-base) var(--e-enter) backwards}
+.cclear.m-out{pointer-events:none;animation:ccshut var(--m-base) var(--e-exit) both}
+@keyframes ccopen{from{clip-path:inset(50% 0)}to{clip-path:inset(0)}}
+@keyframes ccshut{from{clip-path:inset(0)}to{clip-path:inset(50% 0)}}
+.chero .cplay,.cnew i,.cmain .csug{transition:scale var(--m-base) var(--e-move) calc(var(--m-base)*.6),transform var(--m-fast) var(--e-move)}
+.cedit .cplay,.cedit .cnew i,.cedit .csug{scale:0;transition-delay:0s}
+.cmain:has(.cclear) .csug{scale:0}
 .cclear b{font-size:18px;font-weight:700;text-transform:capitalize}
 .cclear small{font-size:13px;color:var(--mid)}
-.cclear:disabled{opacity:.5}
-.app.night .rtable>.cclear{background:#000613}.app.board .rtable>.cclear{background:#0A2A1C}   /* Kyle (Dec 23): "Eek. My eyes!" No red here; the confirm still has it */
+.cclear:disabled>*{opacity:.5}
+.app.night .cclear{background:#000613B8}.app.board .cclear{background:#0A2A1CB8}   /* Kyle (Dec 23): "Eek. My eyes!" No red here; the confirm still has it */
 /* Kyle (Dec 19): smaller clear-filter x, in scale with the chip text */
 .chipx{width:22px;height:22px}
 .chipx .ic{width:20px;height:20px}
@@ -964,7 +966,7 @@ button:disabled{opacity:.4;cursor:default}
 /* Kyle (Dec 26): the hero spins through the set while it grows into the duel. .dreel = the faces hanging under the real panel. */
 .dreel{position:absolute;left:0;right:0;top:100%;pointer-events:none}
 .dreel>div{position:relative;height:var(--p);overflow:hidden;background:var(--tc)}
-.dreel .cutout{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:178px;width:auto}
+.dreel .cutout{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:calc(100% - 12px);width:auto}
 .chero.dopen{position:absolute;z-index:8;background:none;overflow:visible;pointer-events:none}
 /* Kyle (Dec 19): tab bar a bit lower and slimmer */
 .app{--tabgap:max(6px,calc(var(--sab) - 22px));--tabspace:calc(56px + var(--tabgap) + 8px)}
@@ -1025,7 +1027,7 @@ button:disabled{opacity:.4;cursor:default}
 .app.night .atdots i{background:#ffffff30}
 .app.night .atgrab{background:#ffffff40}
 /* blue text and links lift to light blue on navy */
-.app.night :is(.ibtn.on,.secname,.lrow.addlist b,.dim+.blue,.addrow,.addrow .ic,.pillbtn.on,.srclink,.pullready .pullhint .ic,.pullready .pullhint .ph2,.addphoto,.colhead button.cv.on,.ktadd .tbtn:not(:disabled),.rmode,.rmode .ic,.likehint){color:var(--sport-light)}
+.app.night :is(.ibtn.on,.secname,.lrow.addlist b,.dim+.blue,.addrow,.addrow .ic,.pillbtn.on,.srclink,.addphoto,.colhead button.cv.on,.ktadd .tbtn:not(:disabled),.rmode,.rmode .ic,.likehint){color:var(--sport-light)}
 /* navy sheets get a hairline so their edge shows on the navy page */
 .app.night .sheet.dark{box-shadow:0 -1px 0 #ffffff1f,0 -12px 40px #0008}
 
@@ -1057,7 +1059,8 @@ button:disabled{opacity:.4;cursor:default}
 .tabbar a{padding:8px 4px 6px;gap:3px}
 .app{--tabspace:calc(64px + var(--tabgap) + 8px)}
 /* night: "Double tap" cue in translucent white so it takes on the midnight (Kyle, Dec 20) */
-.app.night .tapfor{color:#ffffff73}.app.night .tapfor .ic{color:#ffffff59}
+/* Kyle (Dec 26, "Is it too grayish on this dark mode?"): see-through white went grey on navy, so it is a soft blue now */
+.app.night .tapfor,.app.night .tapfor .ic{color:#86A3DE}
 
 /* Kyle (Dec 19): tighter rank digits; position under the rank on position rank; bigger row tags */
 .rk{letter-spacing:-.04em}
@@ -1304,7 +1307,7 @@ button:disabled{opacity:.4;cursor:default}
 .app.night .dock .dact{background:#ffffff18;color:#fff}
 /* Kyle (Dec 23): Suggest a set sits in the main block, over the two silhouettes, with what it does under it; "Add at least two" sits below the column bar */
 .cmain{position:relative}
-.cmain .csug{position:absolute;left:50%;top:95px;translate:-50% -50%;display:inline-flex;align-items:center;gap:8px;width:max-content;white-space:nowrap;z-index:3}
+.cmain .csug{position:absolute;left:50%;top:50%;translate:-50% -50%;display:inline-flex;align-items:center;gap:8px;width:max-content;white-space:nowrap;z-index:3}
 .cmain .csug.solo{left:75%}
 /* Kyle (Dec 23): a little refresh icon swaps a suggested set for a new one; on the hero so it shows without scrolling */
 .cnew{position:absolute;top:0;right:0;width:52px;height:52px;display:grid;place-items:center;z-index:3;color:#fff}
@@ -1637,6 +1640,17 @@ html:has(.app.night.board),html:has(.app.night.board) body{background:#14432E}
 .chero{display:block;touch-action:pan-y}
 .chero .cpair{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;will-change:transform}
 .chero .cpair>div{background:var(--tc);position:relative;overflow:hidden}
+/* Kyle (Dec 27): pull down on Compare. The photos grow with the finger (usePullOpen), --pp = 0 to 1 at the mark: a ring fills
+   around play and a label opens from its middle; past the mark play pops and the label rolls to "Let go to start". */
+.picl.attop{overscroll-behavior-y:none}
+.chero.pulling .cplay{transform:translate(-50%,-50%)}
+.chero.pullgo .cplay{transform:translate(-50%,-50%) scale(1.18)}
+.chero.pulling .cplay::before{content:'';position:absolute;inset:-7px;border-radius:50%;opacity:min(1,var(--pp,0)*6);background:conic-gradient(#fff calc(var(--pp,0)*1turn),#ffffff4d 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3.5px));mask:radial-gradient(closest-side,#0000 calc(100% - 4px),#000 calc(100% - 3.5px))}
+.cpull{--q:clamp(0,var(--pp,0)*2.6 - .3,1);position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#000613;color:#fff;font-size:13px;font-weight:700;white-space:nowrap;z-index:2;pointer-events:none;padding:0 14px;height:28px;line-height:28px;overflow:hidden;clip-path:inset(0 calc(50% - 50%*var(--q)) round 14px)}
+.cpull i{display:grid;justify-items:center;font-style:normal;transition:transform var(--m-fast) var(--e-move)}
+.cpull b{height:28px;font-weight:inherit}
+.pullgo .cpull i{transform:translateY(-28px)}
+.chero.pulling .ckept{scale:calc(1 - min(1,var(--pp,0)*2.6))}
 .chero .cdots{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:none;z-index:2}
 .chero .cdots i{width:7px;height:7px;border-radius:50%;background:#ffffff59;transition:background var(--m-fast) var(--e-move)}
 .chero .cdots i.on{background:#fff}
@@ -2260,7 +2274,16 @@ button.xclose.xclose svg{width:30px;height:30px}
 .rfinal .rrk .mv{font-style:normal;width:auto;text-align:center;font-size:10px;font-weight:700;color:var(--muted);margin-top:2px;letter-spacing:.02em}
 .rfinal .rrk .mv.up{color:#31A906}
 .rfinal .rrk .mv.down{color:#FF5A5A}
-.rfinal .updates{margin:14px 16px 8px}
+.rfinal .rstat{display:flex;gap:8px;padding:0 16px 14px;font-size:13px;line-height:18px;font-weight:600}
+.rstat>div{flex:1;display:flex;flex-wrap:wrap;gap:4px 10px}
+.rstat b{display:grid;flex:none;align-self:flex-start;overflow:hidden;font-weight:600;color:var(--muted)}
+.rstat b span{grid-area:1/1;transition:transform var(--m-base) var(--e-move)}
+.rstat.on b span:first-child{transform:translateY(-100%)}.rstat b span+span{color:var(--ink);transform:translateY(100%)}.rstat.on b span+span{transform:none}
+.rstat>div>span{display:flex;align-items:center;gap:3px}
+.rstat i{position:relative;width:14px;height:14px;display:grid;place-items:center}
+.rstat i::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);transition:transform var(--m-fast) var(--e-exit) calc(var(--i)*45ms)}
+.rstat i .ic{position:absolute;inset:0;color:#31A906;transform:scale(0);transition:transform var(--m-base) var(--e-enter) calc(var(--i)*45ms + 60ms)}
+.rstat.on i::before{transform:scale(0)}.rstat.on i .ic{transform:none}
 @media (prefers-reduced-motion:reduce){.rfinal .rflist>.prow{animation:none}}
 
 /* Kyle (Dec 22, iPhone "Full pull. Not showing all the color"): iOS adds its own rubber band inside the list on a hard
@@ -2399,7 +2422,15 @@ button.xclose.xclose svg{width:30px;height:30px}
 .prow.pic .who{padding:0 2px 0 6px}
 .picl .colhead .lp>span{margin-left:51px}
 /* Kyle (Dec 23): after a set is saved, clear next steps */
-.rnext{animation:binup var(--m-base) var(--e-enter) both}
+.rnext{animation:rnextin var(--m-base) var(--e-enter) calc(var(--m-fast)*.7) both}
+@keyframes rnextin{from{transform:translateY(calc(100% + 60px))}}
+/* Saving a set: the old buttons drop out, then the next steps come up in the same place */
+/* same heights before and after, so the list above never jumps */
+.rnow .primary{min-height:58px}.rnow .btnrow{gap:8px}.rnow .btnrow .ghost{min-height:62px}
+.rnow.m-out{position:absolute;left:0;right:0;bottom:calc(6px + var(--sab));pointer-events:none;animation:rnowout var(--m-fast) var(--e-exit) both}
+@keyframes rnowout{to{transform:translateY(calc(100% + 60px))}}
+.rfu.m-out{pointer-events:none;animation:rfuout var(--m-base) var(--e-exit) both}
+@keyframes rfuout{to{transform:translateY(-100px)}}
 .rnext .primary{flex-direction:column;gap:1px;min-height:58px;padding-top:9px;padding-bottom:9px}.rnext .primary b{font-size:17px;font-weight:600}.rnext .primary small{font-size:12px;font-weight:500;opacity:.85}
 .rnext .btnrow{gap:8px}.rnext .btnrow .ghost{flex-direction:column;gap:4px;min-height:62px;font-size:13px;padding:9px 4px}
 .prow.pic .tmline{display:flex;align-items:center;gap:5px;min-width:0}.prow.pic .tmline .tiny{flex:none}
@@ -2726,3 +2757,79 @@ button.xclose.xclose svg{width:30px;height:30px}
 /* While you type in it, the sheet grows so the name field sits above the keyboard. */
 .sheet.tierpick{transition:height var(--m-base) var(--e-move),max-height var(--m-base) var(--e-move)}
 .sheet.tierpick:has(.tpown input:focus){height:92%;max-height:92%}
+/* Kyle (Dec 26, "Can tap always be centered on its space?"): the cue fills the open part of its section that is on screen,
+   and sits in the middle of it, also while the stats scroll sideways. 52px is the least it needs, so it slides out whole. */
+.rtable .tapfor,.rtable .tapfor.fwd,.rtable.share1 .tapfor,.rtable.share1 .tapfor.fwd{--tl:clamp(0px,calc(var(--sx,0px) - var(--st,0px)),calc(var(--sw,0px) - 52px));
+  left:var(--tl);margin-left:-4px;padding:0;justify-content:center;
+  width:max(52px,calc(min(var(--sw,0px),var(--sx,0px) - var(--st,0px) + var(--statw,160px) - 8px + var(--tuck,0px)) - var(--tl)))}
+/* Kyle (Dec 27): Prospect Watch in the Prospects board's row drawer, grey like the other drawer icons until the player is on the list, then the list's green. */
+.ra.watch.on .ic path{fill:#16A06B}
+
+/* Kyle (Dec 27, "How can we split hitters and pitchers in a tier"): Overall | Split on a list. In Split every round has a
+   Hitters and a Pitchers bar with that group's own stat labels; the bar you're in stays under the column bar. */
+.splitbar{padding:0 16px 10px}.splitbar .seg{margin:0}
+.splitbar.m-in{animation:bardrop var(--m-base) var(--e-enter) both}.splitbar.m-out{animation:barlift var(--m-base) var(--e-exit) both}
+.rtable>.ghead.ghead{position:sticky;left:0;top:24px;z-index:3;display:flex;align-items:stretch;width:100%;height:28px;overflow:clip;background:var(--subtle);color:var(--mid);
+  font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;user-select:none;-webkit-user-select:none;transition:transform var(--m-fast) var(--e-move)}
+.rtable>.ghead.ghead[data-shut]{height:0;visibility:hidden}
+.ghead>.lp{flex:none;gap:6px;padding-left:16px;position:relative;z-index:1;background:var(--subtle)}.ghead>.lp>span{color:var(--ink);font-weight:700}.ghead>.lp>small{font-size:12px}
+.ghead>.sec{flex:none;transform:translateX(calc(-1 * var(--sx,0px)))}.ghead>.sec:before{display:none}
+.ghead .cv{font-size:12px;line-height:28px}
+.colhead.quiet>.sec{visibility:hidden}
+/* Kyle (Dec 27): a prospect's card has Prospect Watch where Avoid sits; green once he's on the list. */
+.abar button.watch .ic{height:32px}
+.abar button.on.watch,.abar button.on.watch .ic{color:#16A06B}
+/* Kyle (Dec 27, scoreboard pass): number blocks in player rows are a lighter, see-through shade so they sit closer to the green.
+   The column header blocks stay dark (Kyle: "the categories bar doesn't have to change"). Leaders keep their yellow number.
+   The Tap cue is soft mint, not Night's blue (Kyle: "looking blue gray"). */
+.app.night.board{--slotrow:#04160D5C}
+.app.board .rtable .prow .sec .cv,.app.board .rtable .prow .rmain>.lp .rk{background-image:linear-gradient(var(--slotrow),var(--slotrow));text-shadow:none}
+.app.app.board .tapfor,.app.app.board .tapfor .ic{color:#B5D9C3}
+/* Kyle (Dec 27): "Category should be without blocks. Closer to the other themes than blocky." Board's column header row
+   has no slot blocks and uses the regular header type, like Day and Night. */
+.app.board .colhead{font-family:inherit;letter-spacing:normal}
+.app.board .rtable .colhead .sec .cv{background:none;font-family:inherit;font-weight:600;letter-spacing:.02em;text-shadow:none;color:var(--muted);font-size:12px}
+.app.board .rtable .colhead .sec button.cv.on{color:#F2C230}
+/* Kyle (Dec 27, Board): "a lot of Deep navy's coming through in sheets". Night's near-black navy sheets and dims
+   reached the scoreboard theme; on Board they use its own deep greens. */
+.app.night.board .sheet.dark,.app.night.board .sheet.addto,.app.night.board .sheet.tierpick{background:#0A2A1C}
+.app.board .scrim{background:#04140C66}
+.app.board .scrim:has(>.tierpick){background:#04140C33}
+.app.board .tip{background:#04140Cb8}
+.app.board .ktip,.app.board .ktip::after{background:#0A2A1C}
+/* Kyle (Dec 27, Board): "Make the height of these stats all the same." The 30px slot block was clipped to a plain 24px cell,
+   while a leader's padded cell showed it whole (30px). Every row stat cell is now 30px tall, the leader's number unpadded. */
+.app.board .rtable .prow .sec .cv{padding-top:3px;padding-bottom:3px}
+.app.app.board .rtable .prow .sec .cv.lead em{padding:0}
+/* Kyle (Dec 27, Board): a Target/Avoid row's rank "looks a little off with the highlight": the wash removed the rank's
+   slot block, so the number floated on the colour. On Board the block stays, sitting on the wash like the other rows. */
+.app.app.board .rtable .prow.istgt .rmain>.lp .rk,.app.app.board .rtable .prow.isavd .rmain>.lp .rk{background:linear-gradient(var(--slotrow),var(--slotrow)) center/calc(100% - 6px) 30px no-repeat}
+/* Kyle (Dec 27, "Can we go lighter with the stat bgs and the dropdowns", on Board): the card's stat number blocks and season
+   pickers use the ranking rows' softer block (--slotrow) instead of near-black --slot. Leaders stay yellow numbers, no tile. */
+.app.app.board .pcard .sgrid b{background:var(--slotrow,#04160D5C);text-shadow:none}
+.app.app.board .pcard .sgrid b.lead{background:var(--slotrow,#04160D5C)}
+.app.app.app.board .pcard .sdrop label,.app.app.app.night.board .pcard .sdrop label{background:var(--slotrow,#04160D5C)}
+/* Kyle (Dec 27, Board): "More navy". Sweep of the scoreboard theme for Night's navy:
+   the Compare duel's stat pill, dock, spots row, coach strip, star button and status-bar tint are Board greens there
+   (Night keeps its #000613); the Compare list's navy icon on Lists is white at night (it was invisible on dark);
+   the card's Unlock pill is green on Board. */
+.app.board .duel .pillwrap,.app.board .duel .dock,.app.app.board .duel .dock,.app.board .dspots,.app.board .duel .dcoach .dcin{background:#061A11}
+html:has(.app.board .duel),html:has(.app.board .duel) body{background:#061A11!important}
+.app.board .dbtn.dstar{background:#0A2A1C}
+.app.app.night .lbadge.plain[style*="#111B30"]{color:#fff}
+.app.board .slock .sunlock{background:#0A2A1Ce6}
+/* Kyle (Dec 27, Board): "Adjust for position display rank". In position rank, the number and its position spilled past the
+   30px slot; the block now grows to hold both lines. */
+.app.app.board .rtable .prow .rmain>.lp .rk:has(.rkp){background-size:calc(100% - 6px) 48px}
+/* Kyle (Dec 27, "Might have to adjust these reds", card Experts tab): the ▼ red was too dark on Night navy and Board green.
+   Night and Board get a lighter coral red (and a lighter green for ▲) so both read on the dark card. Day keeps its colours. */
+.app.night .pcard .xprow .xd.dn{color:#FF6B6B}
+.app.night .pcard .xprow .xd.up{color:#5CD65C}
+.app.night.board .pcard .xprow .xd.dn{color:#FF8A80}
+.app.night.board .pcard .xprow .xd.up{color:#B6F09C}
+/* Kyle (Dec 27, Board): "How about set done". The Set done screen (.results / .rfinal) was Night navy; on Board it uses
+   the board greens. Night keeps its navy. */
+.app.board .results{background:#0A2A1C}
+.app.board .results.rfinal{--bg:#14432E;--soft:#0F3725;--card:#0F3725;--line:#1F5A3E;--subtle:#0F3725;--thumb:#0F3725;--muted:#9DBFAD;--ic-b:#9DBFAD;--drawer:#0A2A1C}
+html:has(.app.board .results),html:has(.app.board .results) body{background:#14432E!important}
+.app.board :is(.ckept,.cpull){background:#061A11}

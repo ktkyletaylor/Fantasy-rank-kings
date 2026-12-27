@@ -204,7 +204,7 @@ function SportPage({ s, ui }) {
 }
 function LookPage({ s, set, ui }) {
   return html`
-      <h3 class="sect">Appearance</h3>
+      <h3 class="sect">Theme</h3>
       <div class="seg">${[['auto', 'Auto', 'auto'], ['day', 'Day', 'sun'], ['night', 'Night', 'moon'], ['board', 'Board', 'ball']].map(([k, l, i]) => html`<button class=${cx(s.theme === k && 'on')} onClick=${() => set(S.update(s, x => { x.theme = k; }))}><${Icon} n=${i} s=${16} />${l}</button>`)}</div>
       <h3 class="sect">Player cards</h3>
       <div class="seg">${[['white', 'White'], ['team', 'Team color']].map(([k, l]) => html`<button class=${cx((s.cardStyle || 'white') === k && 'on')} onClick=${() => set(S.update(s, x => { x.cardStyle = k; }))}>${l}</button>`)}</div>
@@ -274,7 +274,7 @@ function TestingPage({ s, set, ui }) {
         <span class="lbadge plain" style="--lc:var(--test);--sz:28px"><${Icon} n="copy" s=${28} /></span><b>Copy my color picks</b><span class="cnt">For Claude</span><${Icon} n="chevr" s=${24} cls="mute" /></button></div>
     `;
 }
-const PAGES = { look: ['Look', LookPage], info: ['Rankings info', InfoPage], sport: ['Sport', SportPage], backup: ['Backup', BackupPage], help: ['Help', HelpPage], testing: ['Testing', TestingPage] };
+const PAGES = { look: ['Appearance', LookPage], info: ['Rankings info', InfoPage], sport: ['Sport', SportPage], backup: ['Backup', BackupPage], help: ['Help', HelpPage], testing: ['Testing', TestingPage] };
 export function SettingsPage({ page, s, set, ui }) {
   const [title, Body] = PAGES[page];
   return html`<div class=${cx('screen setpage', page === 'testing' && 'testing')}>
@@ -298,7 +298,7 @@ export function Profile({ s, set, ui }) {
           <b><span>${named(s) ? s.name : 'Add your name'}</span><${Icon} n="edit" s=${16} /></b>
           <span class="meat">${userOf(s) ? '@' + userOf(s) : 'Add a username'}</span>
           ${s.rankedAt && html`<small id="rankedAt">Rankings updated ${ago(s.rankedAt)}</small>`}
-          <small>${s.rankedCount ? `${s.rankedCount} Compare ${s.rankedCount === 1 ? 'session' : 'sessions'} finished` : 'Save a Compare set to earn your crown'}</small></button>
+          ${/* Kyle (Dec 26): "Compare sessions can go." The hint stays until the crown is earned. */ ''}${!s.rankedCount && html`<small>Save a Compare set to earn your crown</small>`}</button>
       </div>
       ${/* Kyle (Dec 24): "Should we take the league format out of profile now? Or is that where we can control your leagues" */ ''}
       <${MyLeagues} s=${s} ui=${ui} />
@@ -306,7 +306,7 @@ export function Profile({ s, set, ui }) {
       ${!(s.leagues || []).length && (s.keeperTeams || []).length > 0 && html`<div class="card flush tcentry"><${Row} icon="lock" color="#6B767A" label="Keeper teams" cnt=${`${s.keeperTeams.length} ${s.keeperTeams.length === 1 ? 'team' : 'teams'}`} onClick=${() => ui.push({ type: 'keepteams', k: 'keepteams' })} /></div>`}
       <h3 class="sect">Settings</h3>
       <div class="card flush" id="setMenu">
-        <${Row} icon="sun" color="var(--sport)" label="Look" cnt=${{ auto: 'Auto', day: 'Day', night: 'Night', board: 'Board' }[s.theme] || 'Auto'} onClick=${open('look')} />
+        <${Row} icon="sun" color="var(--sport)" label="Appearance" cnt=${{ auto: 'Auto', day: 'Day', night: 'Night', board: 'Board' }[s.theme] || 'Auto'} onClick=${open('look')} />
         <${Row} icon="news" color="var(--sport-dark)" label="Rankings info" cnt="News, experts, ADP" onClick=${open('info')} />
         <${Row} icon=${SPORT_ICON[s.sport]} color="var(--sport)" label="Sport" cnt=${SPORTS[s.sport].name} onClick=${open('sport')} />
         <${Row} icon="undo" color="#31A906" label="Backup" cnt=${saved} bad=${!SINCE} onClick=${open('backup')} />

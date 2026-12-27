@@ -129,7 +129,7 @@ export const PROSPECTS = new Set(['kade-anderson', 'teruaki-sato', 'joshua-baez'
   'billy-carlson', 'josh-hammond', 'jonny-farmelo', 'demetrio-crisantes', 'josh-adamczewski', 'josue-briceno', 'derek-curiel', 'owen-ayers',
   'murf-gray', 'nolan-perry', 'gio-rojas', 'caden-hunter', 'brady-ebel', 'ramon-marquez', 'ike-irish', 'bryan-rincon',
   'taitn-gray', 'hayden-alvarez', 'enddy-azocar', 'xavier-neyens']);
-// The seven in the first Prospect Watch (Dec 24, before the rookie rule). store.js uses it to add the rest once.
+// The seven in the first Prospect Watch (Dec 24, before the rookie rule). store.js uses it to tell an untouched list.
 export const PROSPECTS_V1 = ['charlie-condon', 'seth-hernandez', 'jesus-made', 'leo-de-vries', 'sebastian-walcott', 'franklin-arias', 'mike-sirota'];
 // Kyle (Dec 24): NA tag. His league's rule for keepers at the start of a year: a player still a rookie (the rule above) can be
 // kept as NA even if he got the call-up. So NA = PROSPECTS for now. In season NA means "in the minors", which needs roster data
@@ -232,6 +232,8 @@ const ESPN_HEADSHOTS_300 = [
   'vinnie-pasquantino', 'will-smith', 'willy-adames', 'wilyer-abreu', 'xander-bogaerts', 'xavier-edwards'
 ];
 ESPN_HEADSHOTS_300.forEach(id => CUTOUTS.add(id));
+// Photos Kyle supplied himself (same crop as the ESPN set).
+['seth-hernandez', 'leo-de-vries', 'mike-sirota', 'rainiel-rodriguez', 'eli-willits'].forEach(id => CUTOUTS.add(id));
 
 const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
 const f3 = n => n.toFixed(3).replace(/^0/, '');
@@ -390,9 +392,9 @@ export const SYSTEM_LISTS = [
   { id: 'keepers', name: 'Keepers', icon: 'lock', color: '#6B767A', system: true, players: [] },
   { id: 'target', name: 'Target', icon: 'target', color: '#31A906', system: true, players: [] },
   { id: 'watchlist', name: 'Watchlist', icon: 'bolt', color: '#FABD1B', system: true, players: [] },
-  // Kyle (Dec 24): a built-in list that starts with the prospects (PROSPECTS above), in ranking order. Rename it here:
+  // Kyle (Dec 26, "Empty"): starts empty and holds only the prospects he adds; the Prospects board has everyone. Rename it here:
   // store.js load() copies this name and icon onto saved phones.
-  { id: 'prospects', name: 'Prospect Watch', icon: 'binoculars', color: '#16A06B', system: true, players: SEED_ORDER.filter(id => PROSPECTS.has(id)) },
+  { id: 'prospects', name: 'Prospect Watch', icon: 'binoculars', color: '#16A06B', system: true, players: [] },
   { id: 'avoid', name: 'Avoid', icon: 'avoid', color: '#D80101', system: true, players: [] },
   { id: 'compare', name: 'Compare', icon: 'clist', color: '#111B30', system: true, players: [] }
 ];

@@ -80,11 +80,13 @@ export function liveRanks(els, from, live) {
   if (!live || !is(me)) return Object.assign(() => {}, { delta: () => 0 });
   const others = els.filter((_, i) => i !== from), slots = {}, shown = new Map(), grp = el => live.group ? live.group(el.dataset.pid) : '';
   els.filter(is).forEach(el => { const n = live.rank(el.dataset.pid); (slots[grp(el)] = slots[grp(el)] || []).push(n); shown.set(el, n); });
-  const mine = shown.get(me); clearTimeout(dragT); DRAG = new Map();
+  const mine = shown.get(me); let last = null; clearTimeout(dragT); DRAG = new Map();
+  // real.climbed: how far he moved, when the numbers alone can't tell (a list split in groups starts at 1 again in every round)
+  const gone = () => last && last.climbed != null ? last.climbed : mine - shown.get(me);
   return Object.assign(to => {
     const at = {}, rows = [...others.slice(0, to), me, ...others.slice(to)].filter(is);
     // live.after(ids, id): the numbers the rows will really have after the drop (a move can shift players in between, Dec 24)
-    const real = live.after ? live.after(rows.map(el => el.dataset.pid), me.dataset.pid) : null;
+    const real = live.after ? live.after(rows.map(el => el.dataset.pid), me.dataset.pid, to) : null; last = real;
     rows.forEach(el => {
       const g = grp(el), n = real ? real(el.dataset.pid) : slots[g][at[g] = (at[g] == null ? 0 : at[g] + 1)], was = shown.get(el);
       if (n === was) return;
@@ -92,9 +94,9 @@ export function liveRanks(els, from, live) {
       if (el === me) rollNumber(el.querySelector('.rk .rkn'), was, n, 0, true);
       else { const p = PEND.get(el); PEND.set(el, { n, was: p ? p.was : was, me, t0: performance.now(), side: others.indexOf(el) < to ? -1 : 1 }); }
     });
-    if (!live.marks) dragArrow(me, mine - shown.get(me));
+    if (!live.marks) dragArrow(me, gone());
     cancelAnimationFrame(pendRaf); watch();
-  }, { delta: () => live.marks ? 0 : mine - shown.get(me) });             // places climbed so far (negative = dropped)
+  }, { delta: () => live.marks ? 0 : gone() });             // places climbed so far (negative = dropped)
 }
 // Kyle (Dec 23): when the dragged player lands, a small green arrow shows briefly above the number, or a red one below it.
 const OFF = k => `translateY(${k * 9}px) scale(0)`, ON = 'translateY(0) scale(1)';   // it grows out of the number and goes back into it (no fade)

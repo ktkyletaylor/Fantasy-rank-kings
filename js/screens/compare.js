@@ -5,9 +5,9 @@ import { SPORTS, BY_ID } from '../data.js';
 import { tipSeen, markTip } from '../tour.js';
 import { Presence, ms, motion, cb } from '../motion.js';
 import { useRankRoll } from '../moments.js';
-import { IMG, nm, posLabel, cx, statLabel, useAdp, PHOTOS, Thumb, Meta, Portrait, Sheet, Header, TextBtn, haptic, TIERDRAG } from './shared.js';
+import { IMG, nm, posLabel, cx, statLabel, useAdp, PHOTOS, Thumb, Meta, Portrait, Sheet, Header, TextBtn, haptic, clickFeel, TIERDRAG } from './shared.js';
 import { RH, applyV, cmpCols, LeadBtn, ColHead, isRate, rateOk, leadersOf, PlayerRow, rowActions } from './table.js';
-import { usePullDown, holdLift } from './gestures.js';
+import { holdLift } from './gestures.js';
 import { sstep } from './card.js';
 import { springRise } from './tabcascade.js';
 import * as S from '../store.js';
@@ -20,28 +20,45 @@ import * as E from '../engine.js';
 // page 2, with page dots. Native horizontal scroll-snap, so the card's vertical drag and scroll stay untouched.
 // Kyle (Dec 20): Compare in sets. SET_SIZE players in a suggested set, at most SET_MAX in any one set.
 const SET_SIZE = 6, SET_MAX = 8;   // about 10-15 calls a set
-// A suggested set: SET_SIZE neighbours on the board (top 200 of the group), skipping players settled in recent sets,
-// scored by how unsure the board is there: distance from ADP plus a bump when the window crosses a tier line.
-function suggestSet(s, g, adp, skip = new Set()) {
-  const recent = new Set(s.settled || []), tiers = (s.tiers[s.sport] || {})[g] || (s.tiers[s.sport] || {}).overall || [];
-  const ids = S.boardIds(s, g).slice(0, 200).filter(id => !recent.has(id) && !skip.has(id) && !S.listById(s, 'compare').players.includes(id));
-  if (ids.length < 2) return [];
-  const all = S.boardIds(s, g), lines = new Set(tiers.map(t => all[t[0]]).filter(Boolean));
-  const unsure = id => { const o = adp && adp.rows && adp.rows[id], r = S.overallRank(s, id); return o && o.overall ? Math.min(60, Math.abs(o.overall - r)) : 6; };
-  let best = 0, score = -1;
-  for (let i = 0; i + SET_SIZE <= ids.length || i === 0; i++) {
-    const w = ids.slice(i, i + SET_SIZE), sc = w.reduce((a, id) => a + unsure(id), 0) + (w.slice(1).some(id => lines.has(id)) ? 25 : 0) - i * 0.15;
-    if (sc > score) { score = sc; best = i; }
-    if (i + SET_SIZE >= ids.length) break;
-  }
-  return ids.slice(best, best + SET_SIZE);
+// Kyle (Dec 27): "rank both high end, mid, and lower. Right now it skews lower". Suggested sets take turns: high, mid, lower,
+// then high again. Shares of the pool (your top 200 of the group; with Hide keepers on, kept players are left out first).
+const BANDS = [[0, .2], [.2, .5], [.5, 1]];
+const suggestPool = (s, g) => S.boardIds(s, g).filter(id => s.filters.keepers || !S.inList(s, 'keepers', id)).slice(0, 200);
+const bandOf = (n, at) => Math.max(0, BANDS.findIndex(b => at < Math.round(n * b[1])));
+// The turn after the set suggested last, read from where that set's middle player sits now.
+function nextBand(s, g, pool) {
+  const last = ((s.suggested && s.suggested[g]) || []).filter(id => BY_ID[id]);
+  if (!last.length) return 0;
+  const all = S.boardIds(s, g), at = new Map(all.map((id, i) => [id, i])), spots = last.map(id => at.get(id) ?? all.length).sort((a, b) => a - b), mid = spots[spots.length >> 1];
+  const ahead = pool.filter(id => at.get(id) < mid).length;
+  return (bandOf(pool.length, Math.min(ahead, pool.length - 1)) + 1) % BANDS.length;
 }
-// Players already offered since the app opened, so a new set is never the one you just passed on. Starts over once the board runs out.
+// Players offered since the app opened, oldest first, so a new set is never the one you just passed on.
 const OFFERED = new Set();
-function freshSet(s, g, adp) {
-  let pick = suggestSet(s, g, adp, OFFERED);
-  if (pick.length < SET_SIZE) { OFFERED.clear(); pick = suggestSet(s, g, adp); }
-  return pick;
+const offer = ids => ids.forEach(id => { OFFERED.delete(id); OFFERED.add(id); });
+// A suggested set: SET_SIZE near neighbours from one part of the board. Players offered or settled lately sit out, and the
+// ones seen longest ago come back when that part runs low, so the top never runs dry. Among the sets that fit, it picks at
+// random from the better half: further from ADP for their rank, or across a tier line.
+export function suggestSet(s, g, adp) {
+  const pool = suggestPool(s, g), inCmp = new Set(S.listById(s, 'compare').players), band = BANDS[nextBand(s, g, pool)];
+  const part = pool.slice(Math.round(pool.length * band[0]), Math.round(pool.length * band[1])).filter(id => !inCmp.has(id));
+  // a short list (few players left with keepers hidden) is used whole
+  const from = part.length >= SET_SIZE ? part : pool.filter(id => !inCmp.has(id));
+  if (from.length <= SET_SIZE) return from.length < 2 ? [] : from;
+  const seen = [...new Set([...[...OFFERED].reverse(), ...(s.settled || [])])].filter(id => from.includes(id)), out = new Set(seen);
+  const spot = new Map(pool.map((id, i) => [id, i]));
+  let sets = [];
+  for (;;) {
+    const ids = from.filter(id => !out.has(id));
+    sets = ids.slice(0, Math.max(0, ids.length - SET_SIZE + 1)).map((_, i) => ids.slice(i, i + SET_SIZE)).filter(w => !out.size || spot.get(w[SET_SIZE - 1]) - spot.get(w[0]) < SET_SIZE * 2);
+    if (sets.length || !out.size) break;
+    seen.splice(-SET_SIZE).forEach(id => out.delete(id));
+  }
+  const tiers = (s.tiers[s.sport] || {})[g] || (s.tiers[s.sport] || {}).overall || [], all = S.boardIds(s, g), lines = new Set(tiers.map(t => all[t[0]]).filter(Boolean));
+  const unsure = id => { const o = adp && adp.rows && adp.rows[id], r = S.overallRank(s, id); return o && o.overall ? Math.min(1, Math.abs(o.overall - r) / (r + 10)) : .1; };
+  const score = w => w.reduce((a, id) => a + unsure(id), 0) + (w.slice(1).some(id => lines.has(id)) ? .5 : 0);
+  const best = sets.map(w => [score(w), w]).sort((a, b) => b[0] - a[0]).slice(0, Math.ceil(sets.length / 2));
+  return best[Math.floor(Math.random() * best.length)][1];
 }
 // Which players in Compare came from a suggestion. Sets from before this was saved count when they are six in a row on the board.
 function suggestedIn(s, g, ids) {
@@ -152,14 +169,69 @@ export function startCompare(s) {
   const has = S.listById(s, 'compare').players, was = Array.isArray(s.compareStart) ? s.compareStart : [];
   const ours = has.length === was.length && has.every(id => was.includes(id));
   if (has.length && (!ours || E.keptSet('hitters', has, id => !!BY_ID[id]))) return s;
-  const top = S.boardIds(s, 'hitters').slice(0, SET_SIZE);
+  const top = suggestPool(s, 'hitters').slice(0, SET_SIZE);   // hidden keepers are left out, like in suggested sets
   if (top.length < 2 || (has.length === top.length && top.every(id => has.includes(id)))) return s;
   return S.update(s, x => { S.listById(x, 'compare').players = top.slice(); x.compareStart = top; x.suggested = { ...x.suggested, hitters: top }; if (!has.length) x.compareGroup = 'hitters'; });
 }
 
+// Kyle (Dec 27): "The pull is a little odd. We can do better." The page used to slide down as a block and leave a white gap.
+// Now the two photos stay under the Hitters/Pitchers switch and grow with the finger, as if the duel is opening. Past the
+// mark (the same 120px as moving a player in the duel) letting go opens the duel right from there; before it, they ease back.
+const PULL_GO = 120, PULL_W = .7, PULL_EXTRA = 70, PULL_AT = PULL_GO * PULL_W;
+const pullGrow = f => f <= PULL_GO ? f * PULL_W : PULL_AT + PULL_EXTRA * (1 - Math.exp(-(f - PULL_GO) * PULL_W / PULL_EXTRA));   // follows the finger at 70%, then gets heavy
+function stretchHero(h, v, rest) {
+  h.style.height = v ? `${rest + v}px` : ''; h.style.setProperty('--pp', Math.min(1, v / PULL_AT).toFixed(3)); h.classList.toggle('pulling', v > 0);
+  if (!v) { h.classList.remove('pullgo'); h.style.removeProperty('--pp'); }
+}
+function usePullOpen(ref, onOpen, enabled) {
+  const openRef = useRef(onOpen); openRef.current = onOpen;
+  useEffect(() => {
+    const el = ref.current; if (!el || !enabled) return;
+    let y0 = null, x0 = 0, live = false, go = false, v = 0, rest = 0, raf = 0, lastScroll = 0, t = 0;
+    const hero = () => el.querySelector('.chero');
+    const paint = n => { v = n; const h = hero(); if (h) stretchHero(h, n, rest); };
+    const arm = on => { if (go === on) return; go = on; const h = hero(); if (h) h.classList.toggle('pullgo', on); if (on) clickFeel('down'); };
+    const back = () => { cancelAnimationFrame(raf); live = false; const from = v, D = ms('base'), t0 = performance.now(); if (!from) return; arm(false);
+      const step = now => { const p = D > 1 ? Math.min(1, Math.max(0, now - t0) / D) : 1; paint(p < 1 ? from * (1 - p) ** 3 : 0); if (p < 1) raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); };
+    const top = () => el.classList.toggle('attop', el.scrollTop <= 0);
+    const scrolled = () => { lastScroll = performance.now(); top(); };
+    const start = e => {                                   // only from rest at the top, so a fling that just landed doesn't count
+      if (live) { y0 = null; return back(); }               // a second finger calls it off
+      if (el.scrollTop > 0 || e.touches.length !== 1 || performance.now() - lastScroll < 220) { y0 = null; return; }
+      y0 = e.touches[0].clientY; x0 = e.touches[0].clientX;
+    };
+    const move = e => {
+      if (y0 == null) return;
+      if (TIERDRAG.on) { y0 = null; return back(); }        // a player was picked up by a hold
+      const dy = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0;
+      if (!live) {
+        if (Math.abs(dx) > Math.abs(dy) || dy < 0 || el.scrollTop > 0) { if (Math.abs(dx) + Math.abs(dy) > 8) y0 = null; return; }
+        if (dy > 4 && e.cancelable) e.preventDefault();    // claimed early, before iOS starts its own bounce
+        if (dy < 10) return;
+        cancelAnimationFrame(raf); clearTimeout(t); if (!v) rest = hero().getBoundingClientRect().height;
+        live = true; y0 += 10 - Math.min(PULL_GO, v / PULL_W);   // caught on its way back: carries on from where it is
+      }
+      if (e.cancelable) e.preventDefault();
+      const f = Math.max(0, e.touches[0].clientY - y0); arm(go ? f > PULL_GO - 14 : f >= PULL_GO);
+      cancelAnimationFrame(raf); raf = requestAnimationFrame(() => paint(pullGrow(f)));
+    };
+    const end = e => {
+      if (y0 == null) return; y0 = null; if (!live) return;
+      if (!go || e.type === 'touchcancel') return back();
+      live = go = false; cancelAnimationFrame(raf);
+      openRef.current();                                    // the duel grows from the photos as they are now (openDuel)
+      t = setTimeout(() => paint(0), opening() + 500);      // back to size behind it, if openDuel hasn't done that yet
+    };
+    const on = { touchstart: start, touchmove: move, touchend: end, touchcancel: end };
+    top(); el.addEventListener('scroll', scrolled, { passive: true });
+    for (const n in on) el.addEventListener(n, on[n], { passive: n !== 'touchmove' });
+    return () => { el.removeEventListener('scroll', scrolled); for (const n in on) el.removeEventListener(n, on[n]); cancelAnimationFrame(raf); clearTimeout(t); paint(0); };
+  }, [enabled]);
+}
+
 export function CompareHome({ s, set, ui }) {
   const g = s.compareGroup;
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState(false), [find, setFind] = useState(null), findRef = useRef(null);
   const bucket = S.listById(s, 'compare').players;
   const count = gg => bucket.filter(id => BY_ID[id].group === gg).length;
   const ids = s.order[s.sport].filter(id => bucket.includes(id) && BY_ID[id].group === g);
@@ -175,7 +247,7 @@ export function CompareHome({ s, set, ui }) {
   const adpS = useAdp(s);
   const scr = useRef(null), sRef = useRef(s); sRef.current = s;
   const [trash, setTrash] = useState(null);
-  // Kyle (Dec 19): a strong pull down on Compare starts ranking (same resistance and tick as the boards' pull).
+  // Kyle (Dec 19): a strong pull down on Compare starts ranking (usePullOpen).
   const tblRef = useRef(null), idsRef = useRef(ids); idsRef.current = ids;
   // Kyle (744272a3): the duel grows out of the hero, so the first two players carry straight into it.
   const heroFrom = () => { const h = scr.current && scr.current.querySelector('.chero'); if (!h) return undefined;
@@ -209,15 +281,15 @@ export function CompareHome({ s, set, ui }) {
     if (ax === 'x') { heroSwipe.t = Date.now(); if (Math.abs(dx) > 50) goGroup(dx < 0 ? 1 : -1); else goGroup(0); return; }
     if (-dy > 40 && ids.length >= 2) { heroSwipe.t = Date.now(); begin(); } };
   useLayoutEffect(() => { if (!ids.length && tblRef.current) { applyV(tblRef.current, 0); tblRef.current.scrollTop = 0; } }, [!ids.length, g]);   // Kyle (Dec 23): an empty list doesn't scroll
-  usePullDown(tblRef, () => beginRef.current(), !edit && ids.length >= 2);
+  usePullOpen(tblRef, () => beginRef.current(), !edit && !find && ids.length >= 2);
   // Kyle (Dec 23): "What if we want a new set? A little refresh icon?" swap = the suggested players that leave; ones added by hand stay.
   const swapIds = kept ? [] : suggestedIn(s, g, ids);
-  const suggest = (swap = []) => { if (findRef.current) return; const pick = freshSet(sRef.current, g, adpS); if (!pick.length) { ui.toast('Every player near the top has been compared recently.'); return; }
+  const suggest = (swap = []) => { if (findRef.current) return; const pick = suggestSet(sRef.current, g, adpS); if (!pick.length) { ui.toast(`Not enough ${g} left to suggest a set.`); return; }
     // Kyle (Dec 23): "a little bit of a loader to make it seem like we are finding a good set", then the players animate in
     // like the other lists. The two halves of the hero spin through faces and stop on the first matchup; the rows rise after.
-    pick.forEach(id => OFFERED.add(id)); swap.forEach(id => OFFERED.add(id));
+    offer(swap); offer(pick);
     const stay = ids.filter(id => !swap.includes(id)), s1 = sRef.current, final = s1.order[s1.sport].filter(id => (stay.includes(id) || pick.includes(id)) && BY_ID[id].group === g).slice(0, 2);
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, near = S.boardIds(s1, g).slice(0, 60).filter(id => !final.includes(id));
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, near = suggestPool(s1, g).slice(0, 60).filter(id => !final.includes(id));
     const deal = () => near.splice(Math.floor(Math.random() * near.length), 1)[0];
     const reels = calm ? null : [0, 1].map(k => ids[k] === final[k] ? [final[k]] : [ids[k] || null, ...Array.from({ length: 4 + k }, deal).filter(Boolean), final[k]]);
     const run = findRef.current = { timers: [], anims: [], had: stay };
@@ -247,7 +319,6 @@ export function CompareHome({ s, set, ui }) {
     // Give the photos a moment to arrive so the reels don't spin through blanks.
     wait(() => { const im = [...scr.current.querySelectorAll('.creels img')]; Promise.all(im.map(i => i.decode ? i.decode().catch(() => { }) : 0)).then(spin); wait(spin, 900); }, ms('base'));
   };
-  const [find, setFind] = useState(null), findRef = useRef(null);
   // Leaving (another group, Edit, another tab) calls the search off.
   useEffect(() => () => { const f = findRef.current; if (!f) return; findRef.current = null; f.timers.forEach(clearTimeout); f.anims.forEach(a => a.cancel()); setFind(null); }, [g, edit]);
   useLayoutEffect(() => { const f = findRef.current; if (!f || !f.landed || f.rose) return; f.rose = true;
@@ -257,9 +328,12 @@ export function CompareHome({ s, set, ui }) {
     all.filter((n, i) => !f.had.includes(ids[i])).slice(0, SET_MAX).forEach((n, i) => springRise(n, i * 60, Math.min(280, ms('base'))));
     const p = tblRef.current.querySelector('.cplay'); if (p) p.animate([{ transform: 'translate(-50%,-50%) scale(0)' }, { transform: 'translate(-50%,-50%)' }], { duration: ms('base'), delay: 160, easing: cb(motion().enter), fill: 'backwards' });
   }, [ids.join()]);
-  // Kyle: in Edit, the hero becomes "Clear all" for this group.
+  // Kyle: in Edit, "Clear all" for this group covers the hero.
   const clearAll = () => ui.confirm({ text: ids.length === 1 ? `Remove this ${g.slice(0, -1)} from Compare? They stay in your rankings.` : `Remove all ${ids.length} ${g} from Compare? They stay in your rankings.`, action: `${ids.length === 1 ? 'Clear 1 ' + g[0].toUpperCase() + g.slice(1, -1) : `Clear all ${ids.length} ${g[0].toUpperCase() + g.slice(1)}`}`, danger: true,
     onYes: () => { set(S.toggleInList(sRef.current, 'compare', ids, false)); setEdit(false); } });
+  // Kyle (Dec 27): "Have the overlay appear with the text. Slightly transparent to see the bg of the players still." The hero
+  // stays where it is; the overlay opens from its own middle with the text already in it, and Done closes it the same way.
+  const clearText = useRef(''); if (edit) clearText.current = ids.length === 1 ? 'Clear 1 ' + g[0].toUpperCase() + g.slice(1, -1) : `Clear all ${ids.length} ${g[0].toUpperCase() + g.slice(1)}`;
   const toss = id => e => { if (edit || e.target.closest('button, .ractions')) return; holdThrow(e, scr.current, id, () => {
     set(S.toggleInList(sRef.current, 'compare', [id], false));
     ui.toast(`${BY_ID[id].last} removed from Compare`);
@@ -267,10 +341,8 @@ export function CompareHome({ s, set, ui }) {
   return html`<div class="screen" ref=${scr}>
     <${Header} title="Compare" right=${html`<${TextBtn} onClick=${() => setEdit(!edit)}>${edit ? 'Done' : 'Edit'}</${TextBtn}>`}
       sub=${html`<div class="seg in">${['hitters', 'pitchers'].map(x => html`<button class=${cx(g === x && 'on')} onClick=${() => { if (x !== g) goGroup(GROUPS.indexOf(x) - GROUPS.indexOf(g)); }}>${S.boardLabel(x)} (${count(x)})</button>`)}</div>`} />
-    ${!edit && ids.length >= 2 && html`<div class="pullhint" aria-hidden="true"><${Icon} n="down" s=${20} /><span class="ph1">${kept ? 'Pull to pick up your set' : 'Pull to start ranking'}</span><span class="ph2">${kept ? 'Release to continue' : 'Release to start'}</span></div>`}
     <div class=${cx('scroll body rtable picl', edit && 'editing', !ids.length && 'nosc')} ref=${tblRef}>
-      ${edit ? html`<button class="cclear" disabled=${!ids.length} onClick=${clearAll}><${Icon} n="trash" s=${24} /><b>${ids.length === 1 ? 'Clear 1 ' + g[0].toUpperCase() + g.slice(1, -1) : `Clear all ${ids.length} ${g[0].toUpperCase() + g.slice(1)}`}</b></button>`
-      : html`<div class=${cx('cmain', find && 'finding')}><button class="chero" aria-disabled=${ids.length < 2} onClick=${() => { if (ids.length >= 2 && Date.now() - (heroSwipe.t || 0) > 600) begin(); }} aria-label=${kept ? 'Pick up your set where you left off' : ids.length >= 2 ? `Start ranking a set of ${setIds.length} ${g}` : `No ${g} to rank yet. Swipe sideways to change group.`}
+      <div class=${cx('cmain', find && 'finding', edit && 'cedit')}><button class="chero" inert=${edit} aria-disabled=${ids.length < 2} onClick=${() => { if (ids.length >= 2 && Date.now() - (heroSwipe.t || 0) > 600) begin(); }} aria-label=${kept ? 'Pick up your set where you left off' : ids.length >= 2 ? `Start ranking a set of ${setIds.length} ${g}` : `No ${g} to rank yet. Swipe sideways to change group.`}
         onPointerDown=${hDown} onPointerMove=${hMove} onPointerUp=${hUp} onPointerCancel=${hUp}>
         <div class="cpair" ref=${cpRef}>${hero.length === 2 ? hero.map(id => html`<div style=${`--tc:${S.teamColor(BY_ID[id].team)}`}><${Portrait} p=${BY_ID[id]} /></div>`)
           : html`${[0, 1].map(k => ids[k] ? html`<div style=${`--tc:${S.teamColor(BY_ID[ids[k]].team)}`}><${Portrait} p=${BY_ID[ids[k]]} /></div>`
@@ -280,9 +352,11 @@ export function CompareHome({ s, set, ui }) {
         ${find && find.reels && html`<div class="creels" aria-hidden="true">${find.reels.map((l, k) => html`<div class="crwin"><div class="creel">${l.map(id => id
           ? html`<div style=${`--tc:${S.teamColor(BY_ID[id].team)}`}><${Portrait} p=${BY_ID[id]} /></div>`
           : html`<div class=${`cghost g${k}`}><img class="cutout" src=${`img/sil/sil${k ? 3 : 1}.webp`} alt="" /></div>`)}</div></div>`)}${find.swap && html`<span class="cplay out"><${Icon} n="play" s=${20} /></span>`}</div>`}
+        ${ids.length >= 2 && html`<span class="cpull" aria-hidden="true"><i><b>${kept ? 'Pull to continue' : 'Pull to rank'}</b><b>${kept ? 'Let go to continue' : 'Let go to start'}</b></i></span>`}
         <span class="cdots" aria-hidden="true">${GROUPS.map(x => html`<i class=${cx(x === g && 'on')}></i>`)}</span>
-      </button>${ids.length < 2 && html`<button class=${cx('primary csug', ids.length && 'solo')} onClick=${() => suggest()}><${Icon} n="sparkle" s=${18} /><span class="cslab" aria-live="polite"><span>Suggest a set</span><span aria-hidden=${!find}>Finding a set</span></span></button>`}
-        ${(swapIds.length > 0 || (find && find.swap)) && html`<button class="cnew" aria-label="Suggest a new set" onClick=${() => suggest(swapIds)}><i><${Icon} n="refresh" s=${18} /></i></button>`}</div>`}
+      </button>${ids.length < 2 && html`<button inert=${edit} class=${cx('primary csug', ids.length && 'solo')} onClick=${() => suggest()}><${Icon} n="sparkle" s=${18} /><span class="cslab" aria-live="polite"><span>Suggest a set</span><span aria-hidden=${!find}>Finding a set</span></span></button>`}
+        ${(swapIds.length > 0 || (find && find.swap)) && html`<button class="cnew" inert=${edit} aria-label="Suggest a new set" onClick=${() => suggest(swapIds)}><i><${Icon} n="refresh" s=${18} /></i></button>`}
+        <${Presence} show=${edit} render=${m => html`<button class=${cx('cclear', m)} inert=${!edit} disabled=${edit && !ids.length} onClick=${clearAll}><${Icon} n="trash" s=${24} /><b>${clearText.current}</b></button>`} /></div>
       <${ColHead} s=${s} c=${edit ? null : c} onCols=${() => ui.sheet({ type: 'cols', group: g })} />
       ${ids.map(id => html`<${PlayerRow} key=${id} s=${s} id=${id} pic=${PIC} rank=${S.overallRank(s, id)} onOpen=${x => ui.push({ type: 'player', id: x, seq: ids })}
         rowRef=${el => { if (el) el.onpointerdown = edit ? null : toss(id); }} actions=${edit ? null : rowActions(s, set, ui)}
@@ -366,7 +440,7 @@ function DuelHint({ arena, pill, setDrag, onDone, calls, wait }) {
       if (live && step === 1 && pill.current) {
         const el = pill.current, r = el.getBoundingClientRect(), max = Math.min(2 * RH, el.scrollHeight - el.clientHeight);
         const y = max * (ramp(p, .12, .42) - ramp(p, .6, .9));
-        el.scrollTop = y;
+        el.scrollTop = y; el.dataset.demo = performance.now();   // the tip's own scrolling makes no clicks
         finger(r.left + r.width / 2, r.top + r.height / 2 + 50 - y * .6, p < .06 || (p > .46 && p < .56) || p > .94 ? 0 : 1);
       } else if (live && step === 0) {
         const r = ar.getBoundingClientRect(), dy = Math.round(-124 * (ramp(p, .12, .45) - ramp(p, .58, .88)));
@@ -448,9 +522,11 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
   // Settle a hand-scrolled stat list on a whole row.
   const snapPill = () => { const el = pill.current; if (el) el.scrollTo({ top: Math.round(el.scrollTop / RH) * RH, behavior: 'smooth' }); };
   const onPanelWheel = e => { if (!e.ctrlKey && pill.current) { pill.current.scrollTop += e.deltaY; e.preventDefault(); } };
+  const statAt = useRef(0);
   const onPill = () => {
     if (!pill.current || !arena.current) return;   // a last scroll event can land after the set ends
-    const y = pill.current.scrollTop;
+    const y = pill.current.scrollTop, n = Math.max(0, Math.round(y / RH));
+    if (n !== statAt.current) { statAt.current = n; if (performance.now() - (pill.current.dataset.demo || -1e4) > 600) clickFeel(); }   // Kyle (Dec 27): a click as each stat goes by
     arena.current.style.setProperty('--so', `${-y}px`);
     arena.current.classList.toggle('scrolled', y > 4);
   };
@@ -514,7 +590,7 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
     fadeOut(sd, a + b);   // gone by the time he is back in front of it
     im.style.transformOrigin = '50% 100%';
     keepAnim(sd, im.animate([at(y, 1, 0, 'cubic-bezier(.2,.7,.4,1)'), ...(a ? [at(top, 1, a, fall)] : []), at(0, 1 - .05 * top / 60, a + b, 'cubic-bezier(.1,.6,.5,1)'), at(4 * top / 60, 1, a + b + c * .45, 'cubic-bezier(.5,0,.9,.5)'), at(0, 1, all, 'linear')].map((f, i) => i || a ? f : { ...f, easing: fall }), { duration: all, fill: 'forwards' }));
-    clearTimeout(thud.current); if (k > .1 && top > 20) thud.current = setTimeout(() => haptic(up ? 22 : 12), a + b);
+    clearTimeout(thud.current); if (k > .1 && top > 20) { const quick = up && !armed.current; thud.current = setTimeout(() => quick ? clickFeel('up') : haptic(up ? 22 : 12), a + b); }   // a quick flick never reached the mark, so its click comes on landing
   };
   const halt = sd => { const mine = a => !sd || !a.side || a.side === sd; anims.current.filter(mine).forEach(a => a.cancel()); anims.current = anims.current.filter(a => !mine(a)); };
   const applyDrag = (side, dy) => {
@@ -525,7 +601,7 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
       if (y || pic.current[sd]) setPic(sd, y);
       show(sd, dy < 0 ? seen : 0, dy > 0 ? seen : 0);
     }
-    if (d >= COMMIT !== armed.current) { armed.current = d >= COMMIT; if (gs.current.on) haptic(armed.current ? 12 : 6); }
+    if (d >= COMMIT !== armed.current) { armed.current = d >= COMMIT; if (gs.current.on) clickFeel(armed.current && (dy < 0 ? 'up' : 'down')); }   // Kyle (Dec 27): a full click once letting go makes the call, a light one when you back out
   };
   const demo = useRef(null);
   const demoDrag = x => { if (!busy.current && !gs.current.side) { demo.current = x.side; applyDrag(x.side, x.dy); } };   // the first-time tip shows the same move
@@ -586,7 +662,7 @@ export function Duel({ s, set, ui, group, ids, from, kept }) {
       return () => { over = true; clearTimeout(t); finish.current = null; };
     }
     // Pulled down there is no photo to fall, so the one who whips in lands with the buzz.
-    const t = setTimeout(land, D), b = whip && !still && !pic.current[up] ? setTimeout(() => haptic(22), D * .55) : 0;
+    const t = setTimeout(land, D), quick = !armed.current, b = whip && !still && !pic.current[up] ? setTimeout(() => quick ? clickFeel('down') : haptic(22), D * .55) : 0;
     return () => { clearTimeout(t); clearTimeout(b); };
   }, [go]);
   // Landed: the player who slid in is now the one on screen, at the same spot, so nothing moves here.
@@ -823,7 +899,7 @@ const page = () => { const h = document.querySelector('.stage>.screen .chero'); 
 // Everything on the Compare page around the hero, split by the side it leaves on.
 function around({ hero, scr }) {
   const list = hero.closest('.scroll'), main = hero.closest('.cmain'), kids = [...scr.children], at = kids.indexOf(list), rows = [...list.children];
-  return { up: kids.slice(0, at).filter(e => !e.matches('.pullhint')), down: [...rows.slice(rows.indexOf(main) + 1), ...kids.slice(at + 1)] };
+  return { up: kids.slice(0, at), down: [...rows.slice(rows.indexOf(main) + 1), ...kids.slice(at + 1)] };
 }
 // A copy of one player's half of the hero, for the spin. Only players with a photo are used.
 function faceCell(id) {
@@ -848,8 +924,8 @@ function pieces(el, H) {
 }
 // Play, the two dots, the refresh icon and the Continue label sit on the hero, which the duel covers: copies on top of it shrink away, or grow back in.
 function controls(el, pg, H, E, play) {
-  const lay = document.createElement('div'); lay.className = 'dopen chero'; lay.style.cssText = `left:${H.left - E.left}px;top:${H.top - E.top}px;width:${H.width}px;height:${H.height}px`;
-  pg.hero.closest('.cmain').querySelectorAll('.cplay,.cdots,.cnew,.ckept').forEach(n => { const c = n.cloneNode(true), base = getComputedStyle(n).transform.replace('none', ''); lay.append(c); play(c, base + ' scale(1)', base + ' scale(0)'); });
+  const lay = document.createElement('div'); lay.className = `${pg.hero.className} dopen`; lay.style.cssText = `--pp:${pg.hero.style.getPropertyValue('--pp') || 0};left:${H.left - E.left}px;top:${H.top - E.top}px;width:${H.width}px;height:${H.height}px`;
+  pg.hero.closest('.cmain').querySelectorAll('.cplay,.cdots,.cnew,.ckept,.cpull').forEach(n => { const c = n.cloneNode(true), base = getComputedStyle(n).transform.replace('none', ''); lay.append(c); play(c, base + ' scale(1)', base + ' scale(0)'); });
   el.append(lay); return lay;
 }
 // Kyle (Dec 26): "Have the stat scroll wheel stay centered from the start", then "grow from within itself center mask reveal".
@@ -884,14 +960,14 @@ function openDuel(el, v) {
   p.bar.forEach(([e, off]) => spin ? tr(e, off, 'none', T - G * .5, G * .5, enter) : tr(e, `translateY(${dy}px)`, 'none', G)); p.rest.forEach(([e, off, on = 'none'], i) => tr(e, off, on, T * .5, T * .5, enter));
   // A tap skips to the end. The glass also keeps early taps off buttons that are still arriving.
   let over = false; const g = guard(el.closest('.app'), () => end()); g.style.zIndex = 99;
-  const end = () => { if (over) return; over = true; A.forEach(a => a.cancel()); bin.forEach(n => n.remove()); haptic(); g.done(); };
+  const end = () => { if (over) return; over = true; A.forEach(a => a.cancel()); bin.forEach(n => n.remove()); stretchHero(pg.hero, 0); haptic(); g.done(); };
   Promise.all(A.map(a => a.finished)).then(end, () => {}); setTimeout(end, T + 400);
 }
 // The hero's look for one lane: its face standing on the hero's lower edge at the hero's size, its names and stats gone up.
 function settle(ln, H, tr) {
   const cut = ln.querySelector('.panel.cur .cutout'); if (!cut) return;
   const c = cut.getBoundingClientRect(); tr(ln, 'translate3d(0,0,0)', `translate3d(0,${H.bottom - c.bottom}px,0)`);
-  cut.style.transformOrigin = '50% 100%'; tr(cut, 'translateX(-50%)', `translateX(-50%) scale(${178 / Math.max(1, cut.offsetHeight)})`);
+  cut.style.transformOrigin = '50% 100%'; tr(cut, 'translateX(-50%)', `translateX(-50%) scale(${(H.height - 12) / Math.max(1, cut.offsetHeight)})`);
   tr(ln.querySelector('.panel.cur .pvals'), 'none', 'translateY(-240px)');
 }
 function closeDuel(el) {
@@ -930,11 +1006,12 @@ function flight(root, t, back, done) {
   const add = (e, from, to, delay = 0, dur = D, ease = enter) => { if (e) A.push(e.animate([{ transform: from }, { transform: to }], { duration: dur, delay, endDelay: Math.max(0, T - delay - dur), easing: cb(ease), fill: 'both' })); };
   const flip = (e, r) => { if (!e || !r) return; const q = e.getBoundingClientRect(); add(e, `translate(${r.left + r.width / 2 - q.left - q.width / 2}px,${r.top + r.height / 2 - q.top - q.height / 2}px) scale(${r.width / q.width})`, 'none'); };
   flip(root.querySelector('.rfu'), t.undo); flip(root.querySelector('.rfx'), t.x);
-  const box = tbl.getBoundingClientRect(), under = o.bottom - box.top + 10, list = [tbl.querySelector('.colhead'), ...rows, tbl.querySelector('.updates')].filter(Boolean);
+  const box = tbl.getBoundingClientRect(), under = o.bottom - box.top + 10, list = [tbl.querySelector('.colhead'), ...rows].filter(Boolean);
   const tops = list.map(e => e.getBoundingClientRect().top - box.top);   // measure everything first, then move
   tbl.classList.add('flying');
   list.forEach((e, i) => add(e, `translateY(${Math.max(80, under - tops[i])}px)`, 'none', IN + GAP * Math.max(0, i - 1)));
-  add(root.querySelector('.lhead'), 'translateY(-130%)', 'none', IN);
+  const head = [...root.querySelectorAll('.lhead, .rstat')], up = head[head.length - 1].getBoundingClientRect().bottom - head[0].getBoundingClientRect().top + 20;
+  head.forEach(e => add(e, `translateY(${-up}px)`, 'none', IN));
   add([...root.querySelectorAll('.hicons>*')].find(e => !e.matches('.rfu,.rfx')), 'translateY(-100px)', 'none', IN);
   const bar = [...el.querySelectorAll('.dspots,.dock')], down = bar.length ? o.bottom - bar[0].getBoundingClientRect().top + 20 : 0;
   bar.forEach(e => add(e, 'none', `translateY(${down}px)`, 0, D * .75, exit));
@@ -953,6 +1030,8 @@ function Results({ s, set, ui, group, sess, before, from, onAgain, onUndo, first
   // Kyle (Dec 22): the result arrives as a final list in the app's own rows (Night look on the dark screen): rank, name,
   // team and position, the Compare columns. Hold and drag to adjust it right here; the ▲/▼ marks follow against the order
   // before the duel. Whatever order is on screen is what Save and Share use. Rows rise into place, last rank first.
+  // Kyle (Dec 27, on "Set done" turning into "Rankings updated"): "Should it be just the next actions options?" So the title
+  // stays, the line under it ticks off the boards that changed, and only the buttons trade places.
   const [saved, setSaved] = useState(false);
   const [order, setOrder] = useState(() => (first || sess.sorted).slice());
   const tblRef = useRef(null), rootRef = useRef(null), leaving = useRef(false);
@@ -966,17 +1045,19 @@ function Results({ s, set, ui, group, sess, before, from, onAgain, onUndo, first
   const again = () => {
     const ids = left.length >= 2 ? left.slice(0, SET_MAX) : suggestSet(s, group, adpR);
     if (ids.length < 2) { ui.toast('Every player near the top has been compared recently.'); return; }
+    if (left.length < 2) set(S.update(s, x => { x.suggested = { ...x.suggested, [group]: ids }; }));   // so the next one comes from another part of the board
     ui.pop(); ui.goCompare(group, ids);
   };
   const boards = ['Overall', S.boardLabel(group), ...new Set(order.flatMap(id => BY_ID[id].pos))];
   const prior = before.filter(x => order.includes(x));   // skipped players don't count
   const save = () => {
+    if (saved) return;
     let ns = S.writeBoardOrder(s, 'overall', order);
     // Kyle (Dec 20): a finished set clears out of Compare (skipped players stay for a later set), and is remembered
     // so suggested sets move on to players you haven't settled yet.
     ns = S.toggleInList(ns, 'compare', order, false);
     ns = S.update(ns, x => { x.rankedCount = (x.rankedCount || 0) + 1; x.settled = [...order, ...(x.settled || []).filter(id => !order.includes(id))].slice(0, 300); });
-    set(ns); setSaved(true); onSaved && onSaved(); if (!s.rankedCount) ui.toast('You earned your crown. See it in Profile.', 'green');   // Kyle (Dec 23): first saved set = the crown. After that the title says it, so nothing covers the next steps
+    set(ns); setSaved(true); onSaved && onSaved(); if (!s.rankedCount) ui.toast('You earned your crown. See it in Profile.', 'green');   // Kyle (Dec 23): first saved set = the crown. After that the line under the title says it, so nothing covers the next steps
   };
   const move = (from, to) => { const n = order.slice(); const [m] = n.splice(from, 1); n.splice(to, 0, m); setOrder(n); onOrder && onOrder(n); };
   // Kyle (Dec 23): closing a finished set asks first, so the X can't lose it.
@@ -987,24 +1068,24 @@ function Results({ s, set, ui, group, sess, before, from, onAgain, onUndo, first
   const rankCell = (id, k) => { const mv = prior.indexOf(id) - k;
     return html`<span class="rrk"><span class="rkn">${k + 1}</span><i class=${cx('mv', mv > 0 && 'up', mv < 0 && 'down')}>${mv > 0 ? `▲${mv}` : mv < 0 ? `▼${-mv}` : '–'}</i></span>`; };
   return html`<div class=${cx('results rfinal', flown && 'flown')} ref=${rootRef}>
-    <${Header} right=${html`${onUndo && !saved && html`<button class="dbtn rfu" aria-label="Undo last call" onClick=${back}><${Icon} n="undo" s=${18} /></button>`}<${LeadBtn} s=${s} set=${set} /><button class="dbtn xclose rfx" aria-label="Close" onClick=${shut}><${Icon} n="close" s=${30} /></button>`}
-      sub=${html`<div class="lhead"><span class="rcrown"><${Icon} n="crown" s=${32} w=${1.8} /></span><b>${saved ? 'Rankings updated' : 'Set done'}</b><span class="cnt">${order.length}</span></div>`} />
+    <${Header} right=${html`${onUndo && html`<${Presence} show=${!saved} render=${m => html`<button class=${cx('dbtn rfu', m)} aria-label="Undo last call" onClick=${back}><${Icon} n="undo" s=${18} /></button>`} />`}<${LeadBtn} s=${s} set=${set} /><button class="dbtn xclose rfx" aria-label="Close" onClick=${shut}><${Icon} n="close" s=${30} /></button>`}
+      sub=${html`<div class="lhead"><span class="rcrown"><${Icon} n="crown" s=${32} w=${1.8} /></span><b>Set done</b><span class="cnt">${order.length}</span></div>
+        <div class=${cx('rstat', saved && 'on')} role="status"><b><span aria-hidden=${saved}>Will update</span><span aria-hidden=${!saved}>Updated</span></b><div>${boards.map((b, i) => html`<span key=${b} style=${`--i:${i}`}><i><${Icon} n="check" s=${14} w=${3} /></i>${b}</span>`)}</div></div>`} />
     <div class="scroll body rtable rflist" ref=${tblRef}>
       <${ColHead} s=${s} c=${c} onCols=${() => ui.sheet({ type: 'cols', group })} />
       ${order.map((id, k) => html`<${PlayerRow} key=${id} n=${k} s=${s} id=${id} rank=${rankCell(id, k)} c=${c} pic=${PIC} style=${`--i:${order.length - 1 - k}`}
         rowRef=${el => { if (el) { el.dataset.k = k; el.dataset.key = id; el.onpointerdown = lift; } }}
         onOpen=${x => ui.push({ type: 'player', id: x, seq: order })} actions=${rowActions(s, set, ui)} />`)}
-      <div class="updates"><b>${saved ? 'Updated' : 'Saving updates'}</b>${boards.map(b => html`<span><${Icon} n="check" s=${14} w=${3} />${b}</span>`)}</div>
     </div>
     <div class="ractions2">
-      ${saved ? html`<div class="rnext" key="next"><button class="primary wide" onClick=${again}><b>Rank a new set</b><small>${left.length >= 2 ? `${Math.min(left.length, SET_MAX)} ${group} waiting in Compare` : `Picks ${SET_SIZE} ${group} close together on your board`}</small></button>
+      <${Presence} show=${!saved} render=${m => html`<div class=${cx('rnow', m)}><button class="primary wide" onClick=${save}>Save and clear this set</button>
+      <div class="btnrow"><button class="ghost onDark" onClick=${() => ui.sheet({ type: 'share', poll: true, ids: order.slice(0, 2) })}><${Icon} n="share" s=${17} />Share as poll</button>
+        <button class="ghost onDark" onClick=${onAgain}><${Icon} n="undo" s=${17} />Rank again</button></div></div>`} />
+      ${saved && html`<div class="rnext" key="next"><button class="primary wide" onClick=${again}><b>Rank a new set</b><small>${left.length >= 2 ? `${Math.min(left.length, SET_MAX)} ${group} waiting in Compare` : `Picks ${SET_SIZE} ${group} close together on your board`}</small></button>
         <div class="btnrow">
           <button class="ghost onDark" onClick=${() => { ui.pop(); ui.sheet({ type: 'pick', listId: 'compare', group }); }}><${Icon} n="plus" s=${20} />Add players</button>
           <button class="ghost onDark" onClick=${() => { ui.pop(); ui.tab('rankings'); }}><${Icon} n="rankings" s=${20} />My rankings</button>
-          <button class="ghost onDark" onClick=${() => ui.sheet({ type: 'share', title: `My ${group} ranking`, ids: order })}><${Icon} n="share" s=${20} />Share</button></div></div>`
-        : html`<button class="primary wide" onClick=${save}>Save and clear this set</button>
-      <div class="btnrow"><button class="ghost onDark" onClick=${() => ui.sheet({ type: 'share', poll: true, ids: order.slice(0, 2) })}><${Icon} n="share" s=${17} />Share as poll</button>
-        <button class="ghost onDark" onClick=${onAgain}><${Icon} n="undo" s=${17} />Rank again</button></div>`}
+          <button class="ghost onDark" onClick=${() => ui.sheet({ type: 'share', title: `My ${group} ranking`, ids: order })}><${Icon} n="share" s=${20} />Share</button></div></div>`}
     </div>
   </div>`;
 }

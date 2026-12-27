@@ -17,7 +17,7 @@ export function initialState() {
     v: 2, sport: 'baseball', board: 'overall', theme: 'auto', themeAuto: 1, format: 'Roto', name: 'Rank King',
     order: { baseball: SEED_ORDER.slice() },
     tiers: { baseball: JSON.parse(JSON.stringify(SEED_TIERS)) },
-    lists: JSON.parse(JSON.stringify(SYSTEM_LISTS)), starterLists: 1, under25Sugg: 1, prospOwn: 1, prospectsSeen: [...PROSPECTS],
+    lists: JSON.parse(JSON.stringify(SYSTEM_LISTS)), starterLists: 1, under25Sugg: 1, prospOwn: 1, watchEmpty: 1,
     filters: { keepers: true, age: 'all', pos: 'all', grp: 'all', league: 'all', bats: 'all', throws: 'all', ranges: [] },
     cols: { hitters: ['age', 'avg'], pitchers: ['ip', 'era'] },
     recent: ['bobby-witt-jr', 'cal-raleigh', 'paul-skenes'],
@@ -71,8 +71,7 @@ export function heal(s) {
       if ('tiers' in l && !(Array.isArray(l.tiers) && l.tiers.every(x => Array.isArray(x) && Number.isFinite(x[0]) && isStr(x[1])))) fix(l, 'tiers');
     }
     // The app counts on its own lists being there (Target and Avoid, Compare, Keepers). A lost one comes back empty.
-    // Kyle (Dec 24): Prospect Watch arrives on saved phones this way, filled with the prospects in that phone's ranking order,
-    // right after Watchlist. Nothing else in the lists changes.
+    // Prospect Watch arrives on older saved phones this way, right after Watchlist. Nothing else in the lists changes.
     for (const l of SYSTEM_LISTS) if (!s.lists.some(x => x.id === l.id)) {
       const players = l.players.length ? (s.order?.baseball || SEED_ORDER).filter(id => l.players.includes(id)) : [];
       const w = s.lists.findIndex(x => x.id === 'watchlist');
@@ -101,10 +100,20 @@ export const load = opts => moveLeague(openSave(opts), save);
 // Any saved state that isn't being opened from the phone itself: an imported backup, an automatic one, an undone import.
 // A save brought back (backup, import, the copy in his Claude account) may be from before players were added to the data:
 // add them at the end, as opening the app does, or they show rank 0 (Kyle's Dec 24 screenshot: Bonemer "0 OVR").
-export const fromSave = st => { const s = { ...initialState(), ...st }; dropProspectsFilter(s);
+export const fromSave = st => { const s = { ...initialState(), ...st }; dropProspectsFilter(s); emptyWatch(s, st || {});
   if (s.order && Array.isArray(s.order.baseball)) { const known = new Set(s.order.baseball);
     s.order = { ...s.order, baseball: [...s.order.baseball, ...SEED_ORDER.filter(id => !known.has(id))].filter(id => BY_ID[id]) }; }
   return ensureLeague(s); };
+// Kyle (Dec 26, "How does prospect watch differ than prospects?" ... "Empty"): the app used to fill Prospect Watch with every
+// prospect, a second copy of the Prospects board. Once, a list still holding exactly the players the app put there is emptied
+// (its players are kept in watchWas, just in case). One he took players out of, added to or split into rounds is his: it stays.
+function emptyWatch(s, was) {
+  if (was.watchEmpty) return false;
+  const l = (s.lists || []).find(x => x.id === 'prospects'), put = new Set((Array.isArray(was.prospectsSeen) ? was.prospectsSeen : PROSPECTS_V1).filter(id => BY_ID[id]));
+  if (l && l.players.length && l.players.length === put.size && l.players.every(id => put.has(id)) && !(l.tiers && l.tiers.length)) {
+    s.watchWas = l.players; s.lists = s.lists.map(x => x === l ? { ...l, players: [] } : x); }
+  delete s.prospectsSeen; s.watchEmpty = 1; return true;
+}
 // Kyle (Dec 24): Prospects became its own board, so the old "only prospects" filter switch is gone. A save with it on
 // would otherwise stay filtered with no switch to turn it off. Only the filter changes: order, lists and Prospect Watch stay.
 function dropProspectsFilter(s) {
@@ -138,14 +147,7 @@ function openSave({ saved } = {}) {
       // (gold trophy, Predictions section, lock and share). Players stay, nothing gets locked.
       for (const l of s.lists) { const a = !l.kind && OLD_PRED_LISTS[l.name];
         if (a) Object.assign(l, { kind: 'prediction', predict: a, predictTitle: l.name }); }
-      // Kyle (Dec 24, rookie rule): players who become prospects are added to Prospect Watch once, each in his place by this
-      // phone's ranking order; players Kyle took out, and his order, stay as he left them. prospectsSeen = ids already offered.
-      { const seen = new Set(Array.isArray(raw.prospectsSeen) ? raw.prospectsSeen : PROSPECTS_V1), pw = s.lists.find(l => l.id === 'prospects');
-        const add = [...PROSPECTS].filter(id => !seen.has(id));
-        if (add.length) { if (pw) { const rk = new Map(s.order.baseball.map((id, i) => [id, i]));
-            for (const id of add.sort((a, b) => rk.get(a) - rk.get(b))) { if (pw.players.includes(id)) continue;
-              const at = pw.players.findIndex(x => (rk.get(x) ?? 1e9) > rk.get(id)); pw.players.splice(at < 0 ? pw.players.length : at, 0, id); } }
-          s.prospectsSeen = [...new Set([...seen, ...PROSPECTS])]; save(s); } }
+      if (emptyWatch(s, raw)) save(s);
       // Kyle (Dec 24): once, a saved phone gets the 25 and Under starting list (in its own ranking order), unless it has one.
       // Kyle (Dec 24): 25 and Under got its own home plate icon; a list still on the first icon moves to it.
       { const u = s.lists.find(l => l.id === UNDER_25.id && l.icon === 'sprout'); if (u) { u.icon = UNDER_25.icon; save(s); } }

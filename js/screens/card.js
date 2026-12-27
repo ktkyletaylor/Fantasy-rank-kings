@@ -8,11 +8,12 @@ import { loadExperts } from '../sources/experts.js';
 import { isAuction, priceOf, byPrice } from '../auction.js';
 import { NOW, KINDS, CARD_EXTRA, EXTRA_INFO, useSeasonView, viewFor, pickYear, pickKind, cardStats, useStatRoll } from '../history.js';
 import { useCardRoll } from '../moments.js';
-import { nm, posLabel, cx, useAdp, adpGap, gapText, PHOTOS, savePhotos, shrinkImage, Thumb, ListBadge, Marks, Sheet, reduceMotion, haptic } from './shared.js';
+import { nm, posLabel, cx, useAdp, adpGap, gapText, PHOTOS, savePhotos, shrinkImage, useSide, Thumb, ListBadge, Marks, Sheet, reduceMotion, haptic } from './shared.js';
 import { leadersOf, pointsRank, rowActions, posPick } from './table.js';
 import { InLeagues } from './leagues.js';
 import { springRise } from './tabcascade.js';
 import { statTap, isHearted, StatHeart } from './hearts.js';   // Kyle (Dec 25): double tap a stat to heart it
+import { SideCard } from './sidecard.js';   // the card with the phone held sideways
 import { CardBack } from './cardback.js';   // Kyle (Dec 24): full view is the back of the card, with a season-by-season table
 import * as S from '../store.js';
 // Kyle (Dec 23): the card's big rank shows the same number as the Rankings row it came from. The rank heading
@@ -274,7 +275,7 @@ function centreId(h) {
   const off = Math.max(0, Math.min(Math.round(pm - (t0 + b0) / 2), Math.round(hb - 12 - b0)));
   if (off) { id.style.position = 'relative'; id.style.top = off + 'px'; }
 }
-function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
+function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint, side }) {   // side: held sideways (sidecard.js) - the header stays put, both stat pages stack
   const p = BY_ID[id];
   // Kyle (Dec 23, picked B over the old modal): the card teaches itself. The real stats nudge toward page 2 with one line in
   // the action row ("Swipe the stats for more"); once he swipes the stats, the line changes to "Swipe up for the next player"
@@ -299,7 +300,7 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
   const board = s.board;
   const inBoard = S.boardIds(s, board).includes(id);
   const myLists = s.lists.filter(l => l.players.includes(id));
-  const actions = rowActions(s, set, ui);
+  const actions = rowActions(s, set, ui, p.prospect);   // Kyle (Dec 27, "Do the same on those prospect card"): a prospect's card swaps Avoid for Prospect Watch
   const brd = inBoard ? board : 'overall';
   const on = l => S.inList(s, l, id);
   // Kyle (Dec 22): adding Target/Avoid fades the photo glow in from its centre (his ask: a fade); taking it off shrinks it back.
@@ -372,7 +373,7 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
   // first; past the last page the swipe carries on into News.
   const tabNow = useRef(); tabNow.current = { tab, switchTab };
   useEffect(() => {
-    const b = bodyRef.current; if (!b || !main) return;
+    const b = bodyRef.current; if (!b || !main || side) return;   // sideways, that swipe changes player
     let g = null;
     const start = e => {
       g = null; if (e.touches.length !== 1) return;
@@ -409,13 +410,13 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
   // the photo scales down around its bottom into the bar's corner, the other header lines wipe away under the name.
   // Once the header is that small it stays; .pcpin is only the team-colour backing behind it from then on.
   useLayoutEffect(() => {   // cards next to the main one: text centred before they slide in (the main card does it in its header effect)
-    const h = headRef.current; if (!h || main) return; centreId(h);
+    const h = headRef.current; if (!h || main || side) return; centreId(h);
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => centreId(h)) : null; ro && ro.observe(h);
     const im = h.querySelector('.pcphoto img'), re = () => centreId(h); im && im.addEventListener('load', re);
     return () => { ro && ro.disconnect(); im && im.removeEventListener('load', re); };
   }, [main, id]);
   useEffect(() => {
-    const b = bodyRef.current; setPinned(false); if (!b || !main) return;
+    const b = bodyRef.current; setPinned(false); if (!b || !main || side) return;
     const card = b.parentElement, pin = card && card.querySelector('.pcpin'), BAND = 72, K = 60;
     // Kyle (Dec 23, "Player detail has disappeared"): the band that holds the shrunk header used to be .pcpin, a sibling of
     // the scrolling body. On iPhone the body's scroller is its own layer, so the band covered the name and photo inside it.
@@ -494,7 +495,7 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
       // Dec 25: an icon after the name (the Watchlist note; the lock is hidden on the open card) must stay fully clear of the headshot: shrink the name (floor 15px)
       // until the lock ends left of the picture's head area (~28% into the photo). Layout offsets only, so peek transforms don't skew it.
       const kl = [...h.children].filter(n => n.matches('svg.tiny, .klock')).pop(), hd = h.closest('.pchead'), im = hd && hd.querySelector('.pcphoto .thumb');
-      if (kl && im && h.classList.contains('onel')) {
+      if (kl && im && !side && h.classList.contains('onel')) {
         const X = n => { let x = 0; for (let e = n; e && e !== hd; e = e.offsetParent) x += e.offsetLeft; return x; };
         const lim = X(im) + im.offsetWidth * 0.28, end = () => kl.matches('svg') ? X(h) + (kl.getBoundingClientRect().right - h.getBoundingClientRect().left) * (h.offsetWidth / (h.getBoundingClientRect().width || 1)) : X(kl) + kl.offsetWidth - 3;
         while (end() > lim && fs > 15) { fs -= 0.5; h.style.fontSize = fs + 'px'; }
@@ -553,14 +554,14 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
             <option value=${String(NOW)}>${NOW}</option>${H.list.map(([y, tm]) => html`<option key=${y} value=${String(y)}>${y} · ${tm}</option>`)}
             ${view.kind === 'season' && !H.now && !H.list.some(([y]) => y === view.y) && html`<option value=${String(view.y)} disabled>${view.y} · not in MLB</option>`}</select><${Icon} n="down" s=${24} /></label>
           <label><b>${KINDS.find(x => x[0] === view.kind)[1]}</b><select class="ovl" aria-label="Stat view" value=${view.kind} onChange=${e => { const help = pickKind(e.target.value); help && ui.toast(help); }}>${KINDS.map(([k, l]) => html`<option key=${k} value=${k}>${l}</option>`)}</select><${Icon} n="down" s=${24} /></label></div>
-        <${StatPages} one=${main && one} note=${p.prospect && H.now ? 'No major league stats' : null} locked=${!s.premium} onUnlock=${() => ui.toast('Premium preview: turn it on in Profile › Testing.')}>${(() => {   // Kyle (Dec 20): like stats together, rows line up under the 5x5 column they relate to; no Age (it's in the header)
+        <${StatPages} one=${side || (main && one)} note=${p.prospect && H.now ? 'No major league stats' : null} locked=${!s.premium} onUnlock=${() => ui.toast('Premium preview: turn it on in Profile › Testing.')}>${(() => {   // Kyle (Dec 20): like stats together, rows line up under the 5x5 column they relate to; no Age (it's in the header)
           cardLead = s.highlight !== false && H.now ? leadersOf(S.boardIds(s, 'overall'), { sections: [{ group: p.group, keys: g.stats.map(x => x[1]) }] }) : null;
           const ord = CARD_STAT_ORDER[p.group] || [];
           return [...ord.map(k => g.stats.find(x => x[1] === k)).filter(Boolean), ...g.stats.filter(x => !ord.includes(x[1]) && x[1] !== 'age'), ...CARD_EXTRA[p.group]];
         })().map(([l, k]) => { const L = cardLead && cardLead[p.group], lead = L && L[k] != null && parseFloat(p.s[k]) === L[k];   // Kyle (Dec 20): same leader highlight as the boards
           const info = cardStatInfo(p.group + '.' + k), v = H.vals[k] ?? '–', yr = H.years[k];
           return html`<div class=${cx(info && 'sinfo')} title=${info || null} onClick=${e => statTap(e, { s, set, ui, id, view, H, k, l, v, info })}><b class=${cx(lead && 'lead')}>${lead ? html`<em>${v}</em>` : v}</b><small>${l === 'SV+HLD' && yr ? 'S+H' : l}${yr && html`<i class="yr"> (’${String(yr).slice(2)})</i>`}</small><${StatHeart} on=${isHearted(s, id, k, view)} /></div>`; })}</${StatPages}>
-        ${main && one && html`<${CardBack} s=${s} p=${p} ui=${ui} />`}
+        ${main && one && !side && html`<${CardBack} s=${s} p=${p} ui=${ui} />`}
 `}
       ${tab === 'News' && html`<${NewsTab} s=${s} set=${set} ui=${ui} p=${p} news=${news} />`}
       ${tab === 'Lists' && (() => {   // Kyle (Dec 20): the lists this player is on come first, then the rest to add to, then a new list starting with him
@@ -594,7 +595,8 @@ function CardFace({ s, set, ui, id, main, nav, full, one, onFull, hint }) {
       ${tab === 'Experts' && html`<${ExpertsTab} s=${s} ui=${ui} p=${p} adp=${adp} ao=${ao} gap=${gap} />`}
     </div>
     <nav class="abar" ref=${navEl}>
-      <button class=${cx(on('avoid') && 'on avd')} onClick=${() => actions.avoid(id)}><${Icon} n="avoid" s=${32} /><small>Avoid</small></button>
+      ${actions.watch ? html`<button class=${cx('watch', on('prospects') && 'on')} onClick=${() => actions.watch(id)} aria-label="Prospect Watch"><${Icon} n="binoculars" s=${28} /><small>Watch</small></button>`
+        : html`<button class=${cx(on('avoid') && 'on avd')} onClick=${() => actions.avoid(id)}><${Icon} n="avoid" s=${32} /><small>Avoid</small></button>`}
       <button class=${cx(on('target') && 'on tgt')} onClick=${() => actions.target(id)}><${Icon} n="target" s=${32} /><small>Target</small></button>
       <button class="add" onClick=${() => actions.add(id)}><${Icon} n="plusc" s=${32} /><small>Add To</small></button>
       <button disabled=${!inBoard} onClick=${() => moveBy(-1)}><${Icon} n="up" s=${32} /><small>Up</small></button>
@@ -632,18 +634,7 @@ function CardHint({ hint, p, step, setStep }) {
 }
 const PEEK_H = 84, PEEK_MAX = 110, PEEK_MIN = 32;   // Kyle (Dec 21): spare height first grows the peeks (up to 110), the rest grows the main card's photo; the 2-row stats keep one size
 export const sstep = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-export function PlayerCard({ s, set, ui, id: id0, seq }) {
-  const [id, setId] = useState(id0);
-  const [full, setFull] = useState(false);   // Kyle: expand icon = single player detail view, no peeks
-  const [oneV, setOneV] = useState(false);   // Kyle (Dec 23): full view's stacked stats; stays on until the collapse has finished
-  const [opened, setOpened] = useState(false);
-  // Kyle (Dec 21): first time a card opens with neighbours, a hint slides up: swipe the stats to flip players; Up/Down re-rank.
-  // Goes away for good on "Got it" or the first swipe to another player.
-  const [hint, setHint] = useState(() => { try { return !localStorage.getItem(CARDHINT); } catch (e) { return false; } });
-  const [hintIn, setHintIn] = useState(false);
-  const hintDone = () => { try { localStorage.setItem(CARDHINT, '1'); } catch (e) { } setHintIn(false); setTimeout(() => setHint(false), ms('slow') + 80); };
-  const [cstep, setCstep] = useState(0);   // 0: stats tip, 1: next-player tip (Kyle, Dec 23: B)
-  useEffect(() => { if (hint && id !== id0) hintDone(); }, [id]);
+function useListFollow(id, id0) {
   // Kyle (Dec 25): "keep scrolling ... I should end up on the list view, on whichever player I just looked at". While the card
   // is up, the list behind it quietly follows the player on the card (centred), so closing the card lands on him.
   useEffect(() => { if (id === id0) return; const r = setTimeout(() => {
@@ -652,10 +643,42 @@ export function PlayerCard({ s, set, ui, id: id0, seq }) {
     const a = row.getBoundingClientRect(), b = sc.getBoundingClientRect();
     sc.scrollTop = Math.max(0, sc.scrollTop + a.top - (b.top + b.height / 2 - a.height / 2)); }, ms('base'));
     return () => clearTimeout(r); }, [id]);
+}
+const cardOrder = (s, seq) => seq === 'board' ? (isAuction(s) ? byPrice(s, S.applyFilters(s, S.boardIds(s, s.board))) : S.boardIds(s, s.board)) : seq && seq.list ? (S.listById(s, seq.list) || { players: [] }).players : seq;
+// Upright and sideways are two layouts of the same card. Turning the phone keeps the player you're on.
+export function PlayerCard(props) {
+  const side = useSide(), cur = useRef(props.id), turned = useRef({ side, n: 0 });
+  if (turned.current.side !== side) turned.current = { side, n: turned.current.n + 1 };
+  const still = turned.current.n > 0;
+  return side ? html`<${SidePlayer} ...${props} id=${cur.current} still=${still} onId=${x => { cur.current = x; }} />` : html`<${UprightCard} ...${props} id=${cur.current} still=${still} onId=${x => { cur.current = x; }} />`;
+}
+function SidePlayer({ s, set, ui, id: id0, seq, still, onId }) {
+  const [id, setId0] = useState(id0), setId = x => { onId(x); setId0(x); };
+  useListFollow(id, id0);
+  useEffect(() => { set(S.update(s, x => { x.recent = [id, ...x.recent.filter(r => r !== id)].slice(0, 5); })); }, [id]);
+  const ib = new Set(S.boardIds(s, s.board));
+  return html`<${SideCard} id=${id} setId=${setId} order=${cardOrder(s, seq)} ui=${ui} still=${still} shades=${q => markShades(S.teamColor(q.team))}
+    rankOf=${pid => isAuction(s) ? '$' + priceOf(s, pid) : cardRank(s, pid, ib)}
+    markOf=${pid => S.inList(s, 'target', pid) ? 't' : S.inList(s, 'avoid', pid) ? 'a' : ''} Face=${SIDEFACE} faceProps=${{ s, set, ui }} />`;
+}
+const SIDEFACE = props => html`<${CardFace} ...${props} side nav=${false} full=${false} one=${false} hint=${null} />`;
+function UprightCard({ s, set, ui, id: id0, seq, still, onId }) {
+  const [id, setId0] = useState(id0), setId = x => { onId(x); setId0(x); };
+  const [full, setFull] = useState(false);   // Kyle: expand icon = single player detail view, no peeks
+  const [oneV, setOneV] = useState(false);   // Kyle (Dec 23): full view's stacked stats; stays on until the collapse has finished
+  const [opened, setOpened] = useState(!!still);
+  // Kyle (Dec 21): first time a card opens with neighbours, a hint slides up: swipe the stats to flip players; Up/Down re-rank.
+  // Goes away for good on "Got it" or the first swipe to another player.
+  const [hint, setHint] = useState(() => { try { return !localStorage.getItem(CARDHINT); } catch (e) { return false; } });
+  const [hintIn, setHintIn] = useState(false);
+  const hintDone = () => { try { localStorage.setItem(CARDHINT, '1'); } catch (e) { } setHintIn(false); setTimeout(() => setHint(false), ms('slow') + 80); };
+  const [cstep, setCstep] = useState(0);   // 0: stats tip, 1: next-player tip (Kyle, Dec 23: B)
+  useEffect(() => { if (hint && id !== id0) hintDone(); }, [id]);
+  useListFollow(id, id0);
   useEffect(() => { set(S.update(s, x => { x.recent = [id, ...x.recent.filter(r => r !== id)].slice(0, 5); })); }, [id]);
   useEffect(() => { const t = setTimeout(() => setOpened(true), ms('slow') + 60); return () => clearTimeout(t); }, []);
   // Kyle: Up / Down on the card re-rank the player, so the neighbours come from the live order, not a snapshot.
-  const order = seq === 'board' ? (isAuction(s) ? byPrice(s, S.applyFilters(s, S.boardIds(s, s.board))) : S.boardIds(s, s.board)) : seq && seq.list ? (S.listById(s, seq.list) || { players: [] }).players : seq;
+  const order = cardOrder(s, seq);
   const at = order ? order.indexOf(id) : -1;
   const idxs = at < 0 ? [] : [at - 2, at - 1, at, at + 1, at + 2].filter(i => i >= 0 && i < order.length);
   const units = useRef({});                         // player id -> unit element

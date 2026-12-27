@@ -14,7 +14,7 @@
 /* in-list slot = Figma "Ad Dynamic / Compact": band + ADVERTISEMENT label + 120px creative inset 8px */
 .adslot{display:flex;flex-direction:column;align-items:stretch;padding:0 8px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
 .adslotlbl{display:block;text-align:center;font-size:11px;font-weight:600;letter-spacing:.02em;color:var(--ink);line-height:28px}
-.adcre{position:relative;display:block;width:100%;aspect-ratio:377/120;border-radius:8px;overflow:hidden;padding:0;background:#03102E}
+.adcre{position:relative;display:block;width:100%;aspect-ratio:377/120;border-radius:8px;overflow:hidden;padding:0;background:var(--soft)}
 .adcre.s{aspect-ratio:1}
 .adcre img{position:absolute;left:0;top:0;display:block;width:100%;height:auto;pointer-events:none;-webkit-user-select:none;user-select:none}
 .adcre.c img{height:100%;object-fit:cover}
@@ -29,7 +29,6 @@
 .adrowwrap.sq.m-out{animation-name:adclosesq}
 @keyframes adopensq{from{max-height:0}to{max-height:440px}}
 @keyframes adclosesq{from{max-height:440px}to{max-height:0}}
-.app.night .adslot{background:#020B1F}
 
 /* Profile row */
 .adpref{display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:56px}

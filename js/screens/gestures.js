@@ -95,10 +95,13 @@ export function usePullDown(ref, onPull, enabled = true) {
     // Kyle (Dec 21): pinball launch. One frame loop drives the ball: it sits in the centre of the blue gap, spins
     // faster the further you pull (and keeps spinning while you hold), swells and throbs once armed, and on release
     // shoots straight up with a stretch while the list kicks back like a plunger.
-    const ballEl = host.querySelector(':scope > .pullhint.ball .pbroll'), ballSvg = ballEl && ballEl.firstElementChild, seamEl = ballSvg && ballSvg.querySelector('.pbsm'), tickEl = ballSvg && ballSvg.querySelector('.pbtk');
+    const laneEl = host.querySelector(':scope > .pullhint.ball .pblane'), ballEl = host.querySelector(':scope > .pullhint.ball .pbroll'), ballSvg = ballEl && ballEl.firstElementChild, seamEl = ballSvg && ballSvg.querySelector('.pbsm'), tickEl = ballSvg && ballSvg.querySelector('.pbtk');
     let bm = null, by = 0, bv = 0, ang = 0, spd = 0, sc = 1, bt = 0, braf = 0;
     const bdraw = () => {
       const st = bm === 'launch' ? 1 + Math.min(0.6, -bv * 0.25) : 1;
+      // Kyle (Dec 26 recording): on a small pull the ball peeked out below a thin (or no) blue strip, over the column bar.
+      // The ball's lane is now clipped to the blue gap, so the ball can only show inside the blue.
+      if (laneEl && bm !== 'launch') laneEl.style.height = Math.max(0, gap()) + 'px';
       ballEl.style.transform = `translate3d(0,${(by - 8.5).toFixed(2)}px,0) scale(${(sc / Math.sqrt(st)).toFixed(3)},${(sc * st).toFixed(3)})`;
       if (seamEl && tickEl) { const [a, b] = seamPaths(ang); seamEl.setAttribute('d', a); tickEl.setAttribute('d', b); }   // Kyle (Dec 22): the seams roll around the ball
     };
@@ -106,7 +109,8 @@ export function usePullDown(ref, onPull, enabled = true) {
       const dt = Math.min(40, bt ? t - bt : 16); bt = t; braf = 0;
       if (bm === 'pull') {
         const k = Math.min(1, d / MAX), want = 1.5 + 30 * k * k + (armed ? 8 : 0);   // degrees per 16ms
-        spd += (want - spd) * Math.min(1, dt / 90); by += ((d + ext) / 2 - by) * Math.min(1, dt / 40);   // centred in the whole blue gap
+        // centred in the whole blue gap; while the gap is smaller than the ball it rises in from the top edge instead (bottom 4px clear)
+        const g = d + ext; spd += (want - spd) * Math.min(1, dt / 90); by += (Math.min(g / 2, g - 12.5) - by) * Math.min(1, dt / 40);
         const sw = 1 + 0.3 * Math.min(1, d / GO); sc += (sw * (armed ? 1 + 0.05 * Math.sin(t / 55) : 1) - sc) * Math.min(1, dt / 60);
       } else if (bm === 'launch') {
         bv -= 0.006 * dt; by += bv * dt; spd += 1.2 * dt / 16;   // accelerates up and spins harder
@@ -116,9 +120,10 @@ export function usePullDown(ref, onPull, enabled = true) {
         if (by < 0.5) { bm = null; by = 0; }
       }
       ang = (ang + spd * dt / 16) % 360; bdraw();
-      if (bm) braf = requestAnimationFrame(btick); else { bt = 0; spd = 0; sc = 1; by = 0; ballEl.style.transform = ''; ballSvg.style.transform = ''; }
+      if (bm) braf = requestAnimationFrame(btick); else { bt = 0; spd = 0; sc = 1; by = 0; ballEl.style.transform = ''; ballSvg.style.transform = ''; if (laneEl) laneEl.style.height = ''; }
     };
-    const ball = m => { if (!ballEl) return; bm = m; if (!braf) { bt = 0; braf = requestAnimationFrame(btick); } };
+    const gap = () => Math.max(d, +host.style.getPropertyValue('--pullv') || 0) + ext;   // the blue showing above the list right now
+    const ball = m => { if (!ballEl) return; if (m === 'launch' && laneEl) laneEl.style.height = ''; bm = m; if (!braf) { bt = 0; braf = requestAnimationFrame(btick); } };
     const spin = on => { if (on && bm !== 'pull') ball('pull'); };
     const onScroll = () => { lastScroll = performance.now();
       // Kyle (Dec 22, iPhone): on a hard pull iOS rubber-bands the list too, on top of our own offset. The list's own blue
@@ -257,7 +262,7 @@ export function useTierSpread(ref, enabled, onOpen, onLand, fold) {   // fold: r
 // spot under them, so the heading ends up right there. Past FOLD_GO it folds shut on release, else it springs open again.
 // Folded rows stay in the list with data-shut (no height): their place, rank and order never change.
 const FOLD_GO = 0.66;
-const groupOf = head => { const a = []; for (let n = head.nextElementSibling; n && (n.classList.contains('prow') || n.classList.contains('adrowwrap')); n = n.nextElementSibling) a.push(n); return a; };
+const groupOf = head => { const a = []; for (let n = head.nextElementSibling; n && (n.classList.contains('prow') || n.classList.contains('adrowwrap') || n.classList.contains('ghead')); n = n.nextElementSibling) a.push(n); return a; };
 export function tierFold(table, head, y, onShut, sync) {
   const all = groupOf(head).filter(x => x.offsetHeight); if (!all.length) return null;
   // Only the rows near the screen squeeze (a tier can hold 150 players). The ones far above and below close at once, unseen.
@@ -418,6 +423,8 @@ export function holdLift(e, table, onDrop, range, live) {   // range(from) = [lo
   const scr = table.classList.contains('sub') ? table.parentElement : table;   // Compare list sections: the page scrolls, not the section
   const st = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false };
   let lastOT = null, items = [], H = 0, top0 = 0, sc0 = 0, stops = [], lastY = e.clientY, to = from, tickAt = from, ranks = null, tab = null;
+  // A Hitters / Pitchers bar can be stuck to the top of the screen; its real place is just above the row after it.
+  const midOf = r => r.classList.contains('ghead') && r.nextElementSibling ? r.nextElementSibling.offsetTop - r.offsetHeight / 2 : r.offsetTop + r.offsetHeight / 2;
   const block = ev => { if (st.on && ev.cancelable) ev.preventDefault(); };
   const place = () => {
     const dy = lastY - st.y + (scr.scrollTop - sc0);
@@ -425,7 +432,7 @@ export function holdLift(e, table, onDrop, range, live) {   // range(from) = [lo
     const ot = el.offsetTop;
     el.style.transform = `translateY(${dy - (ot - top0)}px) scale(${LIFT})`;
     // when rows fill in late the whole list's layout shifts: measure the other rows again so the drop spot matches what you see
-    if (ot !== lastOT) { lastOT = ot; items.forEach(r => { r.mid = r.el.offsetTop + r.el.offsetHeight / 2; }); }
+    if (ot !== lastOT) { lastOT = ot; items.forEach(r => { r.mid = midOf(r.el); }); }
     const mid = ot + H / 2 + dy - (ot - top0);
     to = items.filter(r => r.k !== from && r.mid < mid).length;
     if (range) { const [lo, hi] = range(from); to = Math.max(lo, Math.min(hi, to)); }
@@ -447,7 +454,7 @@ export function holdLift(e, table, onDrop, range, live) {   // range(from) = [lo
     try { el.setPointerCapture(st.id); } catch (_) {}
     haptic();
     H = el.offsetHeight; top0 = el.offsetTop; sc0 = scr.scrollTop;
-    items = [...table.querySelectorAll(':scope > [data-k]')].map(r => ({ el: r, k: +r.dataset.k, mid: r.offsetTop + r.offsetHeight / 2 })).sort((a, b) => a.k - b.k);
+    items = [...table.querySelectorAll(':scope > [data-k]')].map(r => ({ el: r, k: +r.dataset.k, mid: midOf(r) })).sort((a, b) => a.k - b.k);
     ranks = liveRanks(items.map(r => r.el), items.findIndex(r => r.el === el), live);
     tab = tierTab(items.map(r => r.el), items.findIndex(r => r.el === el));
     items.forEach(r => { if (r.el !== el) r.el.style.transition = `transform var(--m-fast) var(--e-move)`; });
@@ -580,7 +587,7 @@ export function tierSwipe(e, key, open, setOpen, onRemove) {
 // a player just dropped in. Used by Rankings and by the lists.
 export function foldRows(table, hide, quiet, keep, sync) {
   if (!table) return; const opened = [];
-  table.querySelectorAll(':scope>.prow[data-pid]').forEach(el => {
+  table.querySelectorAll(':scope>.prow[data-pid],:scope>.ghead[data-pid]').forEach(el => {
     const want = hide.has(el.dataset.pid), had = 'shut' in el.dataset;
     if (want && !had) el.dataset.shut = ''; else if (!want && had) { delete el.dataset.shut; opened.push(el); }
   });

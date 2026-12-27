@@ -200,7 +200,7 @@ export function Rankings({ s, set, ui }) {
   const filtered = chips.length > 0 || !!sort || oneSort || auc || etaView; // (auction: price sets the order, so no tiers or dragging)
   // a stat sort shows a flat list, like a filter (no tiers, no reordering)
   const tiers = (s.tiers[s.sport] || {})[board] || [];
-  const actions = rowActions(s, set, ui);
+  const actions = rowActions(s, set, ui, board === 'prospects');
 
   // Flat list of tiers + players for editing.
   const items = [];
@@ -445,7 +445,7 @@ export function BoardsSheet({ s, set, ui, onClose, rolled, list, ids }) {
       else { snapBoard(); set(S.update(s, x => { x.board = b; })); } close(); }, D + 420);
   };
   return html`<${Sheet} blue title="Choose rankings" onClose=${onClose}>${close => html`<div class="bwrap" ref=${wrap}><i class="bpuck" ref=${puck} aria-hidden="true"></i>
-    <div class="bgrid top four g2">${['overall', 'prospects', 'hitters', 'pitchers'].map(b => html`<button data-b=${b} class=${cx(sel === b && 'on', has && !has(b) && 'none')} onClick=${() => pick(b, close)}>${S.boardLabel(b)}</button>`)}</div>
+    <div class="bgrid top four">${/* Kyle (Dec 27, "It worked better when it was across"): one row again, so the highlight slides straight across (the 2x2 grid made it jump diagonally). */ ''}${['overall', 'hitters', 'pitchers', 'prospects'].map(b => html`<button data-b=${b} class=${cx(sel === b && 'on', has && !has(b) && 'none')} onClick=${() => pick(b, close)}>${S.boardLabel(b)}</button>`)}</div>
     <div class="bgrid">${['C', '1B', '2B', 'SS', '3B', 'OF', 'DH', 'UTIL', 'SP', 'RP'].map(b => html`<button data-b=${b} class=${cx(sel === b && 'on', has && !has(b) && 'none')} data-long=${b.length > 2 || undefined} onClick=${() => pick(b, close)}>${b}</button>`)}</div></div>
     <button class=${cx('xround', rolled && 'rollin')} aria-label="Close" onClick=${close}>${rolled && html`<svg class="xseams" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 3.4c2.3 2.6 2.3 14.6 0 17.2M16.8 3.4c-2.3 2.6-2.3 14.6 0 17.2" /></svg>`}<${Icon} n="close" s=${32} /></button>`}
   </${Sheet}>`;

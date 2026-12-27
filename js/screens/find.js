@@ -4,8 +4,8 @@ import { Icon } from '../icons.js';
 import { TEAM_NAME, SPORTS, PLAYERS, BY_ID, TRENDING } from '../data.js';
 import { ms, Presence } from '../motion.js';
 import { AdRow } from '../ads.js';
-import { nm, cx, statLabel, VLABEL, useAdp, adpGap, Thumb, Meta, Marks, Sheet, Header, IconBtn, TextBtn } from './shared.js';
-import { applyV, ColHead, useRowWindow, PlayerRow, rowActions, statKeys } from './table.js';
+import { nm, cx, statLabel, VLABEL, useAdp, adpGap, Thumb, Meta, Marks, Sheet, Header, IconBtn, TextBtn, useSide } from './shared.js';
+import { pairUp, applyV, ColHead, useRowWindow, PlayerRow, rowActions, statKeys } from './table.js';
 import { SlIcon } from './filters.js';
 import { FilterChips } from '../moments.js';
 import { useSlideSelect } from './slidesel.js';
@@ -31,6 +31,7 @@ export function FindColsSheet({ s, set, group: g0, onClose }) {
   </${Sheet}>`;
 }
 export function Find({ s, set, ui }) {
+  const side = useSide();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState([]);
   // Kyle (Dec 21): Select mode for adding many players at once (Select all, then Add N to a list / a new list).
@@ -60,6 +61,7 @@ export function Find({ s, set, ui }) {
       return [...new Set([...mine, ...FIND_KEYS(s, g), ...statKeys(s, g)])]; };
     const c = { group: gs.length === 1 ? gs[0] : null, mixed: gs.length > 1, sections: [...(adpLead ? [{ group: 'all', keys: ['adp', 'adpd'] }] : []), ...(gs.length ? gs : ['hitters']).map(g => ({ group: g, keys: keysOf(g) }))] };
     if (adpLead) { c.vk = {}; ids.forEach(id => { const o = adp.rows[id], r = S.overallRank(s, id); c.vk[id] = { adp: o ? o.overall : null, adpd: r ? adpGap(o, r) : null }; }); }
+    if (side && c.mixed) { c.pk = { hitters: keysOf('hitters'), pitchers: keysOf('pitchers') }; pairUp(c); }   // sideways both kinds share one strip, so their columns line up
     return c;
   };
   const block = (title, ids, extra) => {
