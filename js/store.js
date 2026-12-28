@@ -17,7 +17,7 @@ export function initialState() {
     v: 2, sport: 'baseball', board: 'overall', theme: 'auto', themeAuto: 1, format: 'Roto', name: 'Rank King',
     order: { baseball: SEED_ORDER.slice() },
     tiers: { baseball: JSON.parse(JSON.stringify(SEED_TIERS)) },
-    lists: JSON.parse(JSON.stringify(SYSTEM_LISTS)), starterLists: 1, under25Sugg: 1, prospOwn: 1, watchEmpty: 1,
+    lists: JSON.parse(JSON.stringify(SYSTEM_LISTS)), starterLists: 1, under25Sugg: 1, prospOwn: 1, watchEmpty: 1, watchEmpty2: 1,
     filters: { keepers: true, age: 'all', pos: 'all', grp: 'all', league: 'all', bats: 'all', throws: 'all', ranges: [] },
     cols: { hitters: ['age', 'avg'], pitchers: ['ip', 'era'] },
     recent: ['bobby-witt-jr', 'cal-raleigh', 'paul-skenes'],
@@ -100,7 +100,7 @@ export const load = opts => moveLeague(openSave(opts), save);
 // Any saved state that isn't being opened from the phone itself: an imported backup, an automatic one, an undone import.
 // A save brought back (backup, import, the copy in his Claude account) may be from before players were added to the data:
 // add them at the end, as opening the app does, or they show rank 0 (Kyle's Dec 24 screenshot: Bonemer "0 OVR").
-export const fromSave = st => { const s = { ...initialState(), ...st }; dropProspectsFilter(s); emptyWatch(s, st || {});
+export const fromSave = st => { const s = { ...initialState(), ...st }; dropProspectsFilter(s); emptyWatch(s, st || {}); emptyWatch2(s, st || {});
   if (s.order && Array.isArray(s.order.baseball)) { const known = new Set(s.order.baseball);
     s.order = { ...s.order, baseball: [...s.order.baseball, ...SEED_ORDER.filter(id => !known.has(id))].filter(id => BY_ID[id]) }; }
   return ensureLeague(s); };
@@ -113,6 +113,19 @@ function emptyWatch(s, was) {
   if (l && l.players.length && l.players.length === put.size && l.players.every(id => put.has(id)) && !(l.tiers && l.tiers.length)) {
     s.watchWas = l.players; s.lists = s.lists.map(x => x === l ? { ...l, players: [] } : x); }
   delete s.prospectsSeen; s.watchEmpty = 1; return true;
+}
+// Kyle (Dec 28, "In the app it looks like prospects are on the prospect watch"): the first pass above only emptied a list
+// that matched the app's record exactly, and his didn't, so the auto-filled copy stayed. Once more: a list still holding 20 or
+// more prospects is that auto-filled copy (nobody adds 20 by hand), so the prospects come off. Anyone who isn't a prospect stays,
+// and so does a short list he built himself. The old players are kept in watchWas, as before.
+function emptyWatch2(s, was) {
+  if (was.watchEmpty2) return false;
+  const l = (s.lists || []).find(x => x.id === 'prospects'), pros = l ? l.players.filter(id => PROSPECTS.has(id)) : [];
+  if (l && pros.length >= 20) {
+    const keep = l.players.filter(id => !PROSPECTS.has(id));
+    const tiers = l.tiers && keep.length ? l.tiers.map(t => [l.players.slice(0, t[0]).filter(x => !PROSPECTS.has(x)).length, ...t.slice(1)]) : undefined;
+    s.watchWas = l.players; s.lists = s.lists.map(x => x === l ? { ...l, players: keep, ...(l.tiers ? { tiers: tiers || [] } : {}) } : x); }
+  s.watchEmpty2 = 1; return true;
 }
 // Kyle (Dec 24): Prospects became its own board, so the old "only prospects" filter switch is gone. A save with it on
 // would otherwise stay filtered with no switch to turn it off. Only the filter changes: order, lists and Prospect Watch stay.
@@ -147,7 +160,7 @@ function openSave({ saved } = {}) {
       // (gold trophy, Predictions section, lock and share). Players stay, nothing gets locked.
       for (const l of s.lists) { const a = !l.kind && OLD_PRED_LISTS[l.name];
         if (a) Object.assign(l, { kind: 'prediction', predict: a, predictTitle: l.name }); }
-      if (emptyWatch(s, raw)) save(s);
+      if (emptyWatch(s, raw) | emptyWatch2(s, raw)) save(s);
       // Kyle (Dec 24): once, a saved phone gets the 25 and Under starting list (in its own ranking order), unless it has one.
       // Kyle (Dec 24): 25 and Under got its own home plate icon; a list still on the first icon moves to it.
       { const u = s.lists.find(l => l.id === UNDER_25.id && l.icon === 'sprout'); if (u) { u.icon = UNDER_25.icon; save(s); } }
